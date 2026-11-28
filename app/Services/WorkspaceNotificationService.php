@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\PlatformAnnouncement;
 use App\Models\PlatformInvoice;
+use App\Models\PlatformPayment;
 use App\Models\PlatformUser;
 use App\Models\SupportCase;
 use App\Models\Tenant;
@@ -24,6 +25,41 @@ class WorkspaceNotificationService
         PlatformUser::query()->where('status', 'active')
             ->whereHas('roles.permissions', fn ($query) => $query->where('name', 'platform.support.view'))
             ->each(fn (PlatformUser $user) => $user->notify(new WorkspaceAlert($data)));
+    }
+
+    public function billingAdmins(array $data): void
+    {
+        PlatformUser::query()->where('status', 'active')
+            ->whereHas('roles.permissions', fn ($query) => $query->where('name', 'platform.billing.subscriptions.manage'))
+            ->each(fn (PlatformUser $user) => $user->notify(new WorkspaceAlert($data)));
+    }
+
+    public function tenantPaymentAttempted(PlatformPayment $payment): void
+    {
+        $payment->loadMissing(['invoice.tenant']);
+        $invoice = $payment->invoice;
+        $gatewayReference = $payment->gateway_reference ? " Gateway/request reference: {$payment->gateway_reference}." : '';
+        $isStk = $payment->payment_method === 'mpesa';
+
+        $this->billingAdmins([
+            'title' => $isStk ? 'Tenant M-Pesa payment initiated' : 'Tenant payment requires confirmation',
+            'message' => "{$invoice->tenant->name} submitted {$invoice->currency} ".number_format((float) $payment->amount, 2).' via '.strtoupper($payment->payment_method)." for invoice {$invoice->invoice_number}. Payment ref {$payment->payment_reference}.{$gatewayReference} ".($isStk ? 'Awaiting verified M-Pesa callback; the invoice will settle automatically.' : 'Verify the funds and reconcile the submitted reference.'),
+            'url' => route('platform.invoices.show', $invoice),
+            'kind' => 'billing',
+        ]);
+    }
+
+    public function providerPaymentSettled(PlatformPayment $payment): void
+    {
+        $payment->loadMissing(['invoice.tenant']);
+        $invoice = $payment->invoice;
+
+        $this->billingAdmins([
+            'title' => 'M-Pesa payment confirmed',
+            'message' => "M-Pesa receipt {$payment->gateway_reference} settled {$invoice->currency} ".number_format((float) $payment->amount, 2)." for {$invoice->tenant->name}, invoice {$invoice->invoice_number}. Invoice status: ".strtoupper($invoice->fresh()->status).'.',
+            'url' => route('platform.invoices.show', $invoice),
+            'kind' => 'billing',
+        ]);
     }
 
     public function caseCreated(SupportCase $case): void

@@ -21,9 +21,10 @@
                 <th>Date</th>
                 <th>Category</th>
                 <th>Description</th>
+                <th>Invoice</th>
                 <th>Branch</th>
                 <th>Paid Via</th>
-                <th style="text-align: right;">Amount (KES)</th>
+                <th style="text-align: right;">Amount</th>
                 <th>Journal Ref</th>
             </tr>
         </thead>
@@ -32,12 +33,13 @@
                 <tr>
                     <td><code>{{ $expense->expense_number }}</code></td>
                     <td>{{ $expense->expense_date->format('M d, Y') }}</td>
-                    <td><span class="badge badge-secondary">{{ ucfirst($expense->category) }}</span></td>
+                    <td><span class="badge badge-secondary">{{ ucwords(str_replace('_', ' ', $expense->category)) }}</span></td>
                     <td><strong>{{ $expense->description }}</strong></td>
+                    <td>{{ $expense->platformInvoice?->invoice_number ?? '—' }}</td>
                     <td class="muted">{{ $expense->shop->name ?? '—' }}</td>
                     <td><code>{{ strtoupper($expense->payment_method) }}</code></td>
                     <td style="text-align: right; font-weight: 650; font-family: Helvetica, Arial, sans-serif;">
-                        {{ number_format((float) $expense->amount, 2) }}
+                        {{ $expense->platformInvoice?->currency ?? $tenant->currency }} {{ number_format((float) $expense->amount, 2) }}
                     </td>
                     <td>
                         @if($expense->journalEntry)
@@ -51,7 +53,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="8" class="muted" style="text-align: center; padding: 24px;">No expenses recorded yet.</td>
+                    <td colspan="9" class="muted" style="text-align: center; padding: 24px;">No expenses recorded yet.</td>
                 </tr>
             @endforelse
         </tbody>

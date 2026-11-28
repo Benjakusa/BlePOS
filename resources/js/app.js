@@ -818,6 +818,10 @@
 
     function applyTheme(theme) {
         document.documentElement.setAttribute('data-theme', theme);
+        const favicon = document.querySelector('[data-theme-favicon]');
+        if (favicon) {
+            favicon.href = theme === 'dark' ? favicon.dataset.darkHref : favicon.dataset.lightHref;
+        }
         const btn = document.getElementById('theme-toggle');
         const icon = document.getElementById('theme-toggle-icon');
         if (btn) {

@@ -6,7 +6,7 @@
 <section class="panel" style="max-width: 100%;">
     <div style="margin-bottom: 20px;">
         <h2>Provisioning Engine Runs</h2>
-        <p class="muted">Automated 30-step tenant environment provisioning history, step checkpoints, and failure recovery.</p>
+        <p class="muted">These runs are generated when a platform admin registers a tenant. Each run stores 30 setup and verification checkpoints; failures remain visible and can be retried from the failed step. BlePOS currently uses the app's configured shared database, so database checkpoints verify that connection and tenant-scoped schema.</p>
     </div>
 
     <table style="width: 100%; border-collapse: collapse; text-align: left;">
@@ -27,7 +27,7 @@
                     <td style="padding: 12px; font-weight: 600;">
                         <a href="{{ route('platform.tenants.show', $run->tenant) }}">{{ $run->tenant->name }}</a>
                     </td>
-                    <td style="padding: 12px;">Step {{ $run->current_step }} of {{ $run->total_steps }}</td>
+                    <td style="padding: 12px;">{{ $run->status === 'completed' ? $run->total_steps : max(0, $run->current_step - 1) }} / {{ $run->total_steps }} steps</td>
                     <td style="padding: 12px;">
                         <span style="font-weight: 600; {{ $run->status === 'completed' ? 'color: var(--clr-green);' : ($run->status === 'failed' ? 'color: var(--clr-red);' : 'color: var(--clr-muted);') }}">
                             {{ ucfirst($run->status) }}

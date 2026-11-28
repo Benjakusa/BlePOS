@@ -7,6 +7,8 @@ use App\Models\CashierShift;
 use App\Models\Expense;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
+use App\Models\PlatformInvoice;
+use App\Models\PlatformPayment;
 use App\Models\Sale;
 use App\Models\Shop;
 use App\Models\Tenant;
@@ -329,11 +331,11 @@ class AccountingService
     /**
      * Record an operating expense with automatic double-entry posting.
      *
-     * @param  array{category: string, amount: numeric|string, tax_amount?: numeric|string, payment_method?: string, description: string, expense_date?: string, account_id?: int, payment_account_id?: int, receipt_reference?: ?string}  $data
+     * @param  array{category: string, amount: numeric|string, tax_amount?: numeric|string, payment_method?: string, description: string, expense_date?: string, account_id?: int, payment_account_id?: int, receipt_reference?: ?string, tenant_id?: int, platform_invoice_id?: int, platform_payment_id?: int}  $data
      */
-    public function recordExpense(Shop $shop, User $user, array $data): Expense
+    public function recordExpense(?Shop $shop, ?User $user, array $data): Expense
     {
-        $tenant = $shop->tenant;
+        $tenant = $shop?->tenant ?? Tenant::query()->findOrFail($data['tenant_id']);
         $this->seedChartOfAccounts($tenant);
 
         return DB::transaction(function () use ($shop, $user, $data, $tenant): Expense {
@@ -356,11 +358,13 @@ class AccountingService
 
             $expense = Expense::query()->create([
                 'tenant_id' => $tenant->id,
-                'shop_id' => $shop->id,
-                'user_id' => $user->id,
+                'shop_id' => $shop?->id,
+                'user_id' => $user?->id,
                 'account_id' => $expenseAccount->id,
                 'payment_account_id' => $paymentAccount->id,
                 'expense_number' => $expenseNumber,
+                'platform_invoice_id' => $data['platform_invoice_id'] ?? null,
+                'platform_payment_id' => $data['platform_payment_id'] ?? null,
                 'category' => $data['category'],
                 'amount' => $amount,
                 'tax_amount' => (string) ($data['tax_amount'] ?? '0.00'),
@@ -400,6 +404,74 @@ class AccountingService
 
             return $expense;
         });
+    }
+
+    /** Record a settled platform invoice payment in the tenant expense ledger exactly once. */
+    public function recordPlatformInvoiceExpense(PlatformInvoice $invoice, PlatformPayment $payment): Expense
+    {
+        $tenant = $invoice->tenant;
+        $previousTenant = TenantContext::getTenant();
+        $previousTenantAllowsAll = TenantContext::allowsAllTenants();
+        $previousShop = ShopContext::getShop();
+        $previousShopsAllowAll = ShopContext::allowsAllShops();
+
+        try {
+            TenantContext::setTenant($tenant);
+            ShopContext::allowAllShops();
+
+            $existing = Expense::withoutGlobalScopes()
+                ->where('tenant_id', $tenant->id)
+                ->where('platform_payment_id', $payment->id)
+                ->first();
+            if ($existing) {
+                return $existing;
+            }
+
+            $owner = User::withoutGlobalScopes()
+                ->where('tenant_id', $tenant->id)
+                ->where('email', $tenant->owner_email)
+                ->first();
+            $user = $owner ?? User::withoutGlobalScopes()
+                ->where('tenant_id', $tenant->id)
+                ->where('status', 'active')
+                ->orderBy('id')
+                ->first();
+
+            $paymentMethod = match ($payment->payment_method) {
+                'mpesa', 'mpesa_paybill' => 'mpesa',
+                'card' => 'card',
+                default => 'bank',
+            };
+
+            return $this->recordExpense(null, $user, [
+                'tenant_id' => $tenant->id,
+                'platform_invoice_id' => $invoice->id,
+                'platform_payment_id' => $payment->id,
+                'category' => 'software_subscription',
+                'amount' => (string) $payment->amount,
+                'tax_amount' => '0.00',
+                'payment_method' => $paymentMethod,
+                'expense_date' => $payment->paid_at?->toDateString() ?? now()->toDateString(),
+                'description' => 'BlePOS subscription invoice '.$invoice->invoice_number,
+                'receipt_reference' => $payment->gateway_reference ?: $payment->payment_reference,
+            ]);
+        } finally {
+            if ($previousTenant) {
+                TenantContext::setTenant($previousTenant);
+            } elseif ($previousTenantAllowsAll) {
+                TenantContext::allowAllTenants();
+            } else {
+                TenantContext::clear();
+            }
+
+            if ($previousShop) {
+                ShopContext::setShop($previousShop);
+            } elseif ($previousShopsAllowAll) {
+                ShopContext::allowAllShops();
+            } else {
+                ShopContext::clear();
+            }
+        }
     }
 
     /**

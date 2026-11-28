@@ -1,35 +1,27 @@
-# BlePOS — Platform Provisioning Engine
+# BlePOS Platform Provisioning
 
-## 1. Provisioning Workflow
+## What the provisioning history means
 
-The tenant provisioning engine automates the onboarding of new organizations through a deterministic, idempotent, multi-step pipeline.
+The Platform Console creates a provisioning run automatically when a platform admin registers a tenant. Each run has 30 persisted checkpoints. It is application-generated activity history, not a report that an admin must enter manually.
 
-## 2. Pipeline Execution Steps
+## What a run does
 
-1. **Tenant Record Initialization**: Create `Tenant` record with status `provisioning`.
-2. **Domain & Subdomain Allocation**: Validate unique subdomain, register primary routing entry.
-3. **Database / Schema Allocation**: Verify database connectivity and schema readiness.
-4. **Tenant Configuration Seeding**: Set currency (default `KES`), locale (`en_KE`), fiscal settings.
-5. **Default Shop / Branch Creation**: Create headquarters / main branch record.
-6. **Register / Terminal Setup**: Initialize primary POS register and cash drawer.
-7. **Warehouse / Storage Location**: Initialize primary inventory warehouse.
-8. **Owner User Creation & Invitation**: Provision initial administrative identity.
-9. **Role & Permission Setup**: Seed tenant-level standard roles (`owner`, `manager`, `cashier`, `accountant`).
-10. **Industry Blueprint Application**: Apply selected industry template (retail, pharmacy, restaurant, etc.).
-11. **Module Entitlements Provisioning**: Enable licensed modules according to chosen plan.
-12. **Double-Entry Chart of Accounts**: Seed standard Kenyan chart of accounts.
-13. **Health & Readiness Verification**: Verify shop, register, and user associations.
-14. **Transition to Active**: Update status to `active` and send activation credentials/welcome link.
+The checkpoints validate tenant, plan, industry template, and module data; create the subscription, domain, roles, owner, shop, register, and warehouse; record the configured database connection; verify required schema and tenant scoping; apply industry modules; record payment and eTIMS setup as not configured until tenant credentials are supplied; verify the created workspace; send the owner a time-limited password setup link; and activate the tenant as trial or active according to its subscription.
 
-## 3. Idempotency & Failure Recovery
+The database checkpoints verify the configured application database. They do not allocate a separate database per tenant; this installation stores tenants in a shared database with tenant-scoped records.
 
-- Each run is tracked via `ProvisioningRun` and individual `ProvisioningStep` records.
-- Completed steps are never re-executed on retry.
-- Injected failures transition the run to `failed` without leaving partial orphan state.
-- Step-by-step progress and sanitised error messages are visible in the Platform Console.
+Payment gateway and eTIMS credentials are tenant-specific prerequisites. Provisioning records those integrations as not configured; it does not invent credentials or claim that those integrations are ready.
 
-## 4. Key Models & Code References
+## Failure recovery
 
-- Service: `App\Services\ProvisioningEngine`
-- Models: `App\Models\ProvisioningRun`, `App\Models\ProvisioningStep`
-- Controller: `App\Http\Controllers\Platform\TenantController@store`
+Each run and each step is stored in the provisioning history. A failed step records its error, duration, and attempt count. Retry starts at the failed checkpoint, leaving completed checkpoints intact. Provisioning operations use idempotent writes where possible so a retry can recover after a partial write.
+
+Viewing runs requires the platform provisioning view permission. Retrying requires the retry permission and step-up authentication. The detail page shows checkpoint progress, attempts, timestamps, durations, and error details.
+
+## Code references
+
+- Engine: App\Services\ProvisioningEngine
+- History models: App\Models\ProvisioningRun and App\Models\ProvisioningStep
+- Registration controller: App\Http\Controllers\Platform\PlatformTenantController
+- Owner setup: App\Http\Controllers\Tenant\TenantInvitationController
+- Platform monitor: resources/views/platform/provisioning

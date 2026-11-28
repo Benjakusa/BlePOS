@@ -42,6 +42,7 @@ use App\Http\Controllers\Tenant\Accounting\JournalEntryController;
 use App\Http\Controllers\Tenant\Agrovet\AgrovetController;
 use App\Http\Controllers\Tenant\Auth\TenantAuthController;
 use App\Http\Controllers\Tenant\Auth\TenantMfaController;
+use App\Http\Controllers\Tenant\TenantInvitationController;
 use App\Http\Controllers\Tenant\CashierShiftController;
 use App\Http\Controllers\Tenant\CategoryController;
 use App\Http\Controllers\Tenant\Fleet\FleetController;
@@ -422,6 +423,8 @@ Route::prefix('platform-console')->name('platform.')->middleware(['platform.head
 
 // Tenant Authentication
 Route::middleware('web')->group(function (): void {
+    Route::get('/tenant/invitations/{token}', [TenantInvitationController::class, 'show'])->middleware('throttle:10,1')->name('tenant.invitation.accept');
+    Route::post('/tenant/invitations', [TenantInvitationController::class, 'accept'])->middleware('throttle:10,1')->name('tenant.invitation.accept.store');
     Route::get('/tenant/login', [TenantAuthController::class, 'create'])->name('tenant.login');
     Route::post('/tenant/login', [TenantAuthController::class, 'store'])->middleware('throttle:10,1')->name('tenant.login.store');
     Route::post('/tenant/logout', [TenantAuthController::class, 'destroy'])->name('tenant.logout');
@@ -564,6 +567,7 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
 
         // Self-service Subscription & Billing
         Route::get('/subscription', [TenantSubscriptionController::class, 'index'])->name('subscription.index');
+        Route::get('/subscription/invoices/{invoice}', [TenantSubscriptionController::class, 'showInvoice'])->name('subscription.invoices.show');
         Route::post('/subscription/pay', [TenantSubscriptionController::class, 'pay'])->name('subscription.pay');
     });
 

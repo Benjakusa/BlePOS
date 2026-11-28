@@ -15,11 +15,17 @@ use App\Models\User;
 use App\Notifications\WorkspaceAlert;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class PlatformBillingService
 {
+    public function __construct(
+        private readonly WorkspaceNotificationService $notifications,
+        private readonly AccountingService $accounting
+    ) {}
+
     /** Create an untrusted payment attempt without applying it to an invoice. */
     public function createPaymentAttempt(
         PlatformInvoice $invoice,
@@ -184,7 +190,18 @@ class PlatformBillingService
             'notes' => trim(($payment->notes ?? '').' [source=verified_provider]'),
         ])->save();
 
-        return $this->confirmPayment($payment);
+        $confirmed = $this->confirmPayment($payment);
+        try {
+            $this->notifications->providerPaymentSettled($confirmed);
+        } catch (\Throwable $exception) {
+            Log::warning('Confirmed platform M-Pesa payment could not notify billing administrators.', [
+                'payment_id' => $confirmed->id,
+                'invoice_id' => $confirmed->platform_invoice_id,
+                'error_class' => $exception::class,
+            ]);
+        }
+
+        return $confirmed;
     }
 
     public function reconcilePendingPayment(PlatformPayment $payment, string $evidenceReference, PlatformUser $reconciler): PlatformPayment
@@ -196,10 +213,18 @@ class PlatformBillingService
         return DB::transaction(function () use ($payment, $evidenceReference, $reconciler): PlatformPayment {
             $locked = PlatformPayment::query()->lockForUpdate()->findOrFail($payment->id);
             if (! in_array($locked->payment_method, ['mpesa_paybill', 'bank_transfer', 'card'], true)) {
-                throw new \DomainException('This payment method must be confirmed by its provider callback.');
+                throw new \DomainException('This payment method cannot be reconciled through this workflow.');
             }
             if ($locked->status !== 'pending') {
                 throw new \DomainException('Only a pending payment attempt can be reconciled.');
+            }
+            if ($locked->payment_method === 'bank_transfer') {
+                $submittedReference = trim((string) $locked->gateway_reference);
+                if ($submittedReference === '' || ! hash_equals(strtolower($submittedReference), strtolower(trim($evidenceReference)))) {
+                    throw ValidationException::withMessages([
+                        'evidence_reference' => 'The bank reference does not match the reference submitted for this invoice.',
+                    ]);
+                }
             }
             $locked->forceFill([
                 'gateway_reference' => trim($evidenceReference),
@@ -283,6 +308,8 @@ class PlatformBillingService
                 }
             }
 
+            $this->accounting->recordPlatformInvoiceExpense($invoice, $lockedPayment);
+
             return $lockedPayment;
         });
     }
@@ -299,7 +326,7 @@ class PlatformBillingService
             fn ($user) => $user->notify(new WorkspaceAlert([
                 'title' => 'Paid subscription needs staff action',
                 'message' => $message,
-                'url' => route('tenant.subscription.index'),
+                'url' => route('tenant.subscription.invoices.show', $invoice),
                 'kind' => 'billing',
             ]))
         );

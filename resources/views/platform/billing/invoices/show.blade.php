@@ -91,9 +91,10 @@
                         <th style="text-align: left; padding: 8px;">Reference</th>
                         <th style="text-align: left; padding: 8px;">Method</th>
                         <th style="text-align: right; padding: 8px;">Amount</th>
+                        <th style="text-align: left; padding: 8px;">Gateway / Receipt Ref</th>
                         <th style="text-align: left; padding: 8px;">Paid At</th>
                         <th style="text-align: center; padding: 8px;">Status</th>
-                        <th style="text-align: right; padding: 8px;">Action</th>
+                        <th style="text-align: right; padding: 8px;">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -102,15 +103,34 @@
                             <td style="padding: 8px;"><code>{{ $payment->payment_reference }}</code></td>
                             <td style="padding: 8px;">{{ strtoupper($payment->payment_method) }}</td>
                             <td style="text-align: right; padding: 8px; font-weight: 600;">{{ $payment->currency }} {{ number_format((float) $payment->amount, 2) }}</td>
+                            <td style="padding: 8px;"><code>{{ $payment->gateway_reference ?? '—' }}</code></td>
                             <td style="padding: 8px;">{{ $payment->paid_at?->format('Y-m-d H:i') ?? '—' }}</td>
                             <td style="text-align: center; padding: 8px;"><span class="badge">{{ strtoupper($payment->status) }}</span></td>
                             <td style="text-align: right; padding: 8px;">
-                                @if($payment->status === 'pending' && in_array($payment->payment_method, ['mpesa_paybill', 'bank_transfer', 'card'], true) && auth('platform')->user()->hasPermission('platform.billing.subscriptions.manage'))
+                                @if($payment->status === 'pending' && $payment->payment_method === 'bank_transfer' && auth('platform')->user()->hasPermission('platform.billing.subscriptions.manage'))
+                                    <button type="button" class="btn secondary" style="padding: 4px 8px; font-size: 12px;" data-open-dialog="bank-reconcile-{{ $payment->id }}">Reconcile</button>
+                                    <dialog id="bank-reconcile-{{ $payment->id }}" style="position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(460px, calc(100% - 32px)); max-height: calc(100vh - 32px); overflow: auto; margin: 0; border: 1px solid var(--clr-border); border-radius: 14px; padding: 24px; color: var(--clr-text); background: var(--clr-surface); box-shadow: var(--shadow-lg);">
+                                        <form method="POST" action="{{ route('platform.invoices.payment.reconcile', [$invoice, $payment]) }}">
+                                            @csrf
+                                            <input type="hidden" name="payment_id" value="{{ $payment->id }}">
+                                            <h2 style="margin: 0 0 8px;">Confirm bank transfer</h2>
+                                            <p class="muted" style="margin: 0 0 16px;">Enter the bank reference for this payment. It must match the reference submitted by the tenant.</p>
+                                            <label for="bank-reference-{{ $payment->id }}" style="display: block; font-weight: 600; margin-bottom: 6px;">Bank reference number</label>
+                                            <input id="bank-reference-{{ $payment->id }}" name="evidence_reference" value="{{ old('payment_id') == $payment->id ? old('evidence_reference') : '' }}" required minlength="4" maxlength="128" autocomplete="off" style="width: 100%; margin-bottom: 18px;">
+                                            <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                                                <button type="button" class="btn secondary" data-close-dialog="bank-reconcile-{{ $payment->id }}">Cancel</button>
+                                                <button type="submit" class="btn">Confirm reference</button>
+                                            </div>
+                                        </form>
+                                    </dialog>
+                                @elseif($payment->status === 'pending' && in_array($payment->payment_method, ['mpesa_paybill', 'card'], true) && auth('platform')->user()->hasPermission('platform.billing.subscriptions.manage'))
                                     <form method="POST" action="{{ route('platform.invoices.payment.reconcile', [$invoice, $payment]) }}" style="display: inline-flex; gap: 6px; align-items: center;">
                                         @csrf
                                         <input name="evidence_reference" placeholder="Verified receipt / ref" required minlength="4" maxlength="128">
                                         <button type="submit" class="btn secondary" style="padding: 4px 8px; font-size: 12px;">Reconcile</button>
                                     </form>
+                                @elseif($payment->status === 'pending' && $payment->payment_method === 'mpesa')
+                                    <span class="muted" style="font-size: 11px;">Awaiting M-Pesa callback</span>
                                 @endif
                                 @if(bccomp((string) $payment->refundableBalance(), '0.00', 2) > 0 && auth('platform')->user()->hasPermission('platform.billing.subscriptions.manage'))
                                     <form method="POST" action="{{ route('platform.invoices.refund', [$invoice, $payment]) }}" style="display: inline;" data-motion-confirm="Process refund of {{ $payment->currency }} {{ $payment->refundableBalance() }}?">
@@ -124,7 +144,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" style="text-align: center; padding: 16px;" class="muted">No payments recorded yet.</td>
+                            <td colspan="7" style="text-align: center; padding: 16px;" class="muted">No payments recorded yet.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -193,4 +213,21 @@
         @endif
     </div>
 </div>
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
+    document.addEventListener('click', function (event) {
+        const openButton = event.target.closest('[data-open-dialog]');
+        if (openButton) {
+            document.getElementById(openButton.dataset.openDialog)?.showModal();
+            return;
+        }
+
+        const closeButton = event.target.closest('[data-close-dialog]');
+        if (closeButton) document.getElementById(closeButton.dataset.closeDialog)?.close();
+    });
+    @if($errors->has('evidence_reference') && old('payment_id'))
+        const reopenDialog = function () { document.getElementById(@json('bank-reconcile-'.old('payment_id')))?.showModal(); };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', reopenDialog);
+        else reopenDialog();
+    @endif
+</script>
 @endsection

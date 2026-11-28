@@ -103,7 +103,7 @@
                     <th>Amount Due</th>
                     <th>Due Date</th>
                     <th>Due countdown</th>
-                    <th>Action</th>
+                    <th>Invoice</th>
                 </tr>
             </thead>
             <tbody>
@@ -115,21 +115,7 @@
                         <td>{{ $inv->currency }} {{ number_format((float) $inv->amount_due, 2) }}</td>
                         <td>{{ $inv->due_date?->format('M d, Y') ?? '—' }}</td>
                         <td><span class="badge {{ $inv->isOverdue() ? 'badge-danger' : ($inv->isPaid() ? 'badge-success' : 'badge-warning') }}">{{ $inv->dueCountdown() }}</span></td>
-                        <td>
-                            @if(! $inv->isPaid())
-                                <form action="{{ route('tenant.subscription.pay') }}" method="POST" style="display: inline-flex; gap: 8px; align-items: center; margin: 0;">
-                                    @csrf
-                                    <input type="hidden" name="invoice_id" value="{{ $inv->id }}">
-                                    <input type="hidden" name="payment_method" value="mpesa_stk">
-                                    <div style="width: 170px;">
-                                        <x-input type="tel" name="phone_number" label="M-Pesa Phone" value="{{ $tenant->owner_phone }}" :compact="true" required />
-                                    </div>
-                                    <button type="submit" class="btn btn-primary btn-sm">Pay via STK Push</button>
-                                </form>
-                            @else
-                                <span class="muted" style="font-size: 12px;">Paid {{ $inv->paid_at?->format('M d, Y') }}</span>
-                            @endif
-                        </td>
+                        <td><a class="btn btn-secondary btn-sm" href="{{ route('tenant.subscription.invoices.show', $inv) }}">View invoice</a></td>
                     </tr>
                 @endforeach
             </tbody>

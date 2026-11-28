@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>BlePOS · Multi-Tenant Point of Sale SaaS</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}" data-theme-favicon data-light-href="{{ asset('favicon-light.svg') }}" data-dark-href="{{ asset('favicon-dark.svg') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         .hero-section {
@@ -41,7 +42,7 @@
     <header class="hero-nav">
         <div style="display: flex; align-items: center; gap: 10px;">
             <div class="sidebar-brand-logo" style="width: 40px; height: 40px; font-size: 20px;">
-                <i class="bi bi-broadcast-pin"></i>
+                <x-brand-mark />
             </div>
             <div>
                 <strong style="font-size: 18px; color: var(--clr-text); display: block; letter-spacing: -0.3px;">BlePOS</strong>

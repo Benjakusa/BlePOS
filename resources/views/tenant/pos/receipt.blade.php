@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <title>Receipt #{{ $sale->sale_number }} · {{ $tenant->name }}</title>
     <style>
         body { font-family: Helvetica, Arial, sans-serif; font-size: 13px; color: #000; margin: 0; padding: 12px; background: #fff; }

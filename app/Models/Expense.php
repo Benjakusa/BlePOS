@@ -47,4 +47,14 @@ class Expense extends Model
     {
         return $this->belongsTo(JournalEntry::class);
     }
+
+    public function platformInvoice(): BelongsTo
+    {
+        return $this->belongsTo(PlatformInvoice::class);
+    }
+
+    public function platformPayment(): BelongsTo
+    {
+        return $this->belongsTo(PlatformPayment::class);
+    }
 }

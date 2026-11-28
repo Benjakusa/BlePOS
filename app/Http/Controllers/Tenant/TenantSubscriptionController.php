@@ -12,6 +12,7 @@ use App\Models\Tenant;
 use App\Services\MpesaStkPushService;
 use App\Services\PlatformBillingService;
 use App\Services\TenantContext;
+use App\Services\WorkspaceNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -59,10 +60,22 @@ class TenantSubscriptionController extends Controller
         ));
     }
 
+    public function showInvoice(PlatformInvoice $invoice): View
+    {
+        $tenant = TenantContext::getTenant();
+        abort_if($tenant === null, 403);
+        abort_unless((int) $invoice->tenant_id === (int) $tenant->id, 404);
+
+        $invoice->load(['items', 'payments' => fn ($query) => $query->latest('created_at')]);
+
+        return view('tenant.subscription.invoice', compact('tenant', 'invoice'));
+    }
+
     public function pay(
         Request $request,
         PlatformBillingService $billing,
-        MpesaStkPushService $stkPush
+        MpesaStkPushService $stkPush,
+        WorkspaceNotificationService $notifications
     ): RedirectResponse {
         $tenant = TenantContext::getTenant();
         abort_if($tenant === null, 403);
@@ -73,7 +86,7 @@ class TenantSubscriptionController extends Controller
             'billing_cycle' => ['nullable', Rule::in(['monthly', 'annual'])],
             'payment_method' => ['required', Rule::in(['mpesa_stk', 'mpesa_paybill', 'card', 'bank_transfer'])],
             'phone_number' => ['nullable', 'required_if:payment_method,mpesa_stk', 'string', 'min:9', 'max:20'],
-            'gateway_reference' => ['nullable', 'string', 'max:100'],
+            'gateway_reference' => ['required_unless:payment_method,mpesa_stk', 'nullable', 'string', 'max:100'],
         ]);
 
         $subscription = Subscription::withoutGlobalScopes()
@@ -201,7 +214,9 @@ class TenantSubscriptionController extends Controller
             $payment->forceFill(['gateway_reference' => $gatewayRef])->save();
         }
 
+        $notifications->tenantPaymentAttempted($payment->fresh());
+
         return redirect()->route('tenant.subscription.index')
-            ->with('success', "Payment attempt {$payment->payment_reference} for {$invoice->currency} {$amountDue} is pending confirmation ({$invoice->invoice_number}). Subscription access changes only after settlement is verified.");
+            ->with('success', "Payment attempt {$payment->payment_reference} for {$invoice->currency} {$amountDue} is linked to invoice {$invoice->invoice_number} and awaiting confirmation.");
     }
 }

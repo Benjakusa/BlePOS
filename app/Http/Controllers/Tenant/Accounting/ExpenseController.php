@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Tenant\Accounting;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\Expense;
+use App\Models\Scopes\ShopScope;
 use App\Services\AccountingService;
 use App\Services\ShopContext;
 use App\Services\TenantContext;
@@ -23,9 +24,12 @@ class ExpenseController extends Controller
         $tenant = TenantContext::getTenant();
         abort_if($tenant === null, 403);
 
-        $query = Expense::query()
-            ->where('tenant_id', $tenant->id)
-            ->with(['account', 'paymentAccount', 'shop', 'user'])
+        $query = ShopContext::hasShop()
+            ? Expense::withoutGlobalScope(ShopScope::class)
+                ->where('tenant_id', $tenant->id)
+                ->where(fn ($shopQuery) => $shopQuery->where('shop_id', ShopContext::getShopId())->orWhereNull('shop_id'))
+            : Expense::query()->where('tenant_id', $tenant->id);
+        $query->with(['account', 'paymentAccount', 'shop', 'user', 'platformInvoice'])
             ->latest('expense_date')
             ->latest('id');
 

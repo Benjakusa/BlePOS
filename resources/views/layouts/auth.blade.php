@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Welcome') · BlePOS</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}" data-theme-favicon data-light-href="{{ asset('favicon-light.svg') }}" data-dark-href="{{ asset('favicon-dark.svg') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('styles')
 
@@ -18,7 +19,7 @@
         <div class="ath-form-inner">
             <div class="ath-auth-card">
                 <a class="ath-brand" href="{{ route('platform.login') }}" aria-label="BlePOS sign in">
-                    <span class="ath-brand-mark" aria-hidden="true"><i class="bi bi-bluetooth"></i></span>
+                    <span class="ath-brand-mark" aria-hidden="true"><x-brand-mark /></span>
                     <span>BlePOS</span>
                 </a>
 

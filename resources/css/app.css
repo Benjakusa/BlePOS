@@ -24,6 +24,19 @@
   --clr-blue:           #2563EB;
   --clr-blue-hover:     #1D4ED8;
   --clr-blue-tint:      #DBEAFE;
+  --clr-brand-mark:     #0EA5E9;
+
+  /* Flying Paper Plane Brand Colors - Light Theme */
+  --ble-plane-bg:        rgba(224, 242, 254, 0.7);
+  --ble-plane-border:    rgba(14, 165, 233, 0.3);
+  --ble-plane-glow:      0 2px 10px rgba(14, 165, 233, 0.2);
+  --ble-plane-wing-left: #0ea5e9;
+  --ble-plane-wing-right: #38bdf8;
+  --ble-plane-keel:      #0284c7;
+  --ble-plane-crease:    #ffffff;
+  --ble-plane-edge:      #ffffff;
+  --ble-plane-streak-1:  #38bdf8;
+  --ble-plane-streak-2:  #0ea5e9;
 
   /* Danger / Warning red */
   --clr-red:            #DC2626;
@@ -85,6 +98,19 @@
   --clr-border:      #334155;
   --clr-text:        #E5E7EB;
   --clr-muted:       #94A3B8;
+  --clr-brand-mark: #FFFFFF;
+
+  /* Flying Paper Plane Brand Colors - Dark Theme */
+  --ble-plane-bg:        rgba(15, 23, 42, 0.85);
+  --ble-plane-border:    rgba(56, 189, 248, 0.45);
+  --ble-plane-glow:      0 0 16px rgba(56, 189, 248, 0.35);
+  --ble-plane-wing-left: #ffffff;
+  --ble-plane-wing-right: #38bdf8;
+  --ble-plane-keel:      #0284c7;
+  --ble-plane-crease:    #7dd3fc;
+  --ble-plane-edge:      #bae6fd;
+  --ble-plane-streak-1:  #7dd3fc;
+  --ble-plane-streak-2:  #ffffff;
   --shadow-sm:       0 1px 3px rgba(0, 0, 0, 0.25);
   --shadow-md:       0 4px 14px rgba(0, 0, 0, 0.35);
   --shadow-lg:       0 10px 28px rgba(0, 0, 0, 0.45);
@@ -126,6 +152,19 @@
     --clr-border:      #334155;
     --clr-text:        #E5E7EB;
     --clr-muted:       #94A3B8;
+    --clr-brand-mark: #FFFFFF;
+
+    /* Flying Paper Plane Brand Colors - Dark Theme (OS preference) */
+    --ble-plane-bg:        rgba(15, 23, 42, 0.85);
+    --ble-plane-border:    rgba(56, 189, 248, 0.45);
+    --ble-plane-glow:      0 0 16px rgba(56, 189, 248, 0.35);
+    --ble-plane-wing-left: #ffffff;
+    --ble-plane-wing-right: #38bdf8;
+    --ble-plane-keel:      #0284c7;
+    --ble-plane-crease:    #7dd3fc;
+    --ble-plane-edge:      #bae6fd;
+    --ble-plane-streak-1:  #7dd3fc;
+    --ble-plane-streak-2:  #ffffff;
     --shadow-sm:       0 1px 3px rgba(0, 0, 0, 0.25);
     --shadow-md:       0 4px 14px rgba(0, 0, 0, 0.35);
     --shadow-lg:       0 10px 28px rgba(0, 0, 0, 0.45);
@@ -273,16 +312,64 @@ a:hover {
 }
 
 .sidebar-brand-logo {
-  width: 36px;
-  height: 36px;
-  background-color: var(--clr-green);
+  width: 38px;
+  height: 38px;
+  background: var(--ble-plane-bg);
+  border: 1px solid var(--ble-plane-border);
   border-radius: var(--radius-md);
+  box-shadow: var(--ble-plane-glow);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #FFFFFF;
-  font-size: 18px;
+  padding: 5px;
+  color: var(--clr-brand-mark);
   flex-shrink: 0;
+  transition: all var(--dur-base) var(--ease-smooth);
+}
+
+.brand-mark-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 1px 2px rgba(14, 165, 233, 0.25));
+  transition: transform var(--dur-fast) var(--ease-spring);
+}
+:root[data-theme="dark"] .brand-mark-icon {
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.5));
+}
+.brand-mark-icon .plane-wing-left {
+  fill: var(--ble-plane-wing-left);
+  transition: fill var(--dur-base) ease;
+}
+.brand-mark-icon .plane-wing-right {
+  fill: var(--ble-plane-wing-right);
+  transition: fill var(--dur-base) ease;
+}
+.brand-mark-icon .plane-keel {
+  fill: var(--ble-plane-keel);
+  transition: fill var(--dur-base) ease;
+}
+.brand-mark-icon .plane-crease {
+  stroke: var(--ble-plane-crease);
+  transition: stroke var(--dur-base) ease;
+}
+.brand-mark-icon .plane-edge {
+  stroke: var(--ble-plane-edge);
+  transition: stroke var(--dur-base) ease;
+}
+.brand-mark-icon .plane-streak-1 {
+  stroke: var(--ble-plane-streak-1);
+  transition: stroke var(--dur-base) ease;
+}
+.brand-mark-icon .plane-streak-2 {
+  stroke: var(--ble-plane-streak-2);
+  transition: stroke var(--dur-base) ease;
+}
+
+.sidebar-brand:hover .brand-mark-icon,
+.auth-page .ath-brand:hover .brand-mark-icon {
+  transform: translate(2px, -2px) scale(1.08);
 }
 
 .sidebar-brand-text {
@@ -2444,14 +2531,17 @@ body.auth-page {
 .auth-page .ath-brand:hover { color: var(--clr-text); }
 .auth-page .ath-brand-mark {
   display: inline-flex;
-  width: 32px;
-  height: 32px;
+  width: 38px;
+  height: 38px;
   align-items: center;
   justify-content: center;
   border-radius: 10px;
-  background: var(--clr-green);
-  color: var(--clr-surface);
-  font-size: 16px;
+  background: var(--ble-plane-bg);
+  border: 1px solid var(--ble-plane-border);
+  box-shadow: var(--ble-plane-glow);
+  padding: 5px;
+  color: var(--clr-brand-mark);
+  transition: all var(--dur-base) var(--ease-smooth);
 }
 .auth-page .ath-heading {
   margin: 0 0 4px;
