@@ -18,7 +18,7 @@
 
 <div class="card" style="margin-bottom: 16px;">
     <form method="GET" action="{{ route('tenant.printing.jobs') }}" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
-        <div style="flex: 1 1 160px;">
+        <div style="flex: 1 1 150px;">
             <x-input type="select" name="status" label="Status">
                 <option value="">All Statuses</option>
                 @foreach($statuses as $st)
@@ -26,7 +26,7 @@
                 @endforeach
             </x-input>
         </div>
-        <div style="flex: 1 1 180px;">
+        <div style="flex: 1 1 170px;">
             <x-input type="select" name="client_id" label="Client">
                 <option value="">All Clients</option>
                 @foreach($clients as $c)
@@ -34,16 +34,11 @@
                 @endforeach
             </x-input>
         </div>
-        <div style="flex: 1 1 140px;">
-            <x-input type="date" name="date_from" label="From" value="{{ request('date_from') }}" />
-        </div>
-        <div style="flex: 1 1 140px;">
-            <x-input type="date" name="date_to" label="To" value="{{ request('date_to') }}" />
-        </div>
-        <div style="display: flex; align-items: center; gap: 8px; padding-bottom: 6px;">
+        <div style="flex: 1 1 130px;"><x-input type="date" name="date_from" label="From" value="{{ request('date_from') }}" /></div>
+        <div style="flex: 1 1 130px;"><x-input type="date" name="date_to" label="To" value="{{ request('date_to') }}" /></div>
+        <div style="display: flex; align-items: center; gap: 6px; padding-bottom: 6px;">
             <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer;">
-                <input type="checkbox" name="overdue" value="1" @checked(request()->boolean('overdue'))>
-                Overdue only
+                <input type="checkbox" name="overdue" value="1" @checked(request()->boolean('overdue'))> Overdue
             </label>
         </div>
         <div style="display: flex; gap: 8px;">
@@ -53,43 +48,46 @@
     </form>
 </div>
 
-<div class="card">
-    <div class="table-container">
-        <table>
-            <thead>
-                <tr>
-                    <th>Job #</th>
-                    <th>Client</th>
-                    <th>Title</th>
-                    <th>Status</th>
-                    <th>Quoted</th>
-                    <th>Paid</th>
-                    <th>Balance</th>
-                    <th>Deadline</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($jobs as $job)
-                    <tr>
-                        <td><strong>{{ $job->job_number ?? '#'.$job->id }}</strong> @if($job->rush)<span class="badge badge-danger">RUSH</span>@endif</td>
-                        <td>{{ $job->client?->name ?? $job->customer_name }}</td>
-                        <td>{{ $job->title }}</td>
-                        <td><span class="badge">{{ ucwords(str_replace('_', ' ', $job->status)) }}</span></td>
-                        <td>KES {{ number_format($job->quoted_total / 100, 2) }}</td>
-                        <td>KES {{ number_format(($job->deposit_paid + $job->final_paid) / 100, 2) }}</td>
-                        <td>KES {{ number_format($job->balance_due / 100, 2) }}</td>
-                        <td>{{ $job->deadline_at ? $job->deadline_at->format('Y-m-d H:i') : '—' }}</td>
-                        <td><a href="{{ route('tenant.printing.jobs.show', $job) }}" class="btn btn-sm btn-secondary">Open</a></td>
-                    </tr>
-                @empty
-                    <tr><td colspan="9" style="text-align: center; color: var(--clr-muted);">No print work orders found.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    @if($jobs->hasPages())
-        <div style="margin-top: 12px;">{{ $jobs->links() }}</div>
-    @endif
+<div style="display: flex; flex-wrap: wrap; gap: 14px;">
+    @forelse($jobs as $job)
+        <div class="card" style="flex: 1 1 310px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
+                <div>
+                    <div style="font-weight: 700; font-size: 15px;">{{ $job->job_number ?? '#'.$job->id }} — {{ $job->title }}</div>
+                    <div style="font-size: 12.5px; color: var(--clr-muted);">{{ $job->client?->name ?? $job->customer_name }}</div>
+                </div>
+                <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+                    @if($job->rush)<span class="badge badge-danger">RUSH</span>@endif
+                    <span class="badge">{{ ucwords(str_replace('_', ' ', $job->status)) }}</span>
+                </div>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 10px 16px; font-size: 12.5px;">
+                <div style="flex: 1 1 80px;">
+                    <div style="color: var(--clr-muted); font-size: 11px;">Quoted</div>
+                    <strong>KES {{ number_format($job->quoted_total / 100, 2) }}</strong>
+                </div>
+                <div style="flex: 1 1 80px;">
+                    <div style="color: var(--clr-muted); font-size: 11px;">Paid</div>
+                    <strong>KES {{ number_format(($job->deposit_paid + $job->final_paid) / 100, 2) }}</strong>
+                </div>
+                <div style="flex: 1 1 80px;">
+                    <div style="color: var(--clr-muted); font-size: 11px;">Balance</div>
+                    <strong style="color: {{ $job->balance_due > 0 ? 'var(--clr-red)' : 'var(--clr-green)' }};">KES {{ number_format($job->balance_due / 100, 2) }}</strong>
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--clr-muted);">
+                <span>Due: {{ $job->deadline_at ? $job->deadline_at->format('Y-m-d H:i') : '—' }}</span>
+                <a href="{{ route('tenant.printing.jobs.show', $job) }}" class="btn btn-sm btn-primary">Open &amp; Pay</a>
+            </div>
+        </div>
+    @empty
+        <div class="card" style="flex: 1 1 100%; text-align: center; color: var(--clr-muted);">No print work orders found.</div>
+    @endforelse
 </div>
+
+@if($jobs->hasPages())
+    <div class="card" style="margin-top: 14px;">{{ $jobs->links() }}</div>
+@endif
 @endsection

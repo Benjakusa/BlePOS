@@ -24,7 +24,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: composer install --no-interaction --prefer-dist
-      - run: vendor/bin/phpstan analyse --no-progress
+      - run: vendor/bin/phpstan analyse --no-progress --debug
       - run: composer audit --no-interaction
       - run: npm ci
       - run: npm audit --omit=dev

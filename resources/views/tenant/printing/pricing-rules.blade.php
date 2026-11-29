@@ -13,61 +13,50 @@
     <div class="alert alert-success">{{ session('success') }}</div>
 @endif
 
-<div class="card" style="margin-bottom: 20px;">
-    <h3 style="margin-top: 0;">Live Rate Card Sample Preview</h3>
-    <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
-        <button type="button" class="btn btn-secondary" onclick="testSampleBanner()">Preview Sample: 2x1m Vinyl Banner</button>
-        <span id="sample-banner-result" style="font-weight: 700; color: var(--clr-green);"></span>
-    </div>
+<div class="card" style="margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
+    <button type="button" class="btn btn-secondary" onclick="testSampleBanner()">Preview Sample: 2x1m Vinyl Banner</button>
+    <span id="sample-banner-result" style="font-weight: 700; color: var(--clr-green);"></span>
 </div>
 
-<div class="card" style="margin-bottom: 20px;">
-    <h3 style="margin-top: 0;">Save Pricing Rule</h3>
+<div class="card" style="margin-bottom: 16px;">
+    <h3 style="margin-top: 0; font-size: 16px;">Save Pricing Rule</h3>
     <form method="POST" action="{{ route('tenant.printing.pricing-rules.store') }}" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
         @csrf
-        <div style="flex: 1 1 160px;">
+        <div style="flex: 1 1 150px;">
             <x-input type="select" name="item_type" label="Item Type" required>
                 @foreach($itemTypes as $t)
                     <option value="{{ $t }}">{{ ucwords(str_replace('_', ' ', $t)) }}</option>
                 @endforeach
             </x-input>
         </div>
-        <div style="flex: 1 1 150px;">
-            <x-input type="select" name="pricing_model" label="Pricing Model" required>
+        <div style="flex: 1 1 140px;">
+            <x-input type="select" name="pricing_model" label="Model" required>
                 <option value="per_sqm">per_sqm</option>
                 <option value="per_unit">per_unit</option>
                 <option value="tiered">tiered</option>
             </x-input>
         </div>
-        <div style="flex: 1 1 140px;"><x-input type="number" name="base_rate_kes" label="Base Rate (KES)" step="0.01" required /></div>
-        <div style="flex: 1 1 140px;"><x-input type="number" name="min_charge_kes" label="Min Charge (KES)" step="0.01" value="0" /></div>
-        <div style="flex: 1 1 140px;"><x-input type="number" name="rush_multiplier" label="Rush (bps)" value="12500" /></div>
-        <div style="flex: 1 1 130px;"><x-input type="number" name="rush_threshold_hours" label="Rush Hours" value="48" /></div>
-        <div style="flex: 1 1 150px;"><x-input type="date" name="effective_from" label="Effective From" value="{{ date('Y-m-d') }}" required /></div>
+        <div style="flex: 1 1 130px;"><x-input type="number" name="base_rate_kes" label="Base (KES)" step="0.01" required /></div>
+        <div style="flex: 1 1 130px;"><x-input type="number" name="min_charge_kes" label="Min (KES)" step="0.01" value="0" /></div>
+        <div style="flex: 1 1 120px;"><x-input type="number" name="rush_multiplier" label="Rush (bps)" value="12500" /></div>
+        <div style="flex: 1 1 110px;"><x-input type="number" name="rush_threshold_hours" label="Rush Hrs" value="48" /></div>
+        <div style="flex: 1 1 140px;"><x-input type="date" name="effective_from" label="Effective" value="{{ date('Y-m-d') }}" required /></div>
         <button type="submit" class="btn btn-primary">Save Rule</button>
     </form>
 </div>
 
-<div class="card">
-    <h3 style="margin-top: 0;">Active &amp; Scheduled Rules</h3>
-    <div class="table-container">
-        <table>
-            <thead><tr><th>Item Type</th><th>Model</th><th>Base Rate</th><th>Min Charge</th><th>Rush</th><th>Effective From</th><th>Active</th></tr></thead>
-            <tbody>
-                @foreach($rules as $r)
-                    <tr>
-                        <td><strong>{{ $r->item_type }}</strong></td>
-                        <td>{{ $r->pricing_model }}</td>
-                        <td>KES {{ number_format($r->base_rate / 100, 2) }}</td>
-                        <td>KES {{ number_format($r->min_charge / 100, 2) }}</td>
-                        <td>{{ number_format($r->rush_multiplier / 10000, 2) }}x (&le; {{ $r->rush_threshold_hours }}h)</td>
-                        <td>{{ $r->effective_from?->toDateString() }}</td>
-                        <td><span class="badge {{ $r->active ? 'badge-success' : '' }}">{{ $r->active ? 'Active' : 'Inactive' }}</span></td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px;">
+    @foreach($rules as $r)
+        <div class="card" style="flex: 1 1 250px; padding: 14px; display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <strong>{{ ucwords(str_replace('_', ' ', $r->item_type)) }}</strong>
+                <span class="badge {{ $r->active ? 'badge-success' : '' }}">{{ $r->active ? 'Active' : 'Inactive' }}</span>
+            </div>
+            <div>Model: <strong>{{ $r->pricing_model }}</strong></div>
+            <div>Base: <strong>KES {{ number_format($r->base_rate / 100, 2) }}</strong> &middot; Min: KES {{ number_format($r->min_charge / 100, 2) }}</div>
+            <div style="font-size: 12px; color: var(--clr-muted);">Rush: {{ number_format($r->rush_multiplier / 10000, 2) }}x (&le; {{ $r->rush_threshold_hours }}h) &middot; From {{ $r->effective_from?->toDateString() }}</div>
+        </div>
+    @endforeach
 </div>
 
 <script>

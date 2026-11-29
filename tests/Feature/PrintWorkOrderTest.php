@@ -244,10 +244,20 @@ class PrintWorkOrderTest extends TestCase
         ]], $user);
         $this->assertSame(8.0, (float) InventoryStock::withoutGlobalScopes()->where('product_id', $product->id)->value('quantity'));
 
-        // Finishing -> Ready -> Collected (with final cash payment)
+        // Finishing -> Ready
         $job = $svc->moveToFinishing($job, $user);
         $job = $svc->markReady($job, true, 'Looks sharp', $user);
-        $job = $svc->markCollected($job, ['method' => 'cash', 'amount_minor' => 85000], $user);
+
+        // Release blocked while balance_due > 0
+        try {
+            $svc->markCollected($job, null, $user);
+            $this->fail('Expected balance_outstanding exception when releasing unpaid job');
+        } catch (PrintJobTransitionException $e) {
+            $this->assertSame('balance_outstanding', $e->errorCode);
+        }
+
+        // Pay final balance and release -> Collected
+        $job = $svc->markCollected($job->fresh(), ['method' => 'cash', 'amount_minor' => 85000], $user);
 
         // Enable eTIMS -> complete() blocked until fiscal_status = issued
         config()->set('services.etims.enabled', true);
@@ -304,5 +314,77 @@ class PrintWorkOrderTest extends TestCase
         ShopContext::setShop($shopA);
         $svc->cancel($jobA->fresh(), 'Client cancelled', 0, $userA);
         $this->assertSame(5.0, (float) InventoryStock::withoutGlobalScopes()->where('product_id', $product->id)->value('quantity'));
+    }
+
+    public function test_mpesa_stk_push_endpoint_and_offline_mpesa_block(): void
+    {
+        [$tenant, $shop, $user] = $this->createPrintingTenantUser(['print.view', 'print.create', 'print.payment.record']);
+        $client = Client::create(['tenant_id' => $tenant->id, 'name' => 'STK Client', 'phone' => '0712345678']);
+
+        $job = app(PrintJobService::class)->create($tenant->id, $shop->id, $client->id, 'Banner STK', [[
+            'item_type' => 'banner',
+            'description' => 'Vinyl 2x1',
+            'quantity' => 1,
+            'specs' => ['width_cm' => 200, 'height_cm' => 100, 'material' => 'vinyl', 'sides' => 'single'],
+        ]], actor: $user);
+
+        // Offline payment endpoint rejects method=mpesa (must use STK push + callback)
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->post(route('tenant.printing.jobs.payments.store', $job), [
+                'kind' => 'deposit',
+                'method' => 'mpesa',
+                'amount_kes' => 500,
+            ])
+            ->assertSessionHasErrors('method');
+
+        $cred = MpesaCredential::create([
+            'owner_type' => 'tenant',
+            'tenant_id' => $tenant->id,
+            'environment' => 'sandbox',
+            'shortcode' => '174379',
+            'consumer_key' => 'k',
+            'consumer_secret' => 's',
+            'passkey' => 'p',
+            'callback_token_hash' => hash('sha256', 'cb-stk'),
+            'callback_url' => 'https://example.test/cb',
+            'is_active' => true,
+        ]);
+
+        $tx = MpesaTransaction::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'mpesa_credential_id' => $cred->id,
+            'operation_type' => 'print_job_deposit',
+            'operation_fingerprint' => 'pj:'.$job->id.':deposit:test-stk',
+            'account_reference' => $job->job_number,
+            'phone_hash' => hash('sha256', '254712345678'),
+            'amount' => '500.00',
+            'status' => 'pending',
+        ]);
+
+        // STK push endpoint initiates STK and creates pending payment
+        $mockStk = Mockery::mock(MpesaStkPushService::class);
+        $mockStk->shouldReceive('initiate')->once()->andReturn([
+            'status' => 'initiated',
+            'transaction_id' => $tx->id,
+            'credential_id' => $cred->id,
+            'resolved_via' => 'tenant',
+            'shortcode' => '174379',
+            'checkout_request_id' => 'ws_CO_777',
+            'merchant_request_id' => 'mr_777',
+            'customer_message' => 'STK sent to 254712345678',
+        ]);
+        $this->app->instance(MpesaStkPushService::class, $mockStk);
+
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->postJson(route('tenant.printing.jobs.mpesa.stk-push', $job), [
+                'kind' => 'deposit',
+                'amount_kes' => 500,
+                'phone_number' => '0712345678',
+            ])
+            ->assertStatus(202)
+            ->assertJson(['success' => true, 'transaction_id' => $tx->id]);
     }
 }

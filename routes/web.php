@@ -647,6 +647,8 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
         Route::post('/jobs/{job}/complete', [PrintingController::class, 'completeJob'])->middleware('tenant.permission:print.complete')->name('jobs.complete');
         Route::post('/jobs/{job}/cancel', [PrintingController::class, 'cancelJob'])->middleware('tenant.permission:print.cancel')->name('jobs.cancel');
         Route::post('/jobs/{job}/payments', [PrintingController::class, 'recordJobPayment'])->middleware('tenant.permission:print.payment.record|print.approve')->name('jobs.payments.store');
+        Route::post('/jobs/{job}/mpesa-stk-push', [PrintingController::class, 'initiateJobMpesaStkPush'])->middleware(['tenant.permission:print.payment.record|print.approve', 'throttle:mpesa-stk'])->name('jobs.mpesa.stk-push');
+        Route::get('/mpesa/transactions/{transaction}/status', [PrintingController::class, 'jobMpesaStkStatus'])->middleware('tenant.permission:printing.view|print.view')->name('mpesa.status');
         Route::post('/jobs/{job}/items/{item}/override-price', [PrintingController::class, 'overrideItemPrice'])->middleware('tenant.permission:print.override_price')->name('jobs.items.override-price');
 
         Route::middleware('tenant.permission:print.manage_clients|print.create')->group(function (): void {

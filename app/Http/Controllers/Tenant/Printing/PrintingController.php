@@ -8,6 +8,7 @@ use App\Http\Requests\Printing\StoreClientRequest;
 use App\Http\Requests\Printing\StorePricingRuleRequest;
 use App\Http\Requests\Printing\StorePrintJobRequest;
 use App\Models\Client;
+use App\Models\MpesaTransaction;
 use App\Models\PrintJob;
 use App\Models\PrintJobItem;
 use App\Models\PrintMaterial;
@@ -311,27 +312,14 @@ class PrintingController extends Controller
         $this->authorizeTenantJob($job);
         $data = $r->validate([
             'kind' => ['required', 'in:deposit,final'],
-            'method' => ['required', 'in:cash,mpesa,card,bank'],
+            'method' => ['required', 'in:cash,card,bank'],
             'amount_kes' => ['required', 'numeric', 'min:1'],
-            'phone_number' => ['required_if:method,mpesa', 'nullable', 'string', 'max:20'],
             'receipt_number' => ['nullable', 'string', 'max:64'],
         ]);
 
         $amountMinor = (int) round(((float) $data['amount_kes']) * 100);
 
         try {
-            if ($data['method'] === 'mpesa') {
-                $res = $this->payments->initiateMpesaPayment(
-                    $job,
-                    $data['kind'],
-                    (string) $data['phone_number'],
-                    $r->user(),
-                    $amountMinor
-                );
-
-                return back()->with('success', $res['stk']['customer_message'] ?? 'M-Pesa STK Push sent.');
-            }
-
             $this->payments->recordOfflinePayment(
                 $job,
                 $data['kind'],
@@ -345,8 +333,55 @@ class PrintingController extends Controller
         } catch (PrintJobTransitionException $e) {
             return back()->withErrors(['payment' => $e->getMessage()]);
         } catch (\Throwable $e) {
-            return back()->withErrors(['payment' => 'Payment initiation failed: '.$e->getMessage()]);
+            return back()->withErrors(['payment' => 'Payment failed: '.$e->getMessage()]);
         }
+    }
+
+    public function initiateJobMpesaStkPush(Request $r, PrintJob $job): JsonResponse
+    {
+        $this->authorizeTenantJob($job);
+        $data = $r->validate([
+            'kind' => ['required', 'in:deposit,final'],
+            'amount_kes' => ['required', 'numeric', 'min:1'],
+            'phone_number' => ['required', 'string', 'min:9', 'max:20'],
+        ]);
+
+        $amountMinor = (int) round(((float) $data['amount_kes']) * 100);
+
+        try {
+            $res = $this->payments->initiateMpesaPayment(
+                $job,
+                $data['kind'],
+                (string) $data['phone_number'],
+                $r->user(),
+                $amountMinor
+            );
+            $stk = $res['stk'];
+
+            return response()->json([
+                'success' => ($stk['status'] ?? '') === 'initiated',
+                'transaction_id' => $stk['transaction_id'] ?? null,
+                'customer_message' => $stk['customer_message'] ?? 'M-Pesa STK Push sent.',
+            ], ($stk['status'] ?? '') === 'initiated' ? 202 : 422);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'customer_message' => $e->getMessage(),
+            ], 422);
+        }
+    }
+
+    public function jobMpesaStkStatus(MpesaTransaction $transaction): JsonResponse
+    {
+        $tenant = TenantContext::getTenant();
+        abort_if($tenant === null, 403);
+        abort_unless((int) $transaction->tenant_id === (int) $tenant->id, 404);
+        abort_unless(is_string($transaction->operation_type) && str_starts_with($transaction->operation_type, 'print_job_'), 404);
+
+        return response()->json([
+            'transaction_status' => $transaction->status,
+            'provider_receipt' => $transaction->provider_receipt,
+        ]);
     }
 
     public function overrideItemPrice(Request $r, PrintJob $job, PrintJobItem $item): RedirectResponse

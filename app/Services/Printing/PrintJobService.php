@@ -324,6 +324,10 @@ class PrintJobService
                 $locked->refresh();
             }
 
+            if ((int) $locked->balance_due > 0) {
+                throw new PrintJobTransitionException('balance_outstanding', 'Full payment is required before releasing the product.');
+            }
+
             $from = $locked->status;
             $locked->update([
                 'status' => PrintJob::STATUS_COLLECTED,
