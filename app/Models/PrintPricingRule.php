@@ -13,7 +13,6 @@ class PrintPricingRule extends Model
     protected $fillable = [
         'tenant_id',
         'item_type',
-        'item_name',
         'pricing_model',
         'base_rate',
         'min_charge',

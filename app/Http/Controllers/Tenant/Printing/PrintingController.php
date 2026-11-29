@@ -120,15 +120,27 @@ class PrintingController extends Controller
             ->orderByDesc('effective_from')
             ->get()
             ->unique('item_type')
-            ->each(function (PrintPricingRule $rule) use (&$designFeesByType): void {
+            ->each(function (PrintPricingRule $rule) use (&$designFeesByType, $configuredDesignTypes): void {
                 if (! in_array($rule->item_type, $configuredDesignTypes, true)) {
                     $designFeesByType[$rule->item_type] ??= round(($rule->design_fee ?? 0) / 100, 2);
                 }
             });
 
+        $activePricingRules = PrintPricingRule::where('active', true)
+            ->whereDate('effective_from', '<=', today())
+            ->where(fn ($query) => $query->whereNull('effective_to')->orWhereDate('effective_to', '>=', today()))
+            ->orderByDesc('effective_from')
+            ->get()
+            ->unique('item_type');
+        $itemTypes = collect(PrintJobItem::ITEM_TYPES)
+            ->merge($activePricingRules->pluck('item_type'))
+            ->unique()
+            ->values();
+
         return view('tenant.printing.jobs-create', [
             'clients' => Client::orderBy('name')->get(),
-            'itemTypes' => PrintJobItem::ITEM_TYPES,
+            'itemTypes' => $itemTypes,
+            'pricingModelsByType' => $activePricingRules->mapWithKeys(fn (PrintPricingRule $rule) => [$rule->item_type => $rule->pricing_model])->all(),
             'designFeesByType' => $designFeesByType,
         ]);
     }
@@ -521,7 +533,6 @@ class PrintingController extends Controller
         }
 
         $attributes = [
-            'item_name' => $data['item_name'] ?? $existing?->item_name ?? ucwords(str_replace('_', ' ', $data['item_type'])),
             'pricing_model' => $data['pricing_model'],
             'base_rate' => (int) round(((float) $data['base_rate_kes']) * 100),
             'min_charge' => (int) round(((float) ($data['min_charge_kes'] ?? 0)) * 100),
@@ -563,7 +574,6 @@ class PrintingController extends Controller
             ->first();
 
         $attributes = [
-            'item_name' => $data['item_name'] ?? $rate?->item_name ?? (ucwords(str_replace('_', ' ', $data['item_type'])).' Design'),
             'rate' => (int) round(((float) $data['design_rate_kes']) * 100),
             'active' => (bool) ($data['active'] ?? true),
             'effective_to' => $data['effective_to'] ?? null,

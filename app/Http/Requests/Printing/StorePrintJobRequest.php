@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Printing;
 
-use App\Models\PrintJobItem;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -26,7 +25,7 @@ class StorePrintJobRequest extends FormRequest
             'rush' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.item_type' => ['required', 'string', Rule::in(PrintJobItem::ITEM_TYPES)],
+            'items.*.item_type' => ['required', 'string', 'max:32', 'regex:/^[A-Za-z0-9][A-Za-z0-9 _-]*$/'],
             'items.*.description' => ['required', 'string', 'max:255'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'items.*.specs' => ['nullable', 'array'],

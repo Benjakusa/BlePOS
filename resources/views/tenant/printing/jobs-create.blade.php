@@ -68,6 +68,7 @@
 <script>
 const quoteUrl = @json(route('tenant.printing.jobs.quote.preview'));
 const designFeesByType = @json($designFeesByType ?? []);
+const pricingModelsByType = @json($pricingModelsByType ?? []);
 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || @json(csrf_token());
 let itemIndex = 0;
 
@@ -78,14 +79,15 @@ function toggleNewClient() {
 }
 
 function specFieldsFor(type, idx) {
-    if (['banner', 'poster', 'sticker', 'printing', 'mounting'].includes(type)) {
+    const isAreaPriced = ['banner', 'poster', 'sticker', 'printing', 'mounting'].includes(type) || pricingModelsByType[type] === 'per_sqm';
+    if (isAreaPriced) {
         return `
             <div style="flex:1 1 110px;"><label style="font-size:12px;">Width (cm)</label><input type="number" name="items[${idx}][specs][width_cm]" value="200" min="1" class="ui-plain-input" onchange="previewServerQuote()" style="width:100%;padding:8px;border-radius:8px;"></div>
             <div style="flex:1 1 110px;"><label style="font-size:12px;">Height (cm)</label><input type="number" name="items[${idx}][specs][height_cm]" value="100" min="1" class="ui-plain-input" onchange="previewServerQuote()" style="width:100%;padding:8px;border-radius:8px;"></div>
             ${type === 'banner' ? `
             <div style="flex:1 1 130px;"><label style="font-size:12px;">Material</label><select name="items[${idx}][specs][material]" onchange="previewServerQuote()" style="width:100%;padding:8px;border-radius:8px;"><option value="vinyl">Vinyl</option><option value="mesh">Mesh</option><option value="canvas">Canvas</option></select></div>
             ` : ''}
-            ${['banner', 'poster', 'printing'].includes(type) ? `
+            ${['banner', 'poster', 'printing'].includes(type) || pricingModelsByType[type] === 'per_sqm' ? `
             <div style="flex:1 1 120px;"><label style="font-size:12px;">Sides</label><select name="items[${idx}][specs][sides]" onchange="previewServerQuote()" style="width:100%;padding:8px;border-radius:8px;"><option value="single">Single</option><option value="double">Double</option></select></div>
             <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" name="items[${idx}][specs][finishing][]" value="mounting" onchange="previewServerQuote()"> Include mounting</label>
             ` : ''}

@@ -13,7 +13,6 @@ class PrintDesignRate extends Model
     protected $fillable = [
         'tenant_id',
         'item_type',
-        'item_name',
         'rate',
         'active',
         'effective_from',

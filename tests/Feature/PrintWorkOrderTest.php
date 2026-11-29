@@ -409,8 +409,44 @@ class PrintWorkOrderTest extends TestCase
         $this->actingAs($user)
             ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
             ->post(route('tenant.printing.pricing-rules.store'), [
+                'item_type' => 'A1 Poster',
+                'pricing_model' => 'per_sqm',
+                'base_rate_kes' => 900,
+                'effective_from' => today()->toDateString(),
+                'active' => true,
+            ])
+            ->assertRedirect();
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
+            ->post(route('tenant.printing.design-rates.store'), [
+                'item_type' => 'A1 Poster',
+                'design_rate_kes' => 400,
+                'effective_from' => today()->toDateString(),
+                'active' => true,
+            ])
+            ->assertRedirect();
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->get(route('tenant.printing.jobs.create'))
+            ->assertOk()
+            ->assertSee('A1 Poster');
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->postJson(route('tenant.printing.jobs.quote.preview'), [
+                'items' => [[
+                    'item_type' => 'A1 Poster',
+                    'quantity' => 1,
+                    'artwork_status' => 'design_needed',
+                    'specs' => ['width_cm' => 100, 'height_cm' => 100],
+                ]],
+            ])
+            ->assertOk()
+            ->assertJson(['quoted_total_kes' => '1300.00']);
+
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
+            ->post(route('tenant.printing.pricing-rules.store'), [
                 'item_type' => 'banner',
-                'item_name' => 'Outdoor Banner',
                 'pricing_model' => 'per_sqm',
                 'base_rate_kes' => 1200,
                 'min_charge_kes' => 500,
@@ -424,7 +460,6 @@ class PrintWorkOrderTest extends TestCase
             ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
             ->post(route('tenant.printing.design-rates.store'), [
                 'item_type' => 'banner',
-                'item_name' => 'Custom Banner Artwork',
                 'design_rate_kes' => 750,
                 'effective_from' => today()->toDateString(),
                 'active' => true,
@@ -437,10 +472,8 @@ class PrintWorkOrderTest extends TestCase
             ->firstOrFail();
         $this->assertSame(14000, $savedBannerRule->spec_modifiers['material']['mesh']);
         $this->assertSame(35000, $savedBannerRule->finishing_rates['mounting']);
-        $this->assertSame('Outdoor Banner', $savedBannerRule->item_name);
         $savedDesignRate = PrintDesignRate::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('item_type', 'banner')->firstOrFail();
         $this->assertSame(75000, $savedDesignRate->rate);
-        $this->assertSame('Custom Banner Artwork', $savedDesignRate->item_name);
 
         // Quote preview with design_needed: 2x1m * 1200 + 750 = 3150.00
         $this->actingAs($user)
