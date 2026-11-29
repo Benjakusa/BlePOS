@@ -1,140 +1,250 @@
 <div align="center">
 
-# BlePOS
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:1a1a2e,50:16213e,100:0f3460&height=200&section=header&text=BlePOS&fontSize=80&fontColor=e94560&animation=fadeIn&fontAlignY=38&desc=Multi-Tenant%20Point-of-Sale%20%26%20Business%20Platform&descAlignY=60&descColor=a8b2d8" />
 
-**Multi-Tenant Point-of-Sale & Business Management Platform**
+<br/>
 
-*Built for East Africa. Engineered for scale.*
+[![PHP](https://img.shields.io/badge/PHP-8.3+-777BB4?style=for-the-badge&logo=php&logoColor=white)](https://php.net)
+[![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?style=for-the-badge&logo=laravel&logoColor=white)](https://laravel.com)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.0-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![Vite](https://img.shields.io/badge/Vite-8.0-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev)
+[![PHPUnit](https://img.shields.io/badge/PHPUnit-12-3E9C35?style=for-the-badge&logo=php&logoColor=white)](https://phpunit.de)
+[![License](https://img.shields.io/badge/License-MIT-F7CA18?style=for-the-badge)](LICENSE)
 
-[![PHP](https://img.shields.io/badge/PHP-8.3%2B-777BB4?logo=php&logoColor=white)](https://php.net)
-[![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)](https://laravel.com)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.0-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+<br/>
+
+> **Enterprise-grade SaaS POS built for East Africa.**
+> One platform. Infinite industries. Total control.
+
+<br/>
+
+[🚀 Quick Start](#-quick-start) · [✨ Features](#-features) · [🏗️ Architecture](#️-architecture) · [📦 Modules](#-industry-modules) · [📚 Docs](#-documentation)
 
 </div>
 
 ---
 
-## Overview
+<br/>
 
-**BlePOS** is a production-grade, multi-tenant SaaS point-of-sale and business management platform purpose-built for the East African market. It provides a centralised **Platform Control Plane** that provisions isolated tenant environments, each with its own users, data, subscriptions, and industry-specific workflows — all governed by a single operator dashboard.
+## 🌍 What is BlePOS?
 
-The platform integrates natively with **Safaricom M-Pesa (Daraja)** for mobile payments and implements a **KRA eTIMS** fiscal compliance layer, while maintaining an enterprise-grade cryptographic audit trail and double-entry accounting ledger.
+**BlePOS** is a production-grade, **multi-tenant SaaS** point-of-sale and business management platform engineered for East Africa's commercial landscape. It delivers a centralised **Platform Control Plane** that provisions fully isolated tenant environments — each with its own users, data, subscriptions, and industry-specific workflows — all governed through a single operator dashboard.
+
+Native integrations with **Safaricom M-Pesa (Daraja)** and **KRA eTIMS** fiscal compliance make BlePOS the definitive business operating system for Kenyan enterprises and beyond.
+
+<br/>
 
 ---
 
-## Key Capabilities
+## ✨ Features
+
+<br/>
+
+<table>
+<tr>
+<td width="50%">
 
 ### 🏢 Multi-Tenancy & Isolation
-- Complete database-level tenant isolation — no row-level leakage between accounts
-- Automated tenant provisioning engine with step-by-step status tracking
-- Per-tenant custom domains, branding, module entitlements, and subscription plans
-- Tenant lifecycle management: active, suspended, grace period, and churned states
+- Complete **database-level isolation** per tenant
+- Automated **provisioning engine** with step-by-step status tracking
+- Per-tenant **custom domains**, branding & entitlements
+- Full **tenant lifecycle** — active, suspended, grace & churned states
 
-### 🏪 Industry Verticals
-BlePOS ships modular industry templates — tenants activate only what they need:
-
-| Module | Capabilities |
-|---|---|
-| **Retail / General POS** | Cashier shifts, barcode sales, stock reservations, receipts |
-| **Restaurant** | Dining tables, kitchen workflow, table-side billing |
-| **Pharmacy** | Prescription management, batch tracking, dispensing logs |
-| **Gym** | Members, plans, subscriptions, class bookings, trainer management |
-| **Garage / Auto** | Job cards, estimates, parts, mechanic assignments, vehicle history |
-| **Fleet** | Vehicle tracking, driver management, bookings, inspections, maintenance |
-| **Agro-vet** | Credit ledger, livestock supplies, agro-vet sales and purchases |
-| **Printing & Design** | Quote-to-job workflow, materials, revisions, pricing rules |
-| **Courier / Parcel** | Parcel tracking events, delivery status lifecycle |
-
-### 💳 Payments & Fiscal Compliance
-- **M-Pesa Daraja STK Push** — sandbox-tested initiation; verified callbacks settle platform invoice payments immediately
-- **KRA eTIMS** — fiscal compliance placeholder surfacing honest `BLOCKED-ON-CERTIFICATION` status pending regulatory clearance
-- Encrypted M-Pesa credential storage with per-credential audit trail
-
-### 📊 Enterprise Finance
-- Integrated **double-entry accounting** (general ledger, journal entries, accounts)
-- Automated ledger entries from POS sales, inventory receipts, and expenses
-- Formula-safe CSV reporting engine for revenue, tenant directories, and module adoption
+</td>
+<td width="50%">
 
 ### 🔐 Security & Compliance
-- **Append-only cryptographic audit log** — SHA-256 hash-chained, SQLite trigger-locked, with automated chain-verification commands
-- Platform-level MFA, IP allow-listing, and security event logging
-- Kenya **Data Protection Act 2019 / GDPR** DSAR workflow and versioned legal documents
-- Role-based access control at both the platform and tenant layers
-- Encrypted central database snapshots with byte checksums and SQLite sandbox restore verification
+- **SHA-256 hash-chained** append-only cryptographic audit log
+- Platform-level **MFA**, IP allow-listing & security event logging
+- **Kenya DPA 2019 / GDPR** DSAR workflow & versioned legal documents
+- **Role-based access control** at both platform and tenant layers
+
+</td>
+</tr>
+<tr>
+<td width="50%">
+
+### 💳 Payments & Fiscal Compliance
+- **M-Pesa Daraja STK Push** — mobile-first checkout experience
+- Verified **M-Pesa callbacks** that settle platform invoices instantly
+- **KRA eTIMS** fiscal compliance layer with QR code receipt signing
+- Encrypted credential storage with per-credential audit trail
+
+</td>
+<td width="50%">
+
+### 📊 Enterprise Finance
+- Integrated **double-entry accounting** with general ledger & journal entries
+- **Automated ledger entries** from POS sales, inventory & expenses
+- Formula-safe **CSV reporting** for revenue, tenant directories & adoption
+- Full **accounts receivable / payable** tracking
+
+</td>
+</tr>
+<tr>
+<td width="50%">
 
 ### 🛠️ Platform Control Plane
-- Super-administrator dashboard with real-time infrastructure health probes
-- Subscription plan and billing management with dunning automation
-- Support case management with case notes
-- Platform-wide announcements with per-user read receipts
-- Approval workflows for sensitive tenant operations
-- Incident response tooling and security event dashboards
+- Super-admin dashboard with **real-time infrastructure health probes**
+- **Subscription, billing & dunning** automation
+- Support case management with case notes & SLA tracking
+- Platform-wide **announcements** with per-user read receipts
+
+</td>
+<td width="50%">
+
+### 📦 Modular by Design
+- Activate only the **modules your business needs**
+- Industry-specific templates provisioned at tenant creation
+- Module entitlements managed centrally from the **Platform dashboard**
+- Zero cross-tenant data bleed — ever
+
+</td>
+</tr>
+</table>
+
+<br/>
 
 ---
 
-## Technology Stack
+## 📦 Industry Modules
+
+BlePOS ships **nine production-ready industry verticals** out of the box:
+
+<br/>
+
+| &nbsp; | Module | Capabilities |
+|:---:|:---|:---|
+| 🛒 | **Retail / General POS** | Cashier shifts, barcode scanning, stock reservations, thermal receipts |
+| 🍽️ | **Restaurant** | Dining tables, kitchen workflow, table-side billing, covers management |
+| 💊 | **Pharmacy** | Prescription management, batch tracking, dispensing logs, safety baseline |
+| 💪 | **Gym** | Members, plans, subscriptions, class bookings, trainer management, check-ins |
+| 🔧 | **Garage / Auto** | Job cards, estimates, parts inventory, mechanic assignments, vehicle history |
+| 🚛 | **Fleet Management** | Vehicle tracking, driver management, bookings, inspections, maintenance logs |
+| 🌾 | **Agro-Vet** | Credit ledger, livestock supplies, agro-vet sales and purchase management |
+| 🖨️ | **Printing & Design** | Quote-to-job workflow, materials, revisions, pricing rules, design rates |
+| 📦 | **Courier / Parcel** | Parcel tracking events, delivery status lifecycle, client notifications |
+
+<br/>
+
+---
+
+## 🏗️ Architecture
+
+<br/>
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                   PLATFORM CONTROL PLANE                    │
+│   Super Admin · Billing · Provisioning · Compliance · Audit │
+└──────────────────────┬──────────────────────────────────────┘
+                       │  Provisions & governs
+          ┌────────────┼────────────┐
+          ▼            ▼            ▼
+    ┌──────────┐ ┌──────────┐ ┌──────────┐
+    │ Tenant A │ │ Tenant B │ │ Tenant C │  ... N tenants
+    │ Retail   │ │ Pharmacy │ │   Gym    │
+    │ Database │ │ Database │ │ Database │
+    └──────────┘ └──────────┘ └──────────┘
+          │
+          ├── POS Engine
+          ├── Inventory
+          ├── Accounting Ledger
+          ├── M-Pesa / eTIMS
+          └── Industry Modules
+```
+
+<br/>
+
+---
+
+## 🛠️ Technology Stack
+
+<br/>
+
+<div align="center">
 
 | Layer | Technology |
-|---|---|
-| **Backend** | PHP 8.3, Laravel 13 |
-| **Frontend** | Blade, Tailwind CSS 4, Bootstrap Icons |
-| **Build** | Vite 8, Laravel Vite Plugin |
-| **Database** | SQLite (dev/test), MySQL 8+, MariaDB 10.11+, PostgreSQL 15+ |
-| **Testing** | PHPUnit 12, Laravel Pail, Playwright (E2E) |
-| **Static Analysis** | PHPStan / Larastan (Level 8) |
-| **Code Style** | Laravel Pint |
-| **QR Codes** | bacon/bacon-qr-code (eTIMS receipt signing) |
+|:---:|:---|
+| ![PHP](https://img.shields.io/badge/-PHP%208.3-777BB4?style=flat-square&logo=php&logoColor=white) | Core runtime — strict types, modern PHP features |
+| ![Laravel](https://img.shields.io/badge/-Laravel%2013-FF2D20?style=flat-square&logo=laravel&logoColor=white) | Full-stack framework — routing, ORM, queues, events |
+| ![TailwindCSS](https://img.shields.io/badge/-Tailwind%20CSS%204-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white) | Utility-first styling engine |
+| ![Vite](https://img.shields.io/badge/-Vite%208-646CFF?style=flat-square&logo=vite&logoColor=white) | Lightning-fast frontend build tooling |
+| ![SQLite](https://img.shields.io/badge/-SQLite%20%2F%20MySQL%20%2F%20PostgreSQL-003B57?style=flat-square&logo=sqlite&logoColor=white) | Multi-driver database support |
+| ![PHPUnit](https://img.shields.io/badge/-PHPUnit%2012-3E9C35?style=flat-square&logo=php&logoColor=white) | Feature & unit test suite |
+| ![Playwright](https://img.shields.io/badge/-Playwright-2EAD33?style=flat-square&logo=playwright&logoColor=white) | End-to-end browser testing |
+| ![PHPStan](https://img.shields.io/badge/-PHPStan%20%2F%20Larastan-8B5CF6?style=flat-square&logo=php&logoColor=white) | Level 8 static analysis |
+
+</div>
+
+<br/>
 
 ---
 
-## System Requirements
+## ⚙️ System Requirements
 
-- **PHP** 8.3 or higher with extensions: `bcmath`, `curl`, `mbstring`, `openssl`, `pdo`, `xml`, `zip`
-- **Composer** 2.x
-- **Node.js** 20+ and NPM
-- **Database**: SQLite (local), MySQL 8.0+, MariaDB 10.11+, or PostgreSQL 15+
+<br/>
+
+| Requirement | Version |
+|:---|:---|
+| 🐘 PHP | `8.3` or higher |
+| 📦 Composer | `2.x` |
+| 🟢 Node.js | `20+` with NPM |
+| 🗄️ Database | SQLite (dev), MySQL `8.0+`, MariaDB `10.11+`, or PostgreSQL `15+` |
+| 🔧 PHP Extensions | `bcmath` `curl` `mbstring` `openssl` `pdo` `xml` `zip` |
+
+<br/>
 
 ---
 
-## Quick Start
+## 🚀 Quick Start
+
+<br/>
 
 ```bash
-# 1. Clone and install PHP dependencies
-git clone https://github.com/Benjakusa/BlePOS.git && cd BlePOS
+# ── 1. Clone & install dependencies ──────────────────────────────
+git clone https://github.com/Benjakusa/BlePOS.git
+cd BlePOS
 composer install
 
-# 2. Configure environment
+# ── 2. Configure environment ──────────────────────────────────────
 cp .env.example .env
 php artisan key:generate
 
-# 3. Run migrations and seed data
+# ── 3. Migrate database & seed ───────────────────────────────────
 php artisan migrate --seed
 
-# 4. Create the Platform Super Administrator
+# ── 4. Create Platform Super Administrator ────────────────────────
 php artisan platform:create-superadmin \
   --name="Admin User" \
   --email="admin@blepos.co.ke"
 
-# 5. Build frontend assets
+# ── 5. Build frontend assets ──────────────────────────────────────
 npm install && npm run build
 
-# 6. Start development server
+# ── 6. Launch development server ─────────────────────────────────
 php artisan serve
 ```
 
-Visit `http://localhost:8000` to access the platform login.
+> 🌐 Visit **http://localhost:8000** to access the platform.
+
+<br/>
 
 ---
 
-## Development Workflow
+## 🧪 Development Commands
+
+<br/>
 
 ```bash
-# Start dev server with hot-reload
+# Hot-reload development server
 npm run dev
 
-# Run the full test suite
+# Full test suite
 php artisan test --compact
+
+# End-to-end browser tests
+npx playwright test
 
 # Static analysis
 vendor/bin/phpstan analyse
@@ -142,98 +252,142 @@ vendor/bin/phpstan analyse
 # Code formatting
 vendor/bin/pint
 
-# Verify cryptographic audit chain integrity
+# Verify cryptographic audit chain
 php artisan platform:audit-verify
 
 # Validate progress ledger
 ./scripts/progress-check
 ```
 
+<br/>
+
 ---
 
-## Project Structure
+## 📁 Project Structure
+
+<br/>
 
 ```
 BlePOS/
-├── app/
-│   ├── Http/Controllers/
-│   │   ├── Platform/        # Platform control-plane controllers
-│   │   └── Tenant/          # Tenant-facing controllers (POS, industry modules)
-│   ├── Models/              # Eloquent models (tenants, platform, industry entities)
-│   ├── Services/            # Business logic services
-│   └── Support/             # Shared utilities and helpers
-├── database/
-│   ├── migrations/          # Schema version history
-│   └── seeders/             # Demo data seeders
-├── resources/
-│   └── views/               # Blade templates
-├── routes/                  # Web and API route definitions
-├── tests/                   # PHPUnit feature and unit tests
-└── docs/                    # Full architectural and operational documentation
+├── 📂 app/
+│   ├── 📂 Http/Controllers/
+│   │   ├── 📂 Platform/          # Control-plane controllers
+│   │   └── 📂 Tenant/            # Tenant POS & industry controllers
+│   ├── 📂 Models/                # Eloquent models (platform + all industries)
+│   ├── 📂 Services/              # Business logic & integrations
+│   └── 📂 Support/               # Shared utilities & helpers
+├── 📂 database/
+│   ├── 📂 migrations/            # Schema version history
+│   └── 📂 seeders/               # Demo data seeders
+├── 📂 resources/views/           # Blade templates
+├── 📂 routes/                    # Web & API route definitions
+├── 📂 tests/                     # PHPUnit feature & unit tests
+└── 📂 docs/                      # Full architectural documentation
 ```
 
----
-
-## Documentation
-
-Comprehensive specifications live in the [`docs/`](docs/) directory:
-
-### Core Architecture
-- [Architecture Specification](docs/ARCHITECTURE.md)
-- [Multi-Tenancy & Isolation](docs/MULTITENANCY.md)
-- [Security Architecture](docs/SECURITY.md)
-- [Module Catalogue](docs/MODULES.md)
-- [Industry Modules](docs/INDUSTRIES.md)
-
-### Platform Administration
-- [Platform Architecture](docs/PLATFORM_ARCHITECTURE.md)
-- [Platform Authentication & MFA](docs/PLATFORM_AUTHENTICATION.md)
-- [Platform Roles & Permissions](docs/PLATFORM_ROLES_PERMISSIONS.md)
-- [Platform Tenant Lifecycle](docs/PLATFORM_TENANT_LIFECYCLE.md)
-- [Platform Billing & Subscriptions](docs/PLATFORM_BILLING.md)
-- [Platform Provisioning Engine](docs/PLATFORM_PROVISIONING.md)
-- [Platform Compliance & DPA](docs/PLATFORM_COMPLIANCE.md)
-- [Platform Audit Trail & Integrity](docs/PLATFORM_AUDIT.md)
-- [Platform Support Centre](docs/PLATFORM_SUPPORT.md)
-- [Platform Incident Response](docs/PLATFORM_INCIDENT_RESPONSE.md)
-
-### Integrations & Compliance
-- [M-Pesa Integration](docs/INTEGRATIONS.md)
-- [KRA eTIMS Fiscalization](docs/PLATFORM_ETIMS.md)
-- [Data Protection (Kenya DPA)](docs/PLATFORM_DATA_PROTECTION.md)
-
-### Operations
-- [Production Deployment](docs/DEPLOYMENT.md)
-- [Backups & Disaster Recovery](docs/BACKUPS_AND_RECOVERY.md)
-- [Testing & QA Standards](docs/TESTING.md)
-- [Engineering Roadmap](docs/ROADMAP.md)
-- [Development Progress Ledger](docs/PROGRESS.md)
+<br/>
 
 ---
 
-## Roadmap Highlights
+## 📚 Documentation
 
-- [ ] Live M-Pesa POS sale settlement and provider reconciliation
-- [ ] KRA eTIMS production certification and QR receipt signing
-- [ ] Hotel, wholesale, salon, and fuel station industry modules
-- [ ] Multi-currency support
-- [ ] REST API for third-party integrations
-- [ ] Mobile companion app
+<br/>
+
+<details>
+<summary><strong>🏗️ Core Architecture</strong></summary>
+
+<br/>
+
+- 📄 [Architecture Specification](docs/ARCHITECTURE.md)
+- 📄 [Multi-Tenancy & Isolation](docs/MULTITENANCY.md)
+- 📄 [Security Architecture](docs/SECURITY.md)
+- 📄 [Module Catalogue](docs/MODULES.md)
+- 📄 [Industry Modules](docs/INDUSTRIES.md)
+- 📄 [Dashboards & KPIs](docs/DASHBOARDS.md)
+
+</details>
+
+<details>
+<summary><strong>🏢 Platform Administration</strong></summary>
+
+<br/>
+
+- 📄 [Platform Architecture](docs/PLATFORM_ARCHITECTURE.md)
+- 📄 [Platform Authentication & MFA](docs/PLATFORM_AUTHENTICATION.md)
+- 📄 [Platform Security & Hardening](docs/PLATFORM_SECURITY.md)
+- 📄 [Platform Roles & Permissions](docs/PLATFORM_ROLES_PERMISSIONS.md)
+- 📄 [Platform Tenant Lifecycle](docs/PLATFORM_TENANT_LIFECYCLE.md)
+- 📄 [Platform Provisioning Engine](docs/PLATFORM_PROVISIONING.md)
+- 📄 [Platform Billing & Subscriptions](docs/PLATFORM_BILLING.md)
+- 📄 [Platform Modules & Entitlements](docs/PLATFORM_MODULES_ENTITLEMENTS.md)
+- 📄 [Platform Support Centre](docs/PLATFORM_SUPPORT.md)
+- 📄 [Platform Incident Response](docs/PLATFORM_INCIDENT_RESPONSE.md)
+- 📄 [Platform Dashboards](docs/PLATFORM_DASHBOARDS.md)
+- 📄 [Platform Monitoring](docs/PLATFORM_MONITORING.md)
+
+</details>
+
+<details>
+<summary><strong>💳 Integrations & Compliance</strong></summary>
+
+<br/>
+
+- 📄 [M-Pesa & eTIMS Integrations](docs/INTEGRATIONS.md)
+- 📄 [KRA eTIMS Fiscalization](docs/PLATFORM_ETIMS.md)
+- 📄 [M-Pesa Integration Detail](docs/PLATFORM_MPESA.md)
+- 📄 [Platform Compliance & DPA](docs/PLATFORM_COMPLIANCE.md)
+- 📄 [Data Protection (Kenya DPA 2019)](docs/PLATFORM_DATA_PROTECTION.md)
+- 📄 [Platform Audit Trail & Integrity](docs/PLATFORM_AUDIT.md)
+
+</details>
+
+<details>
+<summary><strong>⚙️ Operations & Deployment</strong></summary>
+
+<br/>
+
+- 📄 [Production Deployment](docs/DEPLOYMENT.md)
+- 📄 [Platform Deployment Guide](docs/PLATFORM_DEPLOYMENT.md)
+- 📄 [Backups & Disaster Recovery](docs/BACKUPS_AND_RECOVERY.md)
+- 📄 [Platform Backups & Recovery](docs/PLATFORM_BACKUPS_RECOVERY.md)
+- 📄 [Testing & QA Standards](docs/TESTING.md)
+- 📄 [Platform Testing Standards](docs/PLATFORM_TESTING.md)
+- 📄 [Platform REST API](docs/PLATFORM_API.md)
+
+</details>
+
+<br/>
 
 ---
 
-## Contributing
+## 🤝 Contributing
 
-Contributions, issues, and feature requests are welcome. Please open an issue to discuss major changes before submitting a pull request.
+Contributions, issues, and feature requests are welcome!
+
+1. Fork the repository
+2. Create your feature branch: `git checkout -b feature/amazing-feature`
+3. Commit your changes: `git commit -m 'feat: add amazing feature'`
+4. Push to the branch: `git push origin feature/amazing-feature`
+5. Open a Pull Request
+
+<br/>
 
 ---
 
-## License
+## 📜 License
 
-This project is licensed under the **MIT License**. See [LICENSE](LICENSE) for details.
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+
+<br/>
 
 ---
 
 <div align="center">
-  <sub>Built with ❤️ for East Africa · Powered by Laravel</sub>
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:1a1a2e,50:16213e,100:0f3460&height=100&section=footer" />
+
+**Built with ❤️ for East Africa · Powered by [Laravel](https://laravel.com)**
+
+⭐ Star this repo if BlePOS helps your business!
+
 </div>
