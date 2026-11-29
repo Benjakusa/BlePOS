@@ -17,6 +17,7 @@ class StorePrintDesignRateRequest extends FormRequest
     {
         return [
             'item_type' => ['required', 'string', Rule::in(PrintJobItem::ITEM_TYPES)],
+            'item_name' => ['nullable', 'string', 'max:120'],
             'design_rate_kes' => ['required', 'numeric', 'min:0'],
             'effective_from' => ['required', 'date'],
             'effective_to' => ['nullable', 'date', 'after_or_equal:effective_from'],

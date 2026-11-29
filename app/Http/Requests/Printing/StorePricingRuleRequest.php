@@ -17,6 +17,7 @@ class StorePricingRuleRequest extends FormRequest
     {
         return [
             'item_type' => ['required', 'string', Rule::in(PrintJobItem::ITEM_TYPES)],
+            'item_name' => ['nullable', 'string', 'max:120'],
             'pricing_model' => ['required', 'string', Rule::in(['per_sqm', 'per_unit', 'tiered'])],
             'base_rate_kes' => ['required', 'numeric', 'min:0'],
             'min_charge_kes' => ['nullable', 'numeric', 'min:0'],

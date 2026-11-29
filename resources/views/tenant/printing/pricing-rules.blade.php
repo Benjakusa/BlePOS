@@ -33,6 +33,7 @@
                 @endforeach
             </x-input>
         </div>
+        <div style="flex: 1 1 180px;"><x-input type="text" id="rule-name" name="item_name" label="Item Name" maxlength="120" required /></div>
         <div style="flex: 1 1 130px;">
             <x-input type="select" id="rule-model" name="pricing_model" label="Model" required>
                 <option value="per_sqm">per_sqm</option>
@@ -63,6 +64,7 @@
                 @endforeach
             </x-input>
         </div>
+        <div style="flex: 1 1 180px;"><x-input type="text" id="design-rate-name" name="item_name" label="Item Name" maxlength="120" required /></div>
         <div style="flex: 1 1 160px;"><x-input type="number" id="design-rate-price" name="design_rate_kes" label="Design Rate (KES per job item)" min="0" step="0.01" required /></div>
         <div style="flex: 1 1 150px;"><x-input type="date" id="design-rate-effective" name="effective_from" label="Effective" value="{{ date('Y-m-d') }}" required /></div>
         <div style="flex: 1 1 150px;"><x-input type="date" id="design-rate-effective-to" name="effective_to" label="End Date (optional)" /></div>
@@ -80,7 +82,8 @@
     @foreach($rules as $r)
         <div class="card" style="flex: 1 1 270px; padding: 14px; display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <strong>{{ ucwords(str_replace('_', ' ', $r->item_type)) }}</strong>
+                <strong>{{ $r->item_name ?: ucwords(str_replace('_', ' ', $r->item_type)) }}</strong>
+                <span style="font-size: 11px; color: var(--clr-muted);">{{ ucwords(str_replace('_', ' ', $r->item_type)) }}</span>
                 <span class="badge {{ $r->active ? 'badge-success' : '' }}">{{ $r->active ? 'Active' : 'Inactive' }}</span>
             </div>
             <div>Model: <strong>{{ $r->pricing_model }}</strong></div>
@@ -93,6 +96,7 @@
                 @php
                     $rulePayload = json_encode([
                         'item_type' => $r->item_type,
+                        'item_name' => $r->item_name,
                         'pricing_model' => $r->pricing_model,
                         'base_rate_kes' => round($r->base_rate / 100, 2),
                         'min_charge_kes' => round($r->min_charge / 100, 2),
@@ -122,7 +126,7 @@
     @forelse($designRates as $designRate)
         <div class="card" style="flex: 1 1 270px; padding: 14px; display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <strong>{{ ucwords(str_replace('_', ' ', $designRate->item_type)) }} design</strong>
+                <strong>{{ $designRate->item_name ?: (ucwords(str_replace('_', ' ', $designRate->item_type)).' Design') }}</strong>
                 <span class="badge {{ $designRate->active ? 'badge-success' : '' }}">{{ $designRate->active ? 'Active' : 'Inactive' }}</span>
             </div>
             <div>Design rate per job item: <strong>KES {{ number_format($designRate->rate / 100, 2) }}</strong></div>
@@ -131,6 +135,7 @@
                 @php
                     $designPayload = json_encode([
                         'item_type' => $designRate->item_type,
+                        'item_name' => $designRate->item_name,
                         'design_rate_kes' => round($designRate->rate / 100, 2),
                         'effective_from' => $designRate->effective_from?->toDateString() ?? date('Y-m-d'),
                         'effective_to' => $designRate->effective_to?->toDateString() ?? '',
@@ -155,6 +160,7 @@
 <script>
 function loadPrintingRule(rule) {
     document.getElementById('rule-item-type').value = rule.item_type;
+    document.getElementById('rule-name').value = rule.item_name || '';
     document.getElementById('rule-model').value = rule.pricing_model;
     document.getElementById('rule-base').value = rule.base_rate_kes;
     document.getElementById('rule-min').value = rule.min_charge_kes;
@@ -169,6 +175,7 @@ function loadPrintingRule(rule) {
 
 function loadDesignRate(rate) {
     document.getElementById('design-rate-item-type').value = rate.item_type;
+    document.getElementById('design-rate-name').value = rate.item_name || '';
     document.getElementById('design-rate-price').value = rate.design_rate_kes;
     document.getElementById('design-rate-effective').value = rate.effective_from;
     document.getElementById('design-rate-effective-to').value = rate.effective_to || '';

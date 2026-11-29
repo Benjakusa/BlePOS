@@ -521,6 +521,7 @@ class PrintingController extends Controller
         }
 
         $attributes = [
+            'item_name' => $data['item_name'] ?? $existing?->item_name ?? ucwords(str_replace('_', ' ', $data['item_type'])),
             'pricing_model' => $data['pricing_model'],
             'base_rate' => (int) round(((float) $data['base_rate_kes']) * 100),
             'min_charge' => (int) round(((float) ($data['min_charge_kes'] ?? 0)) * 100),
@@ -562,6 +563,7 @@ class PrintingController extends Controller
             ->first();
 
         $attributes = [
+            'item_name' => $data['item_name'] ?? $rate?->item_name ?? (ucwords(str_replace('_', ' ', $data['item_type'])).' Design'),
             'rate' => (int) round(((float) $data['design_rate_kes']) * 100),
             'active' => (bool) ($data['active'] ?? true),
             'effective_to' => $data['effective_to'] ?? null,

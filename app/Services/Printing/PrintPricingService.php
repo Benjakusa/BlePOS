@@ -312,6 +312,7 @@ class PrintPricingService
             PrintPricingRule::withoutGlobalScopes()->create([
                 'tenant_id' => $tenantId,
                 'item_type' => $def['item_type'],
+                'item_name' => $def['item_name'] ?? ucwords(str_replace('_', ' ', $def['item_type'])),
                 'pricing_model' => $def['pricing_model'],
                 'base_rate' => $def['base_rate'],
                 'min_charge' => $def['min_charge'],
@@ -344,6 +345,7 @@ class PrintPricingService
                     PrintDesignRate::withoutGlobalScopes()->create([
                         'tenant_id' => $tenantId,
                         'item_type' => $rule->item_type,
+                        'item_name' => $rule->item_name ?: (ucwords(str_replace('_', ' ', $rule->item_type)).' Design'),
                         'rate' => $rule->design_fee,
                         'active' => $rule->active,
                         'effective_from' => $rule->effective_from,
