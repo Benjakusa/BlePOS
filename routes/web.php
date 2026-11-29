@@ -660,6 +660,8 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
             Route::get('/pricing-rules', [PrintingController::class, 'pricingRules'])->name('pricing-rules');
             Route::post('/pricing-rules', [PrintingController::class, 'storePricingRule'])->middleware('tenant.step-up')->name('pricing-rules.store');
             Route::delete('/pricing-rules/{rule}', [PrintingController::class, 'deletePricingRule'])->middleware('tenant.step-up')->name('pricing-rules.destroy');
+            Route::post('/design-rates', [PrintingController::class, 'storeDesignRate'])->middleware('tenant.step-up')->name('design-rates.store');
+            Route::delete('/design-rates/{rate}', [PrintingController::class, 'deleteDesignRate'])->middleware('tenant.step-up')->name('design-rates.destroy');
         });
 
         Route::middleware('tenant.permission:print.material.manage')->group(function (): void {

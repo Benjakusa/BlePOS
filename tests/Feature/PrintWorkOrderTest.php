@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Models\InventoryStock;
 use App\Models\MpesaCredential;
 use App\Models\MpesaTransaction;
+use App\Models\PrintDesignRate;
 use App\Models\PrintJob;
 use App\Models\PrintJobPayment;
 use App\Models\PrintMaterial;
@@ -401,7 +402,9 @@ class PrintWorkOrderTest extends TestCase
             ->assertOk()
             ->assertSee('mounting')
             ->assertSee('diary')
-            ->assertSee('book');
+            ->assertSee('book')
+            ->assertSee('Add or Edit Printing Rate')
+            ->assertSee('Add or Edit Graphic Design Rate');
 
         $this->actingAs($user)
             ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
@@ -410,8 +413,17 @@ class PrintWorkOrderTest extends TestCase
                 'pricing_model' => 'per_sqm',
                 'base_rate_kes' => 1200,
                 'min_charge_kes' => 500,
-                'design_fee_kes' => 750,
                 'mounting_rate_kes' => 350,
+                'effective_from' => today()->toDateString(),
+                'active' => true,
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
+            ->post(route('tenant.printing.design-rates.store'), [
+                'item_type' => 'banner',
+                'design_rate_kes' => 750,
                 'effective_from' => today()->toDateString(),
                 'active' => true,
             ])
@@ -423,6 +435,7 @@ class PrintWorkOrderTest extends TestCase
             ->firstOrFail();
         $this->assertSame(14000, $savedBannerRule->spec_modifiers['material']['mesh']);
         $this->assertSame(35000, $savedBannerRule->finishing_rates['mounting']);
+        $this->assertSame(75000, PrintDesignRate::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('item_type', 'banner')->firstOrFail()->rate);
 
         // Quote preview with design_needed: 2x1m * 1200 + 750 = 3150.00
         $this->actingAs($user)
@@ -535,12 +548,27 @@ class PrintWorkOrderTest extends TestCase
             ->delete(route('tenant.printing.pricing-rules.destroy', $rule))
             ->assertForbidden();
 
+        $designRate = PrintDesignRate::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('item_type', 'banner')->firstOrFail();
+        $this->actingAs($staff)
+            ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
+            ->post(route('tenant.printing.design-rates.store'), [
+                'item_type' => 'banner',
+                'design_rate_kes' => 900,
+                'effective_from' => today()->toDateString(),
+            ])
+            ->assertForbidden();
+        $this->actingAs($staff)
+            ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
+            ->delete(route('tenant.printing.design-rates.destroy', $designRate))
+            ->assertForbidden();
+
         $this->actingAs($staff)
             ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
             ->delete(route('tenant.printing.materials.destroy', $material))
             ->assertForbidden();
 
         $this->assertFalse($rule->fresh()->trashed());
+        $this->assertFalse($designRate->fresh()->trashed());
         $this->assertFalse($material->fresh()->trashed());
     }
 
@@ -551,6 +579,7 @@ class PrintWorkOrderTest extends TestCase
         ]);
         $tenant->update(['owner_email' => $owner->email]);
         $rule = PrintPricingRule::where('item_type', 'mounting')->firstOrFail();
+        $designRate = PrintDesignRate::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('item_type', 'mounting')->firstOrFail();
         $material = PrintMaterial::create([
             'tenant_id' => $tenant->id,
             'shop_id' => $shop->id,
@@ -567,10 +596,15 @@ class PrintWorkOrderTest extends TestCase
             ->assertRedirect();
         $this->actingAs($owner)
             ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
+            ->delete(route('tenant.printing.design-rates.destroy', $designRate))
+            ->assertRedirect();
+        $this->actingAs($owner)
+            ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
             ->delete(route('tenant.printing.materials.destroy', $material))
             ->assertRedirect();
 
         $this->assertSoftDeleted('print_pricing_rules', ['id' => $rule->id]);
+        $this->assertSoftDeleted('print_design_rates', ['id' => $designRate->id]);
         $this->assertSoftDeleted('print_materials', ['id' => $material->id]);
         $this->actingAs($owner)->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
             ->get(route('tenant.printing.pricing-rules'))->assertOk();

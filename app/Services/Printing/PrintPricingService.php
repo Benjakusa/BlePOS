@@ -2,6 +2,7 @@
 
 namespace App\Services\Printing;
 
+use App\Models\PrintDesignRate;
 use App\Models\PrintPricingRule;
 use App\Services\Printing\Exceptions\PricingRuleNotFoundException;
 use Carbon\CarbonInterface;
@@ -152,7 +153,20 @@ class PrintPricingService
 
         // 4b. Add graphic design charge when artwork needs design (per-client custom fee or product default)
         $needsDesign = $artworkStatus === 'design_needed' || ! empty($specs['design_needed']);
-        $designFee = $customDesignFeeMinor !== null ? max(0, $customDesignFeeMinor) : (int) $rule->design_fee;
+        $configuredDesignRate = PrintDesignRate::withoutGlobalScopes()->withTrashed()
+            ->where('tenant_id', $tenantId)
+            ->where('item_type', $itemType)
+            ->whereDate('effective_from', '<=', $today)
+            ->where(function ($q) use ($today): void {
+                $q->whereNull('effective_to')->orWhereDate('effective_to', '>=', $today);
+            })
+            ->orderByDesc('effective_from')
+            ->first();
+        $designFee = $customDesignFeeMinor !== null
+            ? max(0, $customDesignFeeMinor)
+            : ($configuredDesignRate
+                ? ($configuredDesignRate->active && ! $configuredDesignRate->trashed() ? (int) $configuredDesignRate->rate : 0)
+                : (int) $rule->design_fee);
         if ($needsDesign && $designFee > 0) {
             $running += $designFee;
             $steps[] = [
@@ -311,5 +325,31 @@ class PrintPricingService
                 'effective_from' => $today,
             ]);
         }
+
+        // Keep the independently editable design catalogue populated for new tenants,
+        // while respecting deleted or customized design rates.
+        PrintPricingRule::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->where('design_fee', '>', 0)
+            ->whereNull('deleted_at')
+            ->get()
+            ->each(function (PrintPricingRule $rule) use ($tenantId): void {
+                $exists = PrintDesignRate::withoutGlobalScopes()->withTrashed()
+                    ->where('tenant_id', $tenantId)
+                    ->where('item_type', $rule->item_type)
+                    ->whereDate('effective_from', $rule->effective_from)
+                    ->exists();
+
+                if (! $exists) {
+                    PrintDesignRate::withoutGlobalScopes()->create([
+                        'tenant_id' => $tenantId,
+                        'item_type' => $rule->item_type,
+                        'rate' => $rule->design_fee,
+                        'active' => $rule->active,
+                        'effective_from' => $rule->effective_from,
+                        'effective_to' => $rule->effective_to,
+                    ]);
+                }
+            });
     }
 }

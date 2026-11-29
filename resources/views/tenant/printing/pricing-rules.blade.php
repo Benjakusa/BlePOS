@@ -4,7 +4,7 @@
 <div class="page-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
     <div>
         <h1 class="page-title" style="margin: 0;">Print Rate Card</h1>
-        <p style="font-size: 13px; color: var(--clr-muted); margin: 4px 0 0 0;">Configure printing, mounting, merchandise, per-item graphic design fees, minimum charges, and rush multipliers.</p>
+        <p style="font-size: 13px; color: var(--clr-muted); margin: 4px 0 0 0;">Set printing and graphic design rates independently.</p>
     </div>
     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
         <a href="{{ route('tenant.printing.materials') }}" class="btn btn-secondary">Material Prices</a>
@@ -23,7 +23,7 @@
 
 @if($isOwner)
 <div class="card" style="margin-bottom: 16px;">
-    <h3 style="margin-top: 0; font-size: 16px;">Configure Printing &amp; Graphic Design Price</h3>
+    <h3 style="margin-top: 0; font-size: 16px;">Add or Edit Printing Rate</h3>
     <form id="rule-config-form" method="POST" action="{{ route('tenant.printing.pricing-rules.store') }}" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
         @csrf
         <div style="flex: 1 1 140px;">
@@ -42,7 +42,6 @@
         </div>
         <div style="flex: 1 1 120px;"><x-input type="number" id="rule-base" name="base_rate_kes" label="Base (KES)" step="0.01" required /></div>
         <div style="flex: 1 1 120px;"><x-input type="number" id="rule-min" name="min_charge_kes" label="Min (KES)" step="0.01" value="0" /></div>
-        <div style="flex: 1 1 130px;"><x-input type="number" id="rule-design" name="design_fee_kes" label="Design Fee (KES)" step="0.01" value="500" /></div>
         <div style="flex: 1 1 130px;"><x-input type="number" id="rule-mounting" name="mounting_rate_kes" label="Mounting Add-on (KES)" min="0" step="0.01" value="0" /></div>
         <div style="flex: 1 1 110px;"><x-input type="number" id="rule-rush" name="rush_multiplier" label="Rush (bps)" value="12500" /></div>
         <div style="flex: 1 1 100px;"><x-input type="number" id="rule-rush-hrs" name="rush_threshold_hours" label="Rush Hrs" value="48" /></div>
@@ -50,13 +49,33 @@
         <div style="flex: 1 1 130px;"><x-input type="date" id="rule-effective-to" name="effective_to" label="End Date (optional)" /></div>
         <input type="hidden" name="active" value="0">
         <label style="display: flex; align-items: center; gap: 6px; padding-bottom: 10px;"><input type="checkbox" id="rule-active" name="active" value="1" checked> Active</label>
-        <button type="submit" class="btn btn-primary">Save Rule</button>
+        <button type="submit" class="btn btn-primary">Save Printing Rate</button>
+    </form>
+</div>
+<div class="card" style="margin-bottom: 16px;">
+    <h3 style="margin-top: 0; font-size: 16px;">Add or Edit Graphic Design Rate</h3>
+    <form id="design-rate-form" method="POST" action="{{ route('tenant.printing.design-rates.store') }}" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
+        @csrf
+        <div style="flex: 1 1 180px;">
+            <x-input type="select" id="design-rate-item-type" name="item_type" label="Design for Item Type" required>
+                @foreach($itemTypes as $t)
+                    <option value="{{ $t }}">{{ ucwords(str_replace('_', ' ', $t)) }}</option>
+                @endforeach
+            </x-input>
+        </div>
+        <div style="flex: 1 1 160px;"><x-input type="number" id="design-rate-price" name="design_rate_kes" label="Design Rate (KES per job item)" min="0" step="0.01" required /></div>
+        <div style="flex: 1 1 150px;"><x-input type="date" id="design-rate-effective" name="effective_from" label="Effective" value="{{ date('Y-m-d') }}" required /></div>
+        <div style="flex: 1 1 150px;"><x-input type="date" id="design-rate-effective-to" name="effective_to" label="End Date (optional)" /></div>
+        <input type="hidden" name="active" value="0">
+        <label style="display: flex; align-items: center; gap: 6px; padding-bottom: 10px;"><input type="checkbox" id="design-rate-active" name="active" value="1" checked> Active</label>
+        <button type="submit" class="btn btn-primary">Save Design Rate</button>
     </form>
 </div>
 @else
-    <div class="alert alert-info" style="margin-bottom: 16px;">Only the tenant owner can add, edit, or delete rate configurations.</div>
+    <div class="alert alert-info" style="margin-bottom: 16px;">Only the tenant owner can add, edit, or delete printing and design rates.</div>
 @endif
 
+<h2 style="font-size: 18px; margin: 22px 0 10px;">Printing Rates</h2>
 <div style="display: flex; flex-wrap: wrap; gap: 12px;">
     @foreach($rules as $r)
         <div class="card" style="flex: 1 1 270px; padding: 14px; display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
@@ -66,7 +85,6 @@
             </div>
             <div>Model: <strong>{{ $r->pricing_model }}</strong></div>
             <div>Printing / base rate: <strong>KES {{ number_format($r->base_rate / 100, 2) }}</strong> &middot; Min: KES {{ number_format($r->min_charge / 100, 2) }}</div>
-            <div>Graphic Design Fee: <strong>KES {{ number_format(($r->design_fee ?? 0) / 100, 2) }}</strong></div>
             @if(!empty($r->finishing_rates['mounting']))
                 <div>Mounting add-on: <strong>KES {{ number_format($r->finishing_rates['mounting'] / 100, 2) }}</strong></div>
             @endif
@@ -78,7 +96,6 @@
                         'pricing_model' => $r->pricing_model,
                         'base_rate_kes' => round($r->base_rate / 100, 2),
                         'min_charge_kes' => round($r->min_charge / 100, 2),
-                        'design_fee_kes' => round(($r->design_fee ?? 0) / 100, 2),
                         'mounting_rate_kes' => round(($r->finishing_rates['mounting'] ?? 0) / 100, 2),
                         'rush_multiplier' => $r->rush_multiplier,
                         'rush_threshold_hours' => $r->rush_threshold_hours,
@@ -88,7 +105,7 @@
                     ]);
                 @endphp
                 @if($isOwner)
-                    <button type="button" class="btn btn-sm btn-secondary" data-rule="{{ $rulePayload }}" onclick="loadRuleIntoForm(JSON.parse(this.dataset.rule))">Edit</button>
+                    <button type="button" class="btn btn-sm btn-secondary" data-rule="{{ $rulePayload }}" onclick="loadPrintingRule(JSON.parse(this.dataset.rule))">Edit</button>
                     <form method="POST" action="{{ route('tenant.printing.pricing-rules.destroy', $r) }}" onsubmit="return confirm('Delete this rate configuration? Past job quotes will remain unchanged.');">
                         @csrf
                         @method('DELETE')
@@ -100,13 +117,47 @@
     @endforeach
 </div>
 
+<h2 style="font-size: 18px; margin: 22px 0 10px;">Graphic Design Rates</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 12px;">
+    @forelse($designRates as $designRate)
+        <div class="card" style="flex: 1 1 270px; padding: 14px; display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <strong>{{ ucwords(str_replace('_', ' ', $designRate->item_type)) }} design</strong>
+                <span class="badge {{ $designRate->active ? 'badge-success' : '' }}">{{ $designRate->active ? 'Active' : 'Inactive' }}</span>
+            </div>
+            <div>Design rate per job item: <strong>KES {{ number_format($designRate->rate / 100, 2) }}</strong></div>
+            <div>Effective from {{ $designRate->effective_from?->toDateString() }}{{ $designRate->effective_to ? ' to '.$designRate->effective_to->toDateString() : '' }}</div>
+            @if($isOwner)
+                @php
+                    $designPayload = json_encode([
+                        'item_type' => $designRate->item_type,
+                        'design_rate_kes' => round($designRate->rate / 100, 2),
+                        'effective_from' => $designRate->effective_from?->toDateString() ?? date('Y-m-d'),
+                        'effective_to' => $designRate->effective_to?->toDateString() ?? '',
+                        'active' => $designRate->active,
+                    ]);
+                @endphp
+                <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px;">
+                    <button type="button" class="btn btn-sm btn-secondary" data-rate="{{ $designPayload }}" onclick="loadDesignRate(JSON.parse(this.dataset.rate))">Edit</button>
+                    <form method="POST" action="{{ route('tenant.printing.design-rates.destroy', $designRate) }}" onsubmit="return confirm('Delete this graphic design rate?');">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                    </form>
+                </div>
+            @endif
+        </div>
+    @empty
+        <div class="card" style="padding: 14px;">No graphic design rates have been configured.</div>
+    @endforelse
+</div>
+
 <script>
-function loadRuleIntoForm(rule) {
+function loadPrintingRule(rule) {
     document.getElementById('rule-item-type').value = rule.item_type;
     document.getElementById('rule-model').value = rule.pricing_model;
     document.getElementById('rule-base').value = rule.base_rate_kes;
     document.getElementById('rule-min').value = rule.min_charge_kes;
-    document.getElementById('rule-design').value = rule.design_fee_kes;
     document.getElementById('rule-mounting').value = rule.mounting_rate_kes;
     document.getElementById('rule-rush').value = rule.rush_multiplier;
     document.getElementById('rule-rush-hrs').value = rule.rush_threshold_hours;
@@ -114,6 +165,15 @@ function loadRuleIntoForm(rule) {
     document.getElementById('rule-effective-to').value = rule.effective_to || '';
     document.getElementById('rule-active').checked = !!rule.active;
     document.getElementById('rule-config-form').scrollIntoView({ behavior: 'smooth' });
+}
+
+function loadDesignRate(rate) {
+    document.getElementById('design-rate-item-type').value = rate.item_type;
+    document.getElementById('design-rate-price').value = rate.design_rate_kes;
+    document.getElementById('design-rate-effective').value = rate.effective_from;
+    document.getElementById('design-rate-effective-to').value = rate.effective_to || '';
+    document.getElementById('design-rate-active').checked = !!rate.active;
+    document.getElementById('design-rate-form').scrollIntoView({ behavior: 'smooth' });
 }
 
 async function testSampleBanner() {

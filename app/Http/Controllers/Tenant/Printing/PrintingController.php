@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Printing\QuotePreviewRequest;
 use App\Http\Requests\Printing\StoreClientRequest;
 use App\Http\Requests\Printing\StorePricingRuleRequest;
+use App\Http\Requests\Printing\StorePrintDesignRateRequest;
 use App\Http\Requests\Printing\StorePrintJobRequest;
 use App\Models\Client;
 use App\Models\MpesaTransaction;
+use App\Models\PrintDesignRate;
 use App\Models\PrintJob;
 use App\Models\PrintJobItem;
 use App\Models\PrintMaterial;
@@ -104,12 +106,25 @@ class PrintingController extends Controller
         $tenantId = TenantContext::getTenant()->id;
         $this->pricing->seedDefaultRulesForTenant($tenantId);
 
-        $designFeesByType = PrintPricingRule::where('active', true)
+        $designRatesForToday = PrintDesignRate::withTrashed()
+            ->whereDate('effective_from', '<=', today())
+            ->where(fn ($query) => $query->whereNull('effective_to')->orWhereDate('effective_to', '>=', today()))
+            ->orderByDesc('effective_from')
+            ->get()
+            ->unique('item_type');
+        $designFeesByType = $designRatesForToday
+            ->mapWithKeys(fn ($rate) => [$rate->item_type => $rate->active && ! $rate->trashed() ? round($rate->rate / 100, 2) : 0])
+            ->all();
+        $configuredDesignTypes = $designRatesForToday->pluck('item_type')->all();
+        PrintPricingRule::where('active', true)
             ->orderByDesc('effective_from')
             ->get()
             ->unique('item_type')
-            ->mapWithKeys(fn ($r) => [$r->item_type => round(($r->design_fee ?? 0) / 100, 2)])
-            ->all();
+            ->each(function (PrintPricingRule $rule) use (&$designFeesByType): void {
+                if (! in_array($rule->item_type, $configuredDesignTypes, true)) {
+                    $designFeesByType[$rule->item_type] ??= round(($rule->design_fee ?? 0) / 100, 2);
+                }
+            });
 
         return view('tenant.printing.jobs-create', [
             'clients' => Client::orderBy('name')->get(),
@@ -475,6 +490,7 @@ class PrintingController extends Controller
 
         return view('tenant.printing.pricing-rules', [
             'rules' => PrintPricingRule::orderBy('item_type')->orderByDesc('effective_from')->get(),
+            'designRates' => PrintDesignRate::orderBy('item_type')->orderByDesc('effective_from')->get(),
             'itemTypes' => PrintJobItem::ITEM_TYPES,
             'isOwner' => $request->user()?->isTenantOwner() ?? false,
         ]);
@@ -508,7 +524,6 @@ class PrintingController extends Controller
             'pricing_model' => $data['pricing_model'],
             'base_rate' => (int) round(((float) $data['base_rate_kes']) * 100),
             'min_charge' => (int) round(((float) ($data['min_charge_kes'] ?? 0)) * 100),
-            'design_fee' => (int) round(((float) ($data['design_fee_kes'] ?? 0)) * 100),
             'spec_modifiers' => is_array($specModifiers) ? $specModifiers : null,
             'finishing_rates' => is_array($finishingRates) ? $finishingRates : null,
             'tier_breaks' => is_array($tierBreaks) ? $tierBreaks : null,
@@ -532,6 +547,49 @@ class PrintingController extends Controller
         }
 
         return back()->with('success', 'Pricing rule saved.');
+    }
+
+    public function storeDesignRate(StorePrintDesignRateRequest $request): RedirectResponse
+    {
+        $this->assertTenantOwner($request);
+        $tenantId = TenantContext::getTenant()->id;
+        $data = $request->validated();
+
+        $rate = PrintDesignRate::withoutGlobalScopes()->withTrashed()
+            ->where('tenant_id', $tenantId)
+            ->where('item_type', $data['item_type'])
+            ->whereDate('effective_from', $data['effective_from'])
+            ->first();
+
+        $attributes = [
+            'rate' => (int) round(((float) $data['design_rate_kes']) * 100),
+            'active' => (bool) ($data['active'] ?? true),
+            'effective_to' => $data['effective_to'] ?? null,
+        ];
+
+        if ($rate) {
+            if ($rate->trashed()) {
+                $rate->restore();
+            }
+            $rate->update($attributes);
+        } else {
+            PrintDesignRate::withoutGlobalScopes()->create($attributes + [
+                'tenant_id' => $tenantId,
+                'item_type' => $data['item_type'],
+                'effective_from' => $data['effective_from'],
+            ]);
+        }
+
+        return back()->with('success', 'Graphic design rate saved.');
+    }
+
+    public function deleteDesignRate(Request $request, PrintDesignRate $rate): RedirectResponse
+    {
+        $this->assertTenantOwner($request);
+        abort_unless((int) $rate->tenant_id === (int) TenantContext::getTenant()->id, 404);
+        $rate->delete();
+
+        return back()->with('success', 'Graphic design rate deleted.');
     }
 
     public function deletePricingRule(Request $request, PrintPricingRule $rule): RedirectResponse
