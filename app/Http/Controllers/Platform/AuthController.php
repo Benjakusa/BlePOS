@@ -16,9 +16,13 @@ use Illuminate\View\View;
 
 class AuthController extends Controller
 {
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('platform.auth.login');
+        $resetIntro = (bool) $request->session()->pull('login_intro_reset', false);
+        $showIntro = ! (bool) $request->session()->get('login_intro_played', false);
+        $request->session()->put('login_intro_played', true);
+
+        return view('platform.auth.login', compact('showIntro', 'resetIntro'));
     }
 
     public function store(Request $request, PlatformSecurityEvents $events, PlatformAuditRecorder $audit): RedirectResponse
@@ -85,8 +89,10 @@ class AuthController extends Controller
         }
 
         Auth::guard('platform')->logout();
+        $request->session()->forget('login_intro_played');
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        $request->session()->put('login_intro_reset', true);
 
         return redirect()->route('platform.login');
     }

@@ -1,0 +1,123 @@
+.lake-loader {
+ --lake-water-light: #75c9ed;
+ --lake-water-dark: #168fc1;
+ position: fixed;
+ z-index: 99999;
+ inset: 0;
+ display: grid;
+ place-content: center;
+ justify-items: center;
+ gap: 8px;
+ overflow: hidden;
+ isolation: isolate;
+ background: var(--clr-bg, #f6f8fb);
+ color: var(--clr-text, #0f172a);
+ animation: lake-loader-exit 300ms 5.7s ease forwards;
+}
+.lake-loader::before {
+ content: "";
+ position: absolute;
+ z-index: 0;
+ inset: 0;
+ background: rgba(15, 23, 42, .12);
+ opacity: 0;
+ pointer-events: none;
+ animation: lake-bg-dim 400ms ease-out forwards;
+}
+.lake-svg, .lake-wordmark { position: relative; z-index: 1; }
+.lake-skip { z-index: 2; }
+.lake-svg {
+ display: block;
+ width: clamp(120px, 22vw, 220px);
+ height: auto;
+ overflow: visible;
+}
+.lake-outline {
+ fill: none;
+ stroke: var(--lake-water-dark);
+ stroke-width: 4;
+ stroke-linejoin: round;
+ opacity: 0;
+ animation: lake-outline-in 400ms ease-out forwards;
+}
+.lake-feeders { opacity: .38; }
+.lake-feeder {
+ stroke-dasharray: 1;
+ stroke-dashoffset: 1;
+ animation: lake-feeder-flow 600ms ease-out forwards;
+}
+.lake-feeder-two { animation-delay: 100ms; }
+.lake-feeder-three { animation-delay: 200ms; }
+.lake-feeder-four { animation-delay: 300ms; }
+.lake-water {
+ transform-box: fill-box;
+ transform-origin: center bottom;
+ transform: translateY(100%);
+ animation: lake-fill 3s 1.2s cubic-bezier(.18,.72,.24,1) forwards;
+}
+.lake-wave-rise {
+ transform: translateY(300px);
+ animation: lake-wave-rise 3s 1.2s cubic-bezier(.18,.72,.24,1) forwards;
+}
+.lake-wave-scroll { animation: lake-wave-scroll 1.4s linear 1.2s infinite; }
+.lake-wave { fill: rgba(225, 247, 255, .42); }
+.lake-ripple {
+ fill: none;
+ stroke: #e1f7ff;
+ stroke-width: 5;
+ opacity: 0;
+ animation: lake-ripple 400ms ease-out 4.2s forwards;
+}
+.lake-wordmark {
+ opacity: 0;
+ transform: translateY(6px);
+ animation: lake-wordmark-in 800ms ease-out 4.6s forwards;
+}
+.lake-skip {
+ position: fixed;
+ right: max(16px, env(safe-area-inset-right));
+ bottom: max(16px, env(safe-area-inset-bottom));
+ min-height: 40px;
+ padding: 8px 14px;
+ border: 1px solid var(--clr-border, #cbd5e1);
+ border-radius: 999px;
+ background: var(--clr-surface, #fff);
+ color: var(--clr-text, #0f172a);
+ font: inherit;
+ cursor: pointer;
+}
+.lake-skip:focus-visible { outline: 3px solid var(--lake-water-dark); outline-offset: 3px; }
+.auth-page.login-intro .ath-form-side {
+ visibility: hidden;
+ opacity: 0;
+ animation: lake-form-fallback 300ms 5.7s ease forwards;
+}
+.auth-page.login-intro.intro-done .ath-form-side {
+ visibility: visible;
+ opacity: 1;
+ animation: none;
+}
+.auth-page.login-intro.intro-done .lake-loader { animation: lake-loader-exit 300ms ease forwards; }
+@keyframes lake-outline-in { to { opacity: .25; } }
+@keyframes lake-bg-dim { to { opacity: 1; } }
+@keyframes lake-feeder-flow { to { stroke-dashoffset: 0; } }
+@keyframes lake-fill { to { transform: translateY(0); } }
+@keyframes lake-wave-rise { to { transform: translateY(-300px); } }
+@keyframes lake-wave-scroll { to { transform: translateX(-200px); } }
+@keyframes lake-ripple {
+ 0% { r: 0; opacity: .75; }
+ 100% { r: 100px; opacity: 0; }
+}
+@keyframes lake-wordmark-in { to { opacity: 1; transform: translateY(0); } }
+@keyframes lake-form-fallback { to { visibility: visible; opacity: 1; } }
+@keyframes lake-loader-exit { to { visibility: hidden; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+ .lake-loader { display: none; animation: none; }
+ .lake-loader [class^="lake-"] { animation: none !important; }
+ .auth-page.login-intro .ath-form-side,
+ .auth-page.login-intro.intro-done .ath-form-side {
+  visibility: visible;
+  opacity: 1;
+  animation: none;
+ }
+}

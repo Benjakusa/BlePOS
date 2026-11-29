@@ -17,9 +17,13 @@ class TenantAuthController extends Controller
     /**
      * Display the tenant login form.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('tenant.auth.login');
+        $resetIntro = (bool) $request->session()->pull('login_intro_reset', false);
+        $showIntro = ! (bool) $request->session()->get('login_intro_played', false);
+        $request->session()->put('login_intro_played', true);
+
+        return view('tenant.auth.login', compact('showIntro', 'resetIntro'));
     }
 
     /**
@@ -81,9 +85,11 @@ class TenantAuthController extends Controller
     {
         Auth::guard('web')->logout();
         $request->session()->forget('tenant_mfa_verified_at');
+        $request->session()->forget('login_intro_played');
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        $request->session()->put('login_intro_reset', true);
 
         return redirect()->route('tenant.login');
     }

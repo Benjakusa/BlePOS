@@ -7,13 +7,19 @@
     <title>@yield('title', 'Welcome') · SangoPOS</title>
     <link rel="icon" type="image/png" href="{{ asset('Assets/Logo blue.png') }}" data-theme-favicon data-light-href="{{ asset('Assets/Logo blue.png') }}" data-dark-href="{{ asset('Assets/Logo white.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @if($showIntro ?? false)
+        @vite(['resources/css/lake-loader.css', 'resources/js/lake-loader.js'])
+    @endif
     @stack('styles')
 
 
 </head>
-<body class="auth-page">
+<body class="auth-page{{ ($showIntro ?? false) ? ' login-intro' : '' }}">
+@if($showIntro ?? false)
+    @include('partials.loader-lake')
+@endif
 
-<div class="ath-wrap">
+<div class="ath-wrap" @if($showIntro ?? false) data-intro="1" @endif>
     {{-- LEFT: Login form --}}
     <div class="ath-form-side">
         <div class="ath-form-inner">
