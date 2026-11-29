@@ -78,6 +78,8 @@ class LoginIntroTest extends TestCase
 
         $this->assertStringContainsString('@media (prefers-reduced-motion: reduce)', $css);
         $this->assertStringContainsString('prefers-reduced-motion: reduce', $js);
+        $this->assertStringContainsString('width: clamp(180px, 33vw, 330px)', $css);
+        $this->assertStringContainsString('animation: lake-fill 8s 400ms', $css);
         $this->assertLessThanOrEqual(8192, strlen($partial) + strlen($css));
     }
 }

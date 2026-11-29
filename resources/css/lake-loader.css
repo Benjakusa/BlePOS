@@ -12,7 +12,7 @@
  isolation: isolate;
  background: var(--clr-bg, #f6f8fb);
  color: var(--clr-text, #0f172a);
- animation: lake-loader-exit 300ms 5.7s ease forwards;
+ animation: lake-loader-exit 300ms 9.7s ease forwards;
 }
 .lake-loader::before {
  content: "";
@@ -28,7 +28,7 @@
 .lake-skip { z-index: 2; }
 .lake-svg {
  display: block;
- width: clamp(120px, 22vw, 220px);
+ width: clamp(180px, 33vw, 330px);
  height: auto;
  overflow: visible;
 }
@@ -53,25 +53,25 @@
  transform-box: fill-box;
  transform-origin: center bottom;
  transform: translateY(100%);
- animation: lake-fill 3s 1.2s cubic-bezier(.18,.72,.24,1) forwards;
+ animation: lake-fill 8s 400ms cubic-bezier(.18,.72,.24,1) forwards;
 }
 .lake-wave-rise {
  transform: translateY(300px);
- animation: lake-wave-rise 3s 1.2s cubic-bezier(.18,.72,.24,1) forwards;
+ animation: lake-wave-rise 8s 400ms cubic-bezier(.18,.72,.24,1) forwards;
 }
-.lake-wave-scroll { animation: lake-wave-scroll 1.4s linear 1.2s infinite; }
+.lake-wave-scroll { animation: lake-wave-scroll 1.4s linear 400ms infinite; }
 .lake-wave { fill: rgba(225, 247, 255, .42); }
 .lake-ripple {
  fill: none;
  stroke: #e1f7ff;
  stroke-width: 5;
  opacity: 0;
- animation: lake-ripple 400ms ease-out 4.2s forwards;
+ animation: lake-ripple 400ms ease-out 8.4s forwards;
 }
 .lake-wordmark {
  opacity: 0;
  transform: translateY(6px);
- animation: lake-wordmark-in 800ms ease-out 4.6s forwards;
+ animation: lake-wordmark-in 800ms ease-out 8.8s forwards;
 }
 .lake-skip {
  position: fixed;
@@ -90,7 +90,7 @@
 .auth-page.login-intro .ath-form-side {
  visibility: hidden;
  opacity: 0;
- animation: lake-form-fallback 300ms 5.7s ease forwards;
+ animation: lake-form-fallback 300ms 9.7s ease forwards;
 }
 .auth-page.login-intro.intro-done .ath-form-side {
  visibility: visible;

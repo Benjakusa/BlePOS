@@ -20,7 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
     }
 
-    const timer = window.setTimeout(finish, 6000);
+    const timer = window.setTimeout(finish, 10000);
     const skip = () => {
         window.clearTimeout(timer);
         finish();
