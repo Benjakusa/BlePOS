@@ -11,11 +11,17 @@ use App\Models\GymPayment;
 use App\Models\GymPlan;
 use App\Models\GymSubscription;
 use App\Models\GymTrainer;
+use App\Models\MpesaTransaction;
 use App\Services\ModulePaymentService;
+use App\Services\MpesaStkPushService;
+use App\Services\ShopContext;
 use App\Services\TenantContext;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class GymController extends Controller
@@ -124,8 +130,10 @@ class GymController extends Controller
             'plan_id' => 'required|integer',
             'start_date' => 'required|date',
             'method' => 'required|in:cash,mpesa',
-            'reference' => 'nullable|string',
+            'reference' => 'nullable|string|max:100',
             'amount' => 'required|numeric|min:0',
+            'mpesa_phone' => 'nullable|string|max:20',
+            'mpesa_transaction_id' => 'nullable|integer',
         ]);
         $plan = GymPlan::findOrFail($data['plan_id']);
         $endDate = match ($plan->billing_cycle) {
@@ -134,26 +142,108 @@ class GymController extends Controller
             'sessions' => Carbon::parse($data['start_date'])->addMonth(),
         };
         $tenant = TenantContext::getTenant();
-        $payMeta = $this->payments->preparePayment($tenant->id, TenantContext::getShopId(), $data['method'], $data['amount'], 'gym', $data['reference'] ?? null);
-        $sub = GymSubscription::create([
-            'member_id' => $data['member_id'],
-            'plan_id' => $data['plan_id'],
-            'status' => 'active',
-            'start_date' => $data['start_date'],
-            'end_date' => $endDate,
-            'session_credits_remaining' => $plan->session_credits,
-        ]);
-        GymPayment::create([
-            'subscription_id' => $sub->id,
-            'member_id' => $sub->member_id,
-            'amount' => $data['amount'],
-            'method' => $data['method'],
-            'reference' => $data['reference'] ?? null,
-            'payment_meta' => $payMeta,
-            'paid_at' => now(),
-        ]);
+
+        DB::transaction(function () use ($data, $plan, $endDate, $tenant): void {
+            $reference = $data['reference'] ?? null;
+
+            if ($data['method'] === 'mpesa' && ! empty($data['mpesa_transaction_id'])) {
+                $tx = MpesaTransaction::query()
+                    ->where('tenant_id', $tenant->id)
+                    ->where('operation_type', 'gym_subscription_create')
+                    ->lockForUpdate()
+                    ->findOrFail((int) $data['mpesa_transaction_id']);
+
+                abort_unless($tx->status === 'confirmed', 422, 'M-Pesa payment has not been confirmed yet.');
+                abort_if($tx->operation_completed_at !== null, 409, 'This M-Pesa transaction has already been applied.');
+
+                $reference = $reference ?: $tx->provider_receipt;
+                $tx->forceFill(['operation_completed_at' => now()])->save();
+            }
+
+            $payMeta = $this->payments->preparePayment(
+                $tenant->id,
+                ShopContext::getShopId(),
+                $data['method'],
+                $data['amount'],
+                'gym',
+                $reference
+            );
+            if ($data['method'] === 'mpesa') {
+                $payMeta['mpesa_phone'] = $data['mpesa_phone'] ?? null;
+                $payMeta['mpesa_transaction_id'] = ! empty($data['mpesa_transaction_id']) ? (int) $data['mpesa_transaction_id'] : null;
+            }
+
+            $sub = GymSubscription::create([
+                'member_id' => $data['member_id'],
+                'plan_id' => $data['plan_id'],
+                'status' => 'active',
+                'start_date' => $data['start_date'],
+                'end_date' => $endDate,
+                'session_credits_remaining' => $plan->session_credits,
+            ]);
+            GymPayment::create([
+                'subscription_id' => $sub->id,
+                'member_id' => $sub->member_id,
+                'amount' => $data['amount'],
+                'method' => $data['method'],
+                'reference' => $reference,
+                'payment_meta' => $payMeta,
+                'paid_at' => now(),
+            ]);
+        });
 
         return redirect()->route('tenant.gym.subscriptions')->with('success', 'Subscription created.');
+    }
+
+    public function initiateCreateMpesaStkPush(Request $r, MpesaStkPushService $stkPush): JsonResponse
+    {
+        $tenant = TenantContext::getTenant();
+        abort_if($tenant === null, 403);
+
+        $data = $r->validate([
+            'member_id' => ['required', 'integer'],
+            'phone_number' => ['required', 'string', 'min:9', 'max:20'],
+            'amount' => ['required', 'numeric', 'min:1'],
+        ]);
+
+        $amount = (float) $data['amount'];
+        abort_if(abs($amount - ceil($amount)) > 0.00001, 422, 'M-Pesa STK payments must be a whole number of shillings.');
+
+        $branchId = ShopContext::getShopId() ?? $r->user()->shops()->value('id');
+        abort_if(! $branchId, 422, 'Select a branch before initiating M-Pesa STK Push.');
+
+        $fingerprint = hash('sha256', implode('|', [
+            'gym_subscription_create',
+            $tenant->id,
+            $data['member_id'],
+            number_format($amount, 2, '.', ''),
+            now()->format('YmdHi'),
+        ]));
+
+        try {
+            $result = $stkPush->initiate(
+                tenantId: $tenant->id,
+                branchId: (int) $branchId,
+                phoneNumber: $data['phone_number'],
+                amount: $amount,
+                accountReference: 'GYMSUB-'.$data['member_id'].'-'.strtoupper(Str::random(4)),
+                description: 'Gym Subscription Payment',
+                operationType: 'gym_subscription_create',
+                operationFingerprint: $fingerprint,
+            );
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'customer_message' => 'M-Pesa STK Push could not be started. Check the tenant or branch M-Pesa credentials and try again.',
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => $result['status'] === 'initiated',
+            'transaction_id' => $result['transaction_id'],
+            'customer_message' => $result['customer_message'],
+            'amount' => number_format($amount, 2, '.', ''),
+        ], $result['status'] === 'initiated' ? 202 : 422);
     }
 
     // Freeze subscription
@@ -175,34 +265,164 @@ class GymController extends Controller
         return back()->with('success', 'Subscription frozen. End date extended by '.$days.' days.');
     }
 
-    // Renew subscription
+    // Unfreeze subscription early
+    public function unfreezeSubscription(GymSubscription $subscription): RedirectResponse
+    {
+        abort_if($subscription->status !== 'frozen', 422, 'Only frozen subscriptions can be unfrozen.');
+
+        $endDate = Carbon::parse($subscription->end_date);
+        if ($subscription->freeze_start && $subscription->freeze_end) {
+            $freezeStart = Carbon::parse($subscription->freeze_start);
+            $freezeEnd = Carbon::parse($subscription->freeze_end);
+            $unusedFrom = today()->greaterThan($freezeStart) ? today() : $freezeStart;
+            if ($unusedFrom->lessThan($freezeEnd)) {
+                $unusedDays = $unusedFrom->diffInDays($freezeEnd);
+                $endDate = $endDate->subDays($unusedDays);
+            }
+        }
+
+        $subscription->update([
+            'status' => 'active',
+            'freeze_start' => null,
+            'freeze_end' => null,
+            'end_date' => $endDate,
+        ]);
+
+        return back()->with('success', 'Subscription unfrozen and reactivated.');
+    }
+
+    // Renew subscription (cash or M-Pesa)
     public function renewSubscription(Request $r, GymSubscription $subscription): RedirectResponse
     {
         $data = $r->validate([
             'method' => 'required|in:cash,mpesa',
-            'reference' => 'nullable|string',
+            'reference' => 'nullable|string|max:100',
             'amount' => 'required|numeric|min:0',
+            'mpesa_phone' => 'nullable|string|max:20',
+            'mpesa_transaction_id' => 'nullable|integer',
         ]);
         $plan = $subscription->plan;
+        $baseDate = Carbon::parse($subscription->end_date)->isPast() ? today() : Carbon::parse($subscription->end_date);
         $newEnd = match ($plan->billing_cycle) {
-            'monthly' => Carbon::parse($subscription->end_date)->addMonth(),
-            'weekly' => Carbon::parse($subscription->end_date)->addWeek(),
-            default => Carbon::parse($subscription->end_date)->addMonth(),
+            'monthly' => $baseDate->copy()->addMonth(),
+            'weekly' => $baseDate->copy()->addWeek(),
+            default => $baseDate->copy()->addMonth(),
         };
         $tenant = TenantContext::getTenant();
-        $payMeta = $this->payments->preparePayment($tenant->id, TenantContext::getShopId(), $data['method'], $data['amount'], 'gym', $data['reference'] ?? null);
-        $subscription->update(['status' => 'active', 'end_date' => $newEnd, 'session_credits_remaining' => $plan->session_credits]);
-        GymPayment::create([
-            'subscription_id' => $subscription->id,
-            'member_id' => $subscription->member_id,
-            'amount' => $data['amount'],
-            'method' => $data['method'],
-            'reference' => $data['reference'] ?? null,
-            'payment_meta' => $payMeta,
-            'paid_at' => now(),
-        ]);
+
+        DB::transaction(function () use ($data, $subscription, $plan, $newEnd, $tenant): void {
+            $reference = $data['reference'] ?? null;
+
+            if ($data['method'] === 'mpesa' && ! empty($data['mpesa_transaction_id'])) {
+                $tx = MpesaTransaction::query()
+                    ->where('tenant_id', $tenant->id)
+                    ->where('operation_type', 'gym_subscription_renew')
+                    ->lockForUpdate()
+                    ->findOrFail((int) $data['mpesa_transaction_id']);
+
+                abort_unless($tx->status === 'confirmed', 422, 'M-Pesa payment has not been confirmed yet.');
+                abort_if($tx->operation_completed_at !== null, 409, 'This M-Pesa transaction has already been applied.');
+
+                $reference = $reference ?: $tx->provider_receipt;
+                $tx->forceFill(['operation_completed_at' => now()])->save();
+            }
+
+            $payMeta = $this->payments->preparePayment(
+                $tenant->id,
+                ShopContext::getShopId(),
+                $data['method'],
+                $data['amount'],
+                'gym',
+                $reference
+            );
+            if ($data['method'] === 'mpesa') {
+                $payMeta['mpesa_phone'] = $data['mpesa_phone'] ?? null;
+                $payMeta['mpesa_transaction_id'] = ! empty($data['mpesa_transaction_id']) ? (int) $data['mpesa_transaction_id'] : null;
+            }
+
+            $subscription->update([
+                'status' => 'active',
+                'freeze_start' => null,
+                'freeze_end' => null,
+                'end_date' => $newEnd,
+                'session_credits_remaining' => $plan->session_credits,
+            ]);
+
+            GymPayment::create([
+                'subscription_id' => $subscription->id,
+                'member_id' => $subscription->member_id,
+                'amount' => $data['amount'],
+                'method' => $data['method'],
+                'reference' => $reference,
+                'payment_meta' => $payMeta,
+                'paid_at' => now(),
+            ]);
+        });
 
         return back()->with('success', 'Subscription renewed to '.Carbon::parse($newEnd)->toDateString());
+    }
+
+    public function initiateRenewalMpesaStkPush(Request $r, GymSubscription $subscription, MpesaStkPushService $stkPush): JsonResponse
+    {
+        $tenant = TenantContext::getTenant();
+        abort_if($tenant === null, 403);
+
+        $data = $r->validate([
+            'phone_number' => ['required', 'string', 'min:9', 'max:20'],
+            'amount' => ['required', 'numeric', 'min:1'],
+        ]);
+
+        $amount = (float) $data['amount'];
+        abort_if(abs($amount - ceil($amount)) > 0.00001, 422, 'M-Pesa STK payments must be a whole number of shillings.');
+
+        $branchId = ShopContext::getShopId() ?? $subscription->shop_id ?? $r->user()->shops()->value('id');
+        abort_if(! $branchId, 422, 'Select a branch before initiating M-Pesa STK Push.');
+
+        $fingerprint = hash('sha256', implode('|', [
+            'gym_subscription_renew',
+            $tenant->id,
+            $subscription->id,
+            number_format($amount, 2, '.', ''),
+            now()->format('YmdHi'),
+        ]));
+
+        try {
+            $result = $stkPush->initiate(
+                tenantId: $tenant->id,
+                branchId: (int) $branchId,
+                phoneNumber: $data['phone_number'],
+                amount: $amount,
+                accountReference: 'GYMREN-'.$subscription->id.'-'.strtoupper(Str::random(4)),
+                description: 'Gym Subscription Renewal',
+                operationType: 'gym_subscription_renew',
+                operationFingerprint: $fingerprint,
+            );
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'customer_message' => 'M-Pesa STK Push could not be started. Check the tenant or branch M-Pesa credentials and try again.',
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => $result['status'] === 'initiated',
+            'transaction_id' => $result['transaction_id'],
+            'customer_message' => $result['customer_message'],
+            'amount' => number_format($amount, 2, '.', ''),
+        ], $result['status'] === 'initiated' ? 202 : 422);
+    }
+
+    public function renewalMpesaStkStatus(MpesaTransaction $transaction): JsonResponse
+    {
+        $tenant = TenantContext::getTenant();
+        abort_if($tenant === null, 403);
+        abort_unless((int) $transaction->tenant_id === (int) $tenant->id, 404);
+        abort_unless(in_array($transaction->operation_type, ['gym_subscription_renew', 'gym_subscription_create'], true), 404);
+
+        return response()->json([
+            'transaction_status' => $transaction->status,
+            'provider_receipt' => $transaction->provider_receipt,
+        ]);
     }
 
     // Check-in

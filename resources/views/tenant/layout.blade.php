@@ -4,10 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Dashboard') · {{ $tenant->name ?? 'BlePOS' }}</title>
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}" data-theme-favicon data-light-href="{{ asset('favicon-light.svg') }}" data-dark-href="{{ asset('favicon-dark.svg') }}">
+    <title>@yield('title', 'Dashboard') · {{ $tenant->name ?? 'SangoPOS' }}</title>
+    <link rel="icon" type="image/png" href="{{ asset('Assets/Logo blue.png') }}" data-theme-favicon data-light-href="{{ asset('Assets/Logo blue.png') }}" data-dark-href="{{ asset('Assets/Logo white.png') }}">
     <script nonce="{{ request()->attributes->get('csp_nonce') }}">
-        (function(){try{var t=localStorage.getItem('blepos_theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}else if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.setAttribute('data-theme','dark');}else{document.documentElement.setAttribute('data-theme','light');}}catch(e){}})();
+        (function(){try{var t=localStorage.getItem('sangopos_theme')||localStorage.getItem('blepos_theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}else if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.setAttribute('data-theme','dark');}else{document.documentElement.setAttribute('data-theme','light');}}catch(e){}})();
     </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('styles')
@@ -27,7 +27,7 @@
                     <x-brand-mark />
                 </div>
                 <div class="sidebar-brand-text">
-                    <strong>{{ $tenant->name ?? 'BlePOS' }}</strong>
+                    <strong>@if(isset($tenant) && $tenant->name){{ $tenant->name }}@else<x-brand-name />@endif</strong>
                     @if(\App\Services\ShopContext::hasShop())
                         <span>{{ \App\Services\ShopContext::getShop()->name }}</span>
                     @else
@@ -41,6 +41,12 @@
         </div>
 
         {{-- Nav --}}
+        @php
+            $currentTenant = $tenant ?? \App\Services\TenantContext::getTenant();
+            $moduleService = app(\App\Services\ModuleService::class);
+            $industry = $currentTenant?->industry ?? 'retail';
+            $isServiceVertical = in_array($industry, ['gym-fitness', 'gym', 'car-hire-fleet', 'fleet', 'parcel-delivery', 'courier', 'auto-garage', 'garage']);
+        @endphp
         <nav class="sidebar-nav">
 
             {{-- Dashboard --}}
@@ -52,8 +58,8 @@
                 <span class="nav-label">Dashboard</span>
             </a>
 
-            {{-- POS --}}
-            @if(auth()->user()->hasPermission('pos.sale.create') || auth()->user()->hasPermission('pos.sales.view') || auth()->user()->hasPermission('shifts.view'))
+            {{-- Point of Sale (for Retail, Wholesale, Hospitality, and Non-Service Verticals) --}}
+            @if(!$isServiceVertical && (auth()->user()->hasPermission('pos.sale.create') || auth()->user()->hasPermission('pos.sales.view') || auth()->user()->hasPermission('shifts.view')))
             <span class="nav-section">Point of Sale</span>
             @if(auth()->user()->hasPermission('pos.sale.create'))
             <a href="{{ route('tenant.pos.checkout') }}"
@@ -74,7 +80,7 @@
                 <span class="nav-label">Floor Plan & Tables</span>
             </a>
             @endif
-            @if(auth()->user()->hasPermission('shifts.view'))
+            @if($moduleService->isCashierShiftsAccessible($currentTenant) && auth()->user()->hasPermission('shifts.view'))
             <a href="{{ route('tenant.shifts.index') }}"
                class="nav-link {{ request()->routeIs('tenant.shifts.*') ? 'active' : '' }}"
                data-tooltip="Cashier Shifts"
@@ -132,7 +138,7 @@
             </a>
 
             {{-- Catalog --}}
-            @if(auth()->user()->hasPermission('catalog.products.manage') || auth()->user()->hasPermission('catalog.categories.manage'))
+            @if($moduleService->isRetailCatalogAccessible($currentTenant) && (auth()->user()->hasPermission('catalog.products.manage') || auth()->user()->hasPermission('catalog.categories.manage')))
             <span class="nav-section">Catalog</span>
             @if(auth()->user()->hasPermission('catalog.products.manage'))
             <a href="{{ route('tenant.products.index') }}"
@@ -155,7 +161,7 @@
             @endif
 
             {{-- Inventory --}}
-            @if(auth()->user()->hasPermission('inventory.view'))
+            @if($moduleService->isInventoryAccessible($currentTenant) && auth()->user()->hasPermission('inventory.view'))
             <span class="nav-section">Inventory</span>
             <a href="{{ route('tenant.inventory.index') }}"
                class="nav-link {{ request()->routeIs('tenant.inventory.index') ? 'active' : '' }}"
@@ -289,59 +295,190 @@
             @endif
 
             {{-- Industry Vertical Modules --}}
-            @php
-                $currentTenant = $tenant ?? \App\Services\TenantContext::getTenant();
-                $moduleService = app(\App\Services\ModuleService::class);
-            @endphp
-
             @if($currentTenant && auth()->user()->hasPermission('gym.view') && $moduleService->isModuleAccessible($currentTenant, 'gym'))
             <span class="nav-section">Gym &amp; Fitness</span>
             <a href="{{ route('tenant.gym.index') }}"
-               class="nav-link {{ request()->routeIs('tenant.gym.*') ? 'active' : '' }}"
+               class="nav-link {{ request()->routeIs('tenant.gym.index') ? 'active' : '' }}"
                data-tooltip="Gym Management" aria-label="Gym Management">
                 <i class="bi bi-heart-pulse"></i>
-                <span class="nav-label">Gym Management</span>
+                <span class="nav-label">Gym Overview</span>
+            </a>
+            @if(auth()->user()->hasPermission('gym.checkin.manage'))
+            <a href="{{ route('tenant.gym.checkin') }}"
+               class="nav-link {{ request()->routeIs('tenant.gym.checkin*') ? 'active' : '' }}"
+               data-tooltip="Member Check-in" aria-label="Member Check-in">
+                <i class="bi bi-qr-code-scan"></i>
+                <span class="nav-label">Check-in Desk</span>
             </a>
             @endif
-
-            @if($currentTenant && auth()->user()->hasPermission('printing.view') && $moduleService->isModuleAccessible($currentTenant, 'printing'))
-            <span class="nav-section">Printing &amp; Branding</span>
-            <a href="{{ route('tenant.printing.index') }}"
-               class="nav-link {{ request()->routeIs('tenant.printing.*') ? 'active' : '' }}"
-               data-tooltip="Printing Management" aria-label="Printing Management">
-                <i class="bi bi-printer"></i>
-                <span class="nav-label">Print &amp; Branding</span>
+            @if(auth()->user()->hasPermission('pos.sale.create'))
+            <a href="{{ route('tenant.pos.checkout', ['mode' => 'gym']) }}"
+               class="nav-link {{ request()->fullUrl() === route('tenant.pos.checkout', ['mode' => 'gym']) ? 'active' : '' }}"
+               data-tooltip="Front Desk POS" aria-label="Front Desk POS">
+                <i class="bi bi-activity"></i>
+                <span class="nav-label">Front Desk POS</span>
             </a>
             @endif
-
-            @if($currentTenant && auth()->user()->hasPermission('agrovet.view') && $moduleService->isModuleAccessible($currentTenant, 'agrovet'))
-            <span class="nav-section">Agrovet</span>
-            <a href="{{ route('tenant.agrovet.index') }}"
-               class="nav-link {{ request()->routeIs('tenant.agrovet.*') ? 'active' : '' }}"
-               data-tooltip="Agrovet Management" aria-label="Agrovet Management">
-                <i class="bi bi-flower1"></i>
-                <span class="nav-label">Agrovet Operations</span>
+            @if(auth()->user()->hasPermission('gym.member.manage'))
+            <a href="{{ route('tenant.gym.members') }}"
+               class="nav-link {{ request()->routeIs('tenant.gym.members*') ? 'active' : '' }}"
+               data-tooltip="Members Roster" aria-label="Members Roster">
+                <i class="bi bi-people"></i>
+                <span class="nav-label">Members</span>
             </a>
             @endif
-
-            @if($currentTenant && auth()->user()->hasPermission('garage.view') && $moduleService->isModuleAccessible($currentTenant, 'garage'))
-            <span class="nav-section">Auto Garage</span>
-            <a href="{{ route('tenant.garage.index') }}"
-               class="nav-link {{ request()->routeIs('tenant.garage.*') ? 'active' : '' }}"
-               data-tooltip="Auto Garage" aria-label="Auto Garage">
-                <i class="bi bi-tools"></i>
-                <span class="nav-label">Auto Garage</span>
+            @if(auth()->user()->hasPermission('gym.subscription.manage'))
+            <a href="{{ route('tenant.gym.plans') }}"
+               class="nav-link {{ request()->routeIs('tenant.gym.plans*') ? 'active' : '' }}"
+               data-tooltip="Membership Plans" aria-label="Membership Plans">
+                <i class="bi bi-card-checklist"></i>
+                <span class="nav-label">Plans</span>
             </a>
+            <a href="{{ route('tenant.gym.subscriptions') }}"
+               class="nav-link {{ request()->routeIs('tenant.gym.subscriptions*') ? 'active' : '' }}"
+               data-tooltip="Subscriptions" aria-label="Subscriptions">
+                <i class="bi bi-credit-card-2-front"></i>
+                <span class="nav-label">Subscriptions</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('gym.class.manage'))
+            <a href="{{ route('tenant.gym.classes') }}"
+               class="nav-link {{ request()->routeIs('tenant.gym.classes*') ? 'active' : '' }}"
+               data-tooltip="Fitness Classes" aria-label="Fitness Classes">
+                <i class="bi bi-calendar-event"></i>
+                <span class="nav-label">Classes</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('gym.trainer.manage'))
+            <a href="{{ route('tenant.gym.trainers') }}"
+               class="nav-link {{ request()->routeIs('tenant.gym.trainers*') ? 'active' : '' }}"
+               data-tooltip="Trainers" aria-label="Trainers">
+                <i class="bi bi-person-badge"></i>
+                <span class="nav-label">Trainers</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('pos.sales.view'))
+            <a href="{{ route('tenant.pos.sales') }}"
+               class="nav-link {{ request()->routeIs('tenant.pos.sales') ? 'active' : '' }}"
+               data-tooltip="Sales History" aria-label="Sales History">
+                <i class="bi bi-receipt"></i>
+                <span class="nav-label">Receipts &amp; Payments</span>
+            </a>
+            @endif
             @endif
 
             @if($currentTenant && auth()->user()->hasPermission('fleet.view') && $moduleService->isModuleAccessible($currentTenant, 'fleet'))
             <span class="nav-section">Fleet &amp; Car Hire</span>
             <a href="{{ route('tenant.fleet.index') }}"
-               class="nav-link {{ request()->routeIs('tenant.fleet.*') ? 'active' : '' }}"
+               class="nav-link {{ request()->routeIs('tenant.fleet.index') ? 'active' : '' }}"
                data-tooltip="Fleet & Car Hire" aria-label="Fleet & Car Hire">
                 <i class="bi bi-car-front"></i>
-                <span class="nav-label">Fleet &amp; Car Hire</span>
+                <span class="nav-label">Fleet Overview</span>
             </a>
+            @if(auth()->user()->hasPermission('pos.sale.create'))
+            <a href="{{ route('tenant.pos.checkout', ['mode' => 'fleet']) }}"
+               class="nav-link {{ request()->fullUrl() === route('tenant.pos.checkout', ['mode' => 'fleet']) ? 'active' : '' }}"
+               data-tooltip="Fleet Dispatch Terminal" aria-label="Fleet Dispatch Terminal">
+                <i class="bi bi-speedometer2"></i>
+                <span class="nav-label">Dispatch Terminal</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('fleet.booking.manage'))
+            <a href="{{ route('tenant.fleet.bookings') }}"
+               class="nav-link {{ request()->routeIs('tenant.fleet.bookings*') ? 'active' : '' }}"
+               data-tooltip="Fleet Bookings" aria-label="Fleet Bookings">
+                <i class="bi bi-calendar-check"></i>
+                <span class="nav-label">Bookings</span>
+            </a>
+            <a href="{{ route('tenant.fleet.drivers') }}"
+               class="nav-link {{ request()->routeIs('tenant.fleet.drivers*') ? 'active' : '' }}"
+               data-tooltip="Drivers Roster" aria-label="Drivers Roster">
+                <i class="bi bi-person-badge"></i>
+                <span class="nav-label">Drivers</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('fleet.vehicle.manage'))
+            <a href="{{ route('tenant.fleet.vehicles') }}"
+               class="nav-link {{ request()->routeIs('tenant.fleet.vehicles*') ? 'active' : '' }}"
+               data-tooltip="Fleet Vehicles" aria-label="Fleet Vehicles">
+                <i class="bi bi-car-front-fill"></i>
+                <span class="nav-label">Vehicles</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('fleet.maintenance.manage'))
+            <a href="{{ route('tenant.fleet.maintenance') }}"
+               class="nav-link {{ request()->routeIs('tenant.fleet.maintenance*') ? 'active' : '' }}"
+               data-tooltip="Vehicle Maintenance" aria-label="Vehicle Maintenance">
+                <i class="bi bi-wrench-adjustable"></i>
+                <span class="nav-label">Maintenance</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('pos.sales.view'))
+            <a href="{{ route('tenant.pos.sales') }}"
+               class="nav-link {{ request()->routeIs('tenant.pos.sales') ? 'active' : '' }}"
+               data-tooltip="Sales History" aria-label="Sales History">
+                <i class="bi bi-receipt"></i>
+                <span class="nav-label">Rental Receipts</span>
+            </a>
+            @endif
+            @endif
+
+            @if($currentTenant && auth()->user()->hasPermission('garage.view') && $moduleService->isModuleAccessible($currentTenant, 'garage'))
+            <span class="nav-section">Auto Garage</span>
+            <a href="{{ route('tenant.garage.index') }}"
+               class="nav-link {{ request()->routeIs('tenant.garage.index') ? 'active' : '' }}"
+               data-tooltip="Auto Garage" aria-label="Auto Garage">
+                <i class="bi bi-tools"></i>
+                <span class="nav-label">Garage Overview</span>
+            </a>
+            @if(auth()->user()->hasPermission('pos.sale.create'))
+            <a href="{{ route('tenant.pos.checkout', ['mode' => 'garage']) }}"
+               class="nav-link {{ request()->fullUrl() === route('tenant.pos.checkout', ['mode' => 'garage']) ? 'active' : '' }}"
+               data-tooltip="Garage Counter" aria-label="Garage Counter">
+                <i class="bi bi-display"></i>
+                <span class="nav-label">Service Terminal</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('garage.job.manage'))
+            <a href="{{ route('tenant.garage.jobs') }}"
+               class="nav-link {{ request()->routeIs('tenant.garage.jobs*') ? 'active' : '' }}"
+               data-tooltip="Job Cards" aria-label="Job Cards">
+                <i class="bi bi-file-earmark-plus"></i>
+                <span class="nav-label">Job Cards</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('garage.part.manage'))
+            <a href="{{ route('tenant.garage.parts') }}"
+               class="nav-link {{ request()->routeIs('tenant.garage.parts*') ? 'active' : '' }}"
+               data-tooltip="Spare Parts" aria-label="Spare Parts">
+                <i class="bi bi-gear-fill"></i>
+                <span class="nav-label">Spare Parts</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('garage.mechanic.manage'))
+            <a href="{{ route('tenant.garage.mechanics') }}"
+               class="nav-link {{ request()->routeIs('tenant.garage.mechanics*') ? 'active' : '' }}"
+               data-tooltip="Mechanics" aria-label="Mechanics">
+                <i class="bi bi-person-gear"></i>
+                <span class="nav-label">Mechanics</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('garage.customer.manage'))
+            <a href="{{ route('tenant.garage.customers') }}"
+               class="nav-link {{ request()->routeIs('tenant.garage.customers*') ? 'active' : '' }}"
+               data-tooltip="Customers" aria-label="Customers">
+                <i class="bi bi-people"></i>
+                <span class="nav-label">Customers</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('pos.sales.view'))
+            <a href="{{ route('tenant.pos.sales') }}"
+               class="nav-link {{ request()->routeIs('tenant.pos.sales') ? 'active' : '' }}"
+               data-tooltip="Sales History" aria-label="Sales History">
+                <i class="bi bi-receipt"></i>
+                <span class="nav-label">Service Invoices</span>
+            </a>
+            @endif
             @endif
 
             @if($currentTenant && auth()->user()->hasPermission('parcel.view') && $moduleService->isModuleAccessible($currentTenant, 'parcel-delivery'))
@@ -352,6 +489,98 @@
                 <i class="bi bi-box-seam"></i>
                 <span class="nav-label">Parcel Desk</span>
             </a>
+            @if(auth()->user()->hasPermission('parcel.receive'))
+            <a href="{{ route('tenant.parcels.create') }}"
+               class="nav-link {{ request()->routeIs('tenant.parcels.create') ? 'active' : '' }}"
+               data-tooltip="Receive Inbound Parcel" aria-label="Receive Inbound Parcel">
+                <i class="bi bi-box-arrow-in-down"></i>
+                <span class="nav-label">Receive Parcel</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('pos.sale.create'))
+            <a href="{{ route('tenant.pos.checkout', ['mode' => 'parcels']) }}"
+               class="nav-link {{ request()->fullUrl() === route('tenant.pos.checkout', ['mode' => 'parcels']) ? 'active' : '' }}"
+               data-tooltip="Parcel Terminal" aria-label="Parcel Terminal">
+                <i class="bi bi-truck"></i>
+                <span class="nav-label">Parcel Terminal</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('pos.sales.view'))
+            <a href="{{ route('tenant.pos.sales') }}"
+               class="nav-link {{ request()->routeIs('tenant.pos.sales') ? 'active' : '' }}"
+               data-tooltip="Sales History" aria-label="Sales History">
+                <i class="bi bi-receipt"></i>
+                <span class="nav-label">Waybill Receipts</span>
+            </a>
+            @endif
+            @endif
+
+            @if($currentTenant && auth()->user()->hasPermission('printing.view') && $moduleService->isModuleAccessible($currentTenant, 'printing'))
+            <span class="nav-section">Printing &amp; Branding</span>
+            <a href="{{ route('tenant.printing.index') }}"
+               class="nav-link {{ request()->routeIs('tenant.printing.index') ? 'active' : '' }}"
+               data-tooltip="Printing Management" aria-label="Printing Management">
+                <i class="bi bi-printer"></i>
+                <span class="nav-label">Print &amp; Branding</span>
+            </a>
+            @if(auth()->user()->hasPermission('print.job.create'))
+            <a href="{{ route('tenant.printing.jobs') }}"
+               class="nav-link {{ request()->routeIs('tenant.printing.jobs*') ? 'active' : '' }}"
+               data-tooltip="Print Jobs" aria-label="Print Jobs">
+                <i class="bi bi-file-earmark-plus"></i>
+                <span class="nav-label">Print Jobs</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('print.material.manage'))
+            <a href="{{ route('tenant.printing.materials') }}"
+               class="nav-link {{ request()->routeIs('tenant.printing.materials*') ? 'active' : '' }}"
+               data-tooltip="Materials" aria-label="Materials">
+                <i class="bi bi-layers"></i>
+                <span class="nav-label">Materials</span>
+            </a>
+            @endif
+            @endif
+
+            @if($currentTenant && auth()->user()->hasPermission('agrovet.view') && $moduleService->isModuleAccessible($currentTenant, 'agrovet'))
+            <span class="nav-section">Agrovet</span>
+            <a href="{{ route('tenant.agrovet.index') }}"
+               class="nav-link {{ request()->routeIs('tenant.agrovet.index') ? 'active' : '' }}"
+               data-tooltip="Agrovet Management" aria-label="Agrovet Management">
+                <i class="bi bi-flower1"></i>
+                <span class="nav-label">Agrovet Operations</span>
+            </a>
+            @if(auth()->user()->hasPermission('agrovet.product.manage'))
+            <a href="{{ route('tenant.agrovet.products') }}"
+               class="nav-link {{ request()->routeIs('tenant.agrovet.products*') ? 'active' : '' }}"
+               data-tooltip="Agrovet Products" aria-label="Agrovet Products">
+                <i class="bi bi-box-seam"></i>
+                <span class="nav-label">Agrovet Products</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('agrovet.customer.manage'))
+            <a href="{{ route('tenant.agrovet.customers') }}"
+               class="nav-link {{ request()->routeIs('tenant.agrovet.customers*') ? 'active' : '' }}"
+               data-tooltip="Farmer Credit Ledger" aria-label="Farmer Credit Ledger">
+                <i class="bi bi-journal-check"></i>
+                <span class="nav-label">Farmer Credit</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('agrovet.purchase.manage'))
+            <a href="{{ route('tenant.agrovet.purchases') }}"
+               class="nav-link {{ request()->routeIs('tenant.agrovet.purchases*') ? 'active' : '' }}"
+               data-tooltip="Stock Purchases" aria-label="Stock Purchases">
+                <i class="bi bi-box-arrow-in-down"></i>
+                <span class="nav-label">Purchases</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('agrovet.sales.manage'))
+            <a href="{{ route('tenant.agrovet.sales') }}"
+               class="nav-link {{ request()->routeIs('tenant.agrovet.sales*') ? 'active' : '' }}"
+               data-tooltip="Sales Log" aria-label="Sales Log">
+                <i class="bi bi-receipt"></i>
+                <span class="nav-label">Sales Log</span>
+            </a>
+            @endif
             @endif
 
         </nav>
@@ -383,16 +612,78 @@
                 <i class="bi bi-list" style="font-size:20px;"></i>
             </button>
 
-            <span class="top-bar-title">{{ $tenant->name ?? 'BlePOS' }}</span>
+            <span class="top-bar-title">@if(isset($tenant) && $tenant->name){{ $tenant->name }}@else<x-brand-name />@endif</span>
 
             <div class="top-bar-actions">
-                <a href="{{ route('tenant.pos.checkout') }}"
-                   class="btn btn-sm"
-                   aria-label="Open POS Terminal"
-                   style="text-decoration:none;">
-                    <i class="bi bi-cart3"></i>
-                    <span class="nav-label">New Sale</span>
-                </a>
+                @if(in_array($industry, ['gym-fitness', 'gym']))
+                    @if(auth()->user()->hasPermission('gym.checkin.manage'))
+                    <a href="{{ route('tenant.gym.checkin') }}" class="btn btn-sm" aria-label="Member Check-in" style="text-decoration:none;">
+                        <i class="bi bi-qr-code-scan"></i>
+                        <span class="nav-label">Check-in</span>
+                    </a>
+                    @elseif(auth()->user()->hasPermission('pos.sale.create'))
+                    <a href="{{ route('tenant.pos.checkout', ['mode' => 'gym']) }}" class="btn btn-sm" aria-label="Gym Front Desk" style="text-decoration:none;">
+                        <i class="bi bi-activity"></i>
+                        <span class="nav-label">Gym Terminal</span>
+                    </a>
+                    @endif
+                @elseif(in_array($industry, ['car-hire-fleet', 'fleet']))
+                    @if(auth()->user()->hasPermission('fleet.booking.manage'))
+                    <a href="{{ route('tenant.fleet.bookings.create') }}" class="btn btn-sm" aria-label="New Booking" style="text-decoration:none;">
+                        <i class="bi bi-calendar-plus"></i>
+                        <span class="nav-label">New Booking</span>
+                    </a>
+                    @elseif(auth()->user()->hasPermission('pos.sale.create'))
+                    <a href="{{ route('tenant.pos.checkout', ['mode' => 'fleet']) }}" class="btn btn-sm" aria-label="Fleet Dispatch" style="text-decoration:none;">
+                        <i class="bi bi-speedometer2"></i>
+                        <span class="nav-label">Fleet Terminal</span>
+                    </a>
+                    @endif
+                @elseif(in_array($industry, ['auto-garage', 'garage']))
+                    @if(auth()->user()->hasPermission('garage.job.manage'))
+                    <a href="{{ route('tenant.garage.jobs.create') }}" class="btn btn-sm" aria-label="New Job Card" style="text-decoration:none;">
+                        <i class="bi bi-file-earmark-plus"></i>
+                        <span class="nav-label">New Job</span>
+                    </a>
+                    @elseif(auth()->user()->hasPermission('pos.sale.create'))
+                    <a href="{{ route('tenant.pos.checkout', ['mode' => 'garage']) }}" class="btn btn-sm" aria-label="Garage Terminal" style="text-decoration:none;">
+                        <i class="bi bi-tools"></i>
+                        <span class="nav-label">Garage Terminal</span>
+                    </a>
+                    @endif
+                @elseif(in_array($industry, ['parcel-delivery', 'courier']))
+                    @if(auth()->user()->hasPermission('parcel.receive'))
+                    <a href="{{ route('tenant.parcels.create') }}" class="btn btn-sm" aria-label="Receive Parcel" style="text-decoration:none;">
+                        <i class="bi bi-box-arrow-in-down"></i>
+                        <span class="nav-label">Receive Parcel</span>
+                    </a>
+                    @elseif(auth()->user()->hasPermission('pos.sale.create'))
+                    <a href="{{ route('tenant.pos.checkout', ['mode' => 'parcels']) }}" class="btn btn-sm" aria-label="Parcel Counter" style="text-decoration:none;">
+                        <i class="bi bi-truck"></i>
+                        <span class="nav-label">Parcel Desk</span>
+                    </a>
+                    @endif
+                @elseif(in_array($industry, ['printing-branding', 'printing']))
+                    @if(auth()->user()->hasPermission('print.job.create'))
+                    <a href="{{ route('tenant.printing.jobs.create') }}" class="btn btn-sm" aria-label="New Print Job" style="text-decoration:none;">
+                        <i class="bi bi-file-earmark-plus"></i>
+                        <span class="nav-label">New Job</span>
+                    </a>
+                    @elseif(auth()->user()->hasPermission('pos.sale.create'))
+                    <a href="{{ route('tenant.pos.checkout') }}" class="btn btn-sm" aria-label="New Sale" style="text-decoration:none;">
+                        <i class="bi bi-cart3"></i>
+                        <span class="nav-label">New Sale</span>
+                    </a>
+                    @endif
+                @elseif(auth()->user()->hasPermission('pos.sale.create'))
+                    <a href="{{ route('tenant.pos.checkout') }}"
+                       class="btn btn-sm"
+                       aria-label="Open POS Terminal"
+                       style="text-decoration:none;">
+                        <i class="bi bi-cart3"></i>
+                        <span class="nav-label">New Sale</span>
+                    </a>
+                @endif
 
                 <button type="button" id="theme-toggle" class="top-bar-btn" aria-label="Toggle light/dark mode" data-tooltip="Switch to dark mode">
                     <i class="bi bi-sun" id="theme-toggle-icon" style="font-size:17px;"></i>
@@ -500,20 +791,45 @@
     }
 
     if (sidebar) {
-        if (localStorage.getItem(key) === '1') {
+        const backdrop = document.createElement('div');
+        backdrop.className = 'sidebar-backdrop';
+        backdrop.setAttribute('aria-hidden', 'true');
+        sidebar.parentNode.insertBefore(backdrop, sidebar.nextSibling);
+
+        const drawerQuery = window.matchMedia('(max-width: 1023px)');
+
+        function setMobileDrawer(open) {
+            sidebar.classList.toggle('mobile-open', open);
+            backdrop.classList.toggle('is-open', open);
+            if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (hamburger) hamburger.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+
+        if (localStorage.getItem(key) === '1' && !drawerQuery.matches) {
             setSidebarCollapsed(true);
         }
+
         function toggleSidebar() {
-            if (window.matchMedia('(max-width: 767px)').matches) {
-                const open = sidebar.classList.toggle('mobile-open');
-                if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-                if (hamburger) hamburger.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (drawerQuery.matches) {
+                setMobileDrawer(!sidebar.classList.contains('mobile-open'));
                 return;
             }
             setSidebarCollapsed(!sidebar.classList.contains('collapsed'));
         }
+
         if (toggle) toggle.addEventListener('click', toggleSidebar);
         if (hamburger) hamburger.addEventListener('click', toggleSidebar);
+        backdrop.addEventListener('click', function () { setMobileDrawer(false); });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && sidebar.classList.contains('mobile-open')) {
+                setMobileDrawer(false);
+            }
+        });
+        sidebar.querySelectorAll('.nav-link').forEach(function (link) {
+            link.addEventListener('click', function () {
+                if (drawerQuery.matches) setMobileDrawer(false);
+            });
+        });
     }
 
     // ── Table horizontal scroll / slider auto-wrapper ──────────

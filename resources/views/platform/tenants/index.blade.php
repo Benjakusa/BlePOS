@@ -7,7 +7,7 @@
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
         <div>
             <h2 class="section-title" style="font-size: 18px;">Registered Tenants</h2>
-            <p class="muted" style="margin-top: 2px;">Active commercial businesses provisioned on the BlePOS SaaS platform.</p>
+            <p class="muted" style="margin-top: 2px;">Active commercial businesses provisioned on the SangoPOS SaaS platform.</p>
         </div>
         @if(auth('platform')->user()->hasPermission('platform.tenants.create'))
             <a href="{{ route('platform.tenants.create') }}" class="btn btn-primary" aria-label="Register New Tenant">
@@ -65,7 +65,7 @@
                     @forelse($tenants as $tenant)
                         <tr>
                             <td title="{{ $tenant->code }}">
-                                <code style="background: var(--clr-grey-tint); padding: 3px 6px; border-radius: var(--radius-sm); font-size: 12px;">{{ $tenant->code }}</code>
+                                <code style="background: transparent; padding: 3px 6px; border-radius: var(--radius-sm); font-size: 12px; box-shadow: var(--shadow-sm);">{{ $tenant->code }}</code>
                             </td>
                             <td title="{{ $tenant->name }}" style="font-weight: 600;">
                                 <a href="{{ route('platform.tenants.show', $tenant) }}" class="text-blue">{{ $tenant->name }}</a>

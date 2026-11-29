@@ -67,7 +67,7 @@
                                 @endif
                             </td>
                             <td title="{{ $template->slug }}">
-                                <code style="background: var(--clr-grey-tint); padding: 3px 6px; border-radius: var(--radius-sm); font-size: 12px;">{{ $template->slug }}</code>
+                                <code style="background: transparent; padding: 3px 6px; border-radius: var(--radius-sm); font-size: 12px; box-shadow: var(--shadow-sm);">{{ $template->slug }}</code>
                             </td>
                             <td style="text-align: center;">
                                 <span class="badge badge-info">

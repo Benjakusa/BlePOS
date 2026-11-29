@@ -35,7 +35,7 @@
 
     <table cellpadding="10" cellspacing="0" border="1" style="width: 100%; border-collapse: collapse; font-size: 13px;">
         <thead>
-            <tr style="background: var(--clr-grey-tint);">
+            <tr>
                 <th>Key ID</th>
                 <th>Name / Purpose</th>
                 <th>Type</th>
@@ -66,7 +66,7 @@
                     <td><code>{{ $key->key_type }}</code></td>
                     <td>{{ $key->algorithm }}</td>
                     <td>
-                        <span class="badge" style="background: var(--clr-grey-tint); color: #3730a3; padding: 2px 6px; border-radius: 4px;">
+                        <span class="badge" style="background: transparent; color: #3730a3; padding: 2px 6px; border-radius: 4px; box-shadow: var(--shadow-sm);">
                             v{{ $key->version }}
                         </span>
                     </td>

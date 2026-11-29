@@ -37,15 +37,17 @@ class MpesaStkPushService
         string $description = 'POS Payment',
         ?string $environment = null,
         ?PlatformPayment $paymentAttempt = null,
-        ?int $saleId = null
+        ?int $saleId = null,
+        ?string $operationType = null,
+        ?string $operationFingerprint = null
     ): array {
-        if ($paymentAttempt === null && $saleId === null) {
+        if ($paymentAttempt === null && $saleId === null && ($operationType === null || $operationFingerprint === null)) {
             throw new RuntimeException('M-Pesa initiation requires a server-created payment attempt or sale.');
         }
         $env = $environment ?? (config('services.mpesa.sandbox_mode', true) ? 'sandbox' : 'production');
         $cred = $this->resolver->resolve($tenantId, $branchId, $env);
         $formattedPhone = $this->normalizePhone($phoneNumber);
-        $transaction = DB::transaction(function () use ($tenantId, $branchId, $cred, $paymentAttempt, $saleId, $accountReference, $formattedPhone, $amount): MpesaTransaction {
+        $transaction = DB::transaction(function () use ($tenantId, $branchId, $cred, $paymentAttempt, $saleId, $operationType, $operationFingerprint, $accountReference, $formattedPhone, $amount): MpesaTransaction {
             if ($saleId !== null) {
                 $sale = Sale::withoutGlobalScopes()->lockForUpdate()->findOrFail($saleId);
                 abort_unless((int) $sale->tenant_id === (int) $tenantId && (int) $sale->shop_id === (int) $branchId
@@ -59,6 +61,8 @@ class MpesaStkPushService
                 'mpesa_credential_id' => $cred['credential_id'],
                 'platform_payment_id' => $paymentAttempt?->id,
                 'sale_id' => $saleId,
+                'operation_type' => $operationType,
+                'operation_fingerprint' => $operationFingerprint,
                 'account_reference' => substr($accountReference, 0, 64),
                 'phone_hash' => hash_hmac('sha256', $formattedPhone, (string) config('app.key')),
                 // Daraja STK Push accepts whole shillings; persist the exact provider amount
@@ -84,7 +88,11 @@ class MpesaStkPushService
 
             $timestamp = now()->format('YmdHis');
             $password = base64_encode($cred['shortcode'].$cred['passkey'].$timestamp);
-            $callbackUrl = route('mpesa.callback', $cred['callback_token']);
+            $callbackPath = route('mpesa.callback', ['token' => $cred['callback_token']], false);
+            $callbackBaseUrl = trim((string) config('services.mpesa.callback_base_url', ''));
+            $callbackUrl = $callbackBaseUrl === ''
+                ? route('mpesa.callback', ['token' => $cred['callback_token']])
+                : rtrim($callbackBaseUrl, '/').'/'.ltrim($callbackPath, '/');
 
             $stkResponse = Http::withToken($accessToken)
                 ->timeout(20)
@@ -110,16 +118,25 @@ class MpesaStkPushService
                 'checkout_request_id' => $checkoutRequestId,
                 'merchant_request_id' => $merchantRequestId,
                 'status' => $initiated && $checkoutRequestId && $merchantRequestId ? 'pending' : 'failed',
+                'result_code' => isset($data['ResponseCode']) ? (string) $data['ResponseCode'] : (isset($data['errorCode']) ? (string) $data['errorCode'] : null),
             ])->save();
 
-            Log::info('M-Pesa STK Push request processed', [
+            $logContext = [
                 'credential_id' => $cred['credential_id'],
                 'resolved_via' => $cred['resolved_via'],
                 'environment' => $cred['environment'],
                 'amount' => (int) ceil($amount),
                 'status' => $transaction->status,
                 'transaction_id' => $transaction->id,
-            ]);
+                'http_status' => $stkResponse->status(),
+                'response_code' => $data['ResponseCode'] ?? $data['errorCode'] ?? null,
+                'provider_message' => $this->safeProviderMessage($data),
+            ];
+            if ($transaction->status === 'pending') {
+                Log::info('M-Pesa STK Push request processed', $logContext);
+            } else {
+                Log::warning('M-Pesa STK Push request rejected by provider', $logContext);
+            }
 
             return [
                 'status' => $transaction->status === 'pending' ? 'initiated' : 'failed',
@@ -132,6 +149,14 @@ class MpesaStkPushService
             ];
         } catch (\Throwable $exception) {
             $transaction->forceFill(['status' => 'failed'])->save();
+            Log::warning('M-Pesa STK initiation failed before provider acceptance.', [
+                'credential_id' => $cred['credential_id'],
+                'resolved_via' => $cred['resolved_via'],
+                'environment' => $cred['environment'],
+                'transaction_id' => $transaction->id,
+                'error_class' => $exception::class,
+                'error_message' => substr($exception->getMessage(), 0, 180),
+            ]);
             throw $exception;
         }
     }
@@ -147,5 +172,17 @@ class MpesaStkPushService
         }
 
         return $digits;
+    }
+
+    private function safeProviderMessage(array $data): ?string
+    {
+        $message = $data['errorMessage'] ?? $data['ResponseDescription'] ?? null;
+        if (! is_scalar($message)) {
+            return null;
+        }
+
+        $message = preg_replace('/(?<!\d)(?:\+?254|0)\d{8,}(?!\d)/', '[phone]', (string) $message) ?? '';
+
+        return substr($message, 0, 180);
     }
 }

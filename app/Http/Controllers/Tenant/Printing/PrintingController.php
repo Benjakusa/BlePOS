@@ -3,190 +3,470 @@
 namespace App\Http\Controllers\Tenant\Printing;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Printing\QuotePreviewRequest;
+use App\Http\Requests\Printing\StoreClientRequest;
+use App\Http\Requests\Printing\StorePricingRuleRequest;
+use App\Http\Requests\Printing\StorePrintJobRequest;
+use App\Models\Client;
 use App\Models\PrintJob;
+use App\Models\PrintJobItem;
 use App\Models\PrintMaterial;
-use App\Models\PrintMaterialConsumption;
-use App\Models\PrintPayment;
-use App\Models\PrintQuote;
-use App\Services\ModulePaymentService;
+use App\Models\PrintPricingRule;
+use App\Models\Product;
+use App\Services\Printing\Exceptions\PricingRuleNotFoundException;
+use App\Services\Printing\Exceptions\PrintJobTransitionException;
+use App\Services\Printing\PrintJobPaymentService;
+use App\Services\Printing\PrintJobService;
+use App\Services\Printing\PrintPricingService;
+use App\Services\Printing\PrintReportingService;
+use App\Services\ShopContext;
 use App\Services\TenantContext;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class PrintingController extends Controller
 {
-    public function __construct(private readonly ModulePaymentService $payments) {}
+    public function __construct(
+        private readonly PrintJobService $jobs,
+        private readonly PrintPricingService $pricing,
+        private readonly PrintJobPaymentService $payments,
+        private readonly PrintReportingService $reports,
+    ) {}
 
     public function index(): View
     {
+        $tenantId = TenantContext::getTenant()->id;
+        $this->pricing->seedDefaultRulesForTenant($tenantId);
+
         return view('tenant.printing.index', [
             'totalJobs' => PrintJob::count(),
-            'inProduction' => PrintJob::where('status', 'in_production')->count(),
-            'readyForCollection' => PrintJob::where('status', 'ready')->count(),
+            'inProduction' => PrintJob::where('status', PrintJob::STATUS_IN_PRODUCTION)->count(),
+            'readyForCollection' => PrintJob::where('status', PrintJob::STATUS_READY_FOR_PICKUP)->count(),
+            'overdueJobs' => PrintJob::whereNotIn('status', [PrintJob::STATUS_COMPLETED, PrintJob::STATUS_CANCELLED, PrintJob::STATUS_COLLECTED])
+                ->whereNotNull('deadline_at')
+                ->where('deadline_at', '<', now())
+                ->count(),
             'lowStockMaterials' => PrintMaterial::whereRaw('quantity_on_hand <= reorder_level')->count(),
         ]);
     }
 
-    // Jobs list
-    public function jobs(): View
+    public function jobs(Request $r): View
     {
+        $query = PrintJob::with(['client', 'jobPayments'])->latest();
+
+        if ($r->filled('status')) {
+            $query->where('status', $r->string('status'));
+        }
+        if ($r->filled('client_id')) {
+            $query->where('client_id', (int) $r->input('client_id'));
+        }
+        if ($r->filled('date_from')) {
+            $query->whereDate('created_at', '>=', $r->input('date_from'));
+        }
+        if ($r->filled('date_to')) {
+            $query->whereDate('created_at', '<=', $r->input('date_to'));
+        }
+        if ($r->boolean('overdue')) {
+            $query->whereNotIn('status', [PrintJob::STATUS_COMPLETED, PrintJob::STATUS_CANCELLED, PrintJob::STATUS_COLLECTED])
+                ->whereNotNull('deadline_at')
+                ->where('deadline_at', '<', now());
+        }
+
         return view('tenant.printing.jobs', [
-            'jobs' => PrintJob::with('payments')->paginate(20),
+            'jobs' => $query->paginate(20)->withQueryString(),
+            'clients' => Client::orderBy('name')->get(),
+            'statuses' => PrintJob::STATUSES,
         ]);
     }
 
-    // Create job
     public function createJob(): View
     {
-        return view('tenant.printing.jobs-create');
+        $tenantId = TenantContext::getTenant()->id;
+        $this->pricing->seedDefaultRulesForTenant($tenantId);
+
+        return view('tenant.printing.jobs-create', [
+            'clients' => Client::orderBy('name')->get(),
+            'itemTypes' => PrintJobItem::ITEM_TYPES,
+        ]);
     }
 
-    public function storeJob(Request $r): RedirectResponse
+    public function quotePreview(QuotePreviewRequest $r): JsonResponse
     {
-        $data = $r->validate([
-            'customer_name' => 'required|string|max:255',
-            'customer_phone' => 'required|string|max:20',
-            'title' => 'required|string|max:255',
-            'notes' => 'nullable|string',
-        ]);
+        $tenantId = TenantContext::getTenant()->id;
+        $data = $r->validated();
+        $rush = (bool) ($data['rush'] ?? false);
+        $deadline = ! empty($data['deadline_at']) ? Carbon::parse($data['deadline_at']) : null;
 
-        PrintJob::create($data + [
-            'status' => 'quote',
-            'total_amount' => 0,
-            'balance_due' => 0,
-            'deposit_amount' => 0,
-        ]);
+        $quotedItems = [];
+        $totalMinor = 0;
 
-        return redirect()->route('tenant.printing.jobs')->with('success', 'Job created.');
+        try {
+            foreach ($data['items'] as $idx => $item) {
+                $quote = $this->pricing->quote(
+                    $tenantId,
+                    $item['item_type'],
+                    $item['specs'] ?? [],
+                    (int) $item['quantity'],
+                    $rush,
+                    $deadline
+                );
+                $quotedItems[$idx] = $quote->toArray();
+                $totalMinor += $quote->lineTotal;
+            }
+        } catch (PricingRuleNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'items' => $quotedItems,
+            'quoted_total_minor' => $totalMinor,
+            'quoted_total_kes' => number_format($totalMinor / 100, 2, '.', ''),
+        ]);
     }
 
-    // Add quote to job
-    public function storeQuote(Request $r, PrintJob $job): RedirectResponse
+    public function storeJob(StorePrintJobRequest $r): RedirectResponse
     {
-        $data = $r->validate([
-            'subtotal' => 'required|numeric|min:0',
-            'total' => 'required|numeric|min:0',
-            'notes' => 'nullable|string',
-        ]);
-
-        // Invalidate previous quotes
-        PrintQuote::where('job_id', $job->id)->update(['is_accepted' => false]);
-
-        $version = (PrintQuote::where('job_id', $job->id)->max('version') ?? 0) + 1;
-
-        PrintQuote::create([
-            'job_id' => $job->id,
-            'version' => $version,
-            'subtotal' => $data['subtotal'],
-            'total' => $data['total'],
-            'notes' => $data['notes'] ?? null,
-        ]);
-
-        $job->update([
-            'total_amount' => $data['total'],
-            'balance_due' => $data['total'] - $job->deposit_amount,
-            'status' => 'quote',
-        ]);
-
-        return back()->with('success', 'Quote v'.$version.' created.');
-    }
-
-    // Accept quote
-    public function acceptQuote(Request $r, PrintJob $job): RedirectResponse
-    {
-        $quote = PrintQuote::where('job_id', $job->id)->latest()->firstOrFail();
-        $quote->update(['is_accepted' => true, 'accepted_at' => now()]);
-        $job->update(['status' => 'approved']);
-
-        return back()->with('success', 'Quote accepted. Job approved.');
-    }
-
-    // Record deposit payment
-    public function recordDeposit(Request $r, PrintJob $job): RedirectResponse
-    {
-        $data = $r->validate([
-            'amount' => 'required|numeric|min:0.01',
-            'method' => 'required|in:cash,mpesa',
-            'reference' => 'nullable|string',
-        ]);
-
         $tenant = TenantContext::getTenant();
-        $payMeta = $this->payments->preparePayment(
-            $tenant->id,
-            TenantContext::getShopId(),
-            $data['method'],
-            $data['amount'],
-            'printing',
-            $data['reference'] ?? null
+        $shopId = ShopContext::getShopId() ?? $r->user()->shops()->value('id');
+        abort_if(! $shopId, 422, 'Select an active branch before creating a print job.');
+
+        $data = $r->validated();
+
+        if (! empty($data['client_id'])) {
+            $client = Client::where('tenant_id', $tenant->id)->findOrFail((int) $data['client_id']);
+        } else {
+            $normalizedPhone = Client::normalizePhone((string) $data['client_phone']);
+            $client = Client::firstOrCreate(
+                ['tenant_id' => $tenant->id, 'phone' => $normalizedPhone],
+                [
+                    'name' => $data['client_name'],
+                    'email' => $data['client_email'] ?? null,
+                    'company' => $data['client_company'] ?? null,
+                    'created_by' => $r->user()->id,
+                ]
+            );
+        }
+
+        $deadline = ! empty($data['deadline_at']) ? Carbon::parse($data['deadline_at']) : null;
+        $rush = (bool) ($data['rush'] ?? false);
+
+        try {
+            $job = $this->jobs->create(
+                tenantId: $tenant->id,
+                shopId: (int) $shopId,
+                clientId: $client->id,
+                title: $data['title'],
+                items: $data['items'],
+                deadlineAt: $deadline,
+                rush: $rush,
+                notes: $data['notes'] ?? null,
+                actor: $r->user(),
+            );
+        } catch (PricingRuleNotFoundException $e) {
+            return back()->withInput()->withErrors(['items' => $e->getMessage()]);
+        }
+
+        return redirect()->route('tenant.printing.jobs.show', $job)->with('success', "Print job {$job->job_number} created.");
+    }
+
+    public function showJob(PrintJob $job): View
+    {
+        $this->authorizeTenantJob($job);
+        $job->load(['client', 'items', 'materials.inventoryItem', 'jobPayments', 'statusHistory.changer', 'notifications']);
+
+        return view('tenant.printing.jobs-show', [
+            'job' => $job,
+            'products' => Product::orderBy('name')->get(),
+        ]);
+    }
+
+    public function approveJob(Request $r, PrintJob $job): RedirectResponse
+    {
+        $this->authorizeTenantJob($job);
+        $data = $r->validate(['deposit_required_kes' => ['required', 'numeric', 'min:0']]);
+
+        return $this->runTransition(fn () => $this->jobs->approve(
+            $job,
+            (int) round(((float) $data['deposit_required_kes']) * 100),
+            $r->user()
+        ), 'Job approved.');
+    }
+
+    public function startJob(Request $r, PrintJob $job): RedirectResponse
+    {
+        $this->authorizeTenantJob($job);
+        $data = $r->validate([
+            'materials' => ['nullable', 'array'],
+            'materials.*.inventory_item_id' => ['required_with:materials', 'integer'],
+            'materials.*.quantity_used' => ['required_with:materials', 'numeric', 'min:0.001'],
+            'materials.*.unit' => ['nullable', 'string', 'max:10'],
+            'materials.*.wastage' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        return $this->runTransition(fn () => $this->jobs->startProduction(
+            $job,
+            $data['materials'] ?? [],
+            $r->user()
+        ), 'Production started.');
+    }
+
+    public function finishingJob(Request $r, PrintJob $job): RedirectResponse
+    {
+        $this->authorizeTenantJob($job);
+
+        return $this->runTransition(fn () => $this->jobs->moveToFinishing($job, $r->user()), 'Moved to finishing.');
+    }
+
+    public function readyJob(Request $r, PrintJob $job): RedirectResponse
+    {
+        $this->authorizeTenantJob($job);
+        $data = $r->validate([
+            'qc_passed' => ['required', 'boolean'],
+            'qc_note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        return $this->runTransition(fn () => $this->jobs->markReady(
+            $job,
+            (bool) $data['qc_passed'],
+            (string) ($data['qc_note'] ?? ''),
+            $r->user()
+        ), 'Marked ready for pickup.');
+    }
+
+    public function collectJob(Request $r, PrintJob $job): RedirectResponse
+    {
+        $this->authorizeTenantJob($job);
+        $data = $r->validate([
+            'method' => ['nullable', 'in:cash,mpesa,card,bank'],
+            'amount_kes' => ['nullable', 'numeric', 'min:0'],
+            'phone_number' => ['nullable', 'string', 'max:20'],
+            'receipt_number' => ['nullable', 'string', 'max:64'],
+        ]);
+
+        $paymentInput = ! empty($data['method']) ? [
+            'method' => $data['method'],
+            'amount_minor' => isset($data['amount_kes']) ? (int) round(((float) $data['amount_kes']) * 100) : $job->balance_due,
+            'phone_number' => $data['phone_number'] ?? null,
+            'receipt_number' => $data['receipt_number'] ?? null,
+        ] : null;
+
+        return $this->runTransition(fn () => $this->jobs->markCollected($job, $paymentInput, $r->user()), 'Job marked collected.');
+    }
+
+    public function completeJob(Request $r, PrintJob $job): RedirectResponse
+    {
+        $this->authorizeTenantJob($job);
+
+        return $this->runTransition(fn () => $this->jobs->complete($job, $r->user()), 'Job completed.');
+    }
+
+    public function cancelJob(Request $r, PrintJob $job): RedirectResponse
+    {
+        $this->authorizeTenantJob($job);
+        $data = $r->validate([
+            'reason' => ['required', 'string', 'max:500'],
+            'refund_kes' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        return $this->runTransition(fn () => $this->jobs->cancel(
+            $job,
+            $data['reason'],
+            isset($data['refund_kes']) ? (int) round(((float) $data['refund_kes']) * 100) : 0,
+            $r->user()
+        ), 'Job cancelled.');
+    }
+
+    public function holdJob(Request $r, PrintJob $job): RedirectResponse
+    {
+        $this->authorizeTenantJob($job);
+        $data = $r->validate(['reason' => ['required', 'string', 'max:500']]);
+
+        return $this->runTransition(fn () => $this->jobs->hold($job, $data['reason'], $r->user()), 'Job put on hold.');
+    }
+
+    public function resumeJob(Request $r, PrintJob $job): RedirectResponse
+    {
+        $this->authorizeTenantJob($job);
+
+        return $this->runTransition(fn () => $this->jobs->resume($job, $r->user()), 'Job resumed.');
+    }
+
+    public function reworkJob(Request $r, PrintJob $job): RedirectResponse
+    {
+        $this->authorizeTenantJob($job);
+        $data = $r->validate(['reason' => ['required', 'string', 'max:500']]);
+
+        return $this->runTransition(fn () => $this->jobs->rework($job, $data['reason'], [], $r->user()), 'Job sent to rework.');
+    }
+
+    public function recordJobPayment(Request $r, PrintJob $job): RedirectResponse
+    {
+        $this->authorizeTenantJob($job);
+        $data = $r->validate([
+            'kind' => ['required', 'in:deposit,final'],
+            'method' => ['required', 'in:cash,mpesa,card,bank'],
+            'amount_kes' => ['required', 'numeric', 'min:1'],
+            'phone_number' => ['required_if:method,mpesa', 'nullable', 'string', 'max:20'],
+            'receipt_number' => ['nullable', 'string', 'max:64'],
+        ]);
+
+        $amountMinor = (int) round(((float) $data['amount_kes']) * 100);
+
+        try {
+            if ($data['method'] === 'mpesa') {
+                $res = $this->payments->initiateMpesaPayment(
+                    $job,
+                    $data['kind'],
+                    (string) $data['phone_number'],
+                    $r->user(),
+                    $amountMinor
+                );
+
+                return back()->with('success', $res['stk']['customer_message'] ?? 'M-Pesa STK Push sent.');
+            }
+
+            $this->payments->recordOfflinePayment(
+                $job,
+                $data['kind'],
+                $data['method'],
+                $amountMinor,
+                $r->user(),
+                $data['receipt_number'] ?? null
+            );
+
+            return back()->with('success', 'Payment recorded.');
+        } catch (PrintJobTransitionException $e) {
+            return back()->withErrors(['payment' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            return back()->withErrors(['payment' => 'Payment initiation failed: '.$e->getMessage()]);
+        }
+    }
+
+    public function overrideItemPrice(Request $r, PrintJob $job, PrintJobItem $item): RedirectResponse
+    {
+        $this->authorizeTenantJob($job);
+        abort_unless((int) $item->print_job_id === (int) $job->id, 404);
+
+        $data = $r->validate([
+            'new_total_kes' => ['required', 'numeric', 'min:0'],
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        return $this->runTransition(fn () => $this->jobs->overrideItemPrice(
+            $item,
+            (int) round(((float) $data['new_total_kes']) * 100),
+            $data['reason'],
+            $r->user()
+        ), 'Item price overridden.');
+    }
+
+    // Clients
+    public function clients(Request $r): View
+    {
+        $query = Client::orderBy('name');
+        if ($r->filled('q')) {
+            $q = '%'.$r->string('q').'%';
+            $query->where(fn ($sub) => $sub->where('name', 'like', $q)->orWhere('phone', 'like', $q)->orWhere('company', 'like', $q));
+        }
+
+        return view('tenant.printing.clients', [
+            'clients' => $query->paginate(20)->withQueryString(),
+        ]);
+    }
+
+    public function storeClient(StoreClientRequest $r): RedirectResponse
+    {
+        $tenantId = TenantContext::getTenant()->id;
+        $data = $r->validated();
+        $phone = Client::normalizePhone($data['phone']);
+
+        Client::updateOrCreate(
+            ['tenant_id' => $tenantId, 'phone' => $phone],
+            [
+                'name' => $data['name'],
+                'email' => $data['email'] ?? null,
+                'company' => $data['company'] ?? null,
+                'tax_pin' => $data['tax_pin'] ?? null,
+                'notes' => $data['notes'] ?? null,
+                'created_by' => $r->user()->id,
+            ]
         );
 
-        PrintPayment::create([
-            'job_id' => $job->id,
-            'type' => 'deposit',
-            'amount' => $data['amount'],
-            'method' => $data['method'],
-            'reference' => $data['reference'] ?? null,
-            'payment_meta' => $payMeta,
-            'paid_at' => now(),
-        ]);
-
-        $newDeposit = $job->deposit_amount + $data['amount'];
-        $job->update([
-            'deposit_amount' => $newDeposit,
-            'deposit_paid_at' => now(),
-            'balance_due' => max(0, $job->total_amount - $newDeposit),
-        ]);
-
-        return back()->with('success', 'Deposit recorded.');
+        return back()->with('success', 'Client saved.');
     }
 
-    // Advance to in_production (requires accepted quote + deposit)
-    public function startProduction(PrintJob $job): RedirectResponse
+    // Pricing Rules Rate Card
+    public function pricingRules(): View
     {
-        $acceptedQuote = PrintQuote::where('job_id', $job->id)->where('is_accepted', true)->first();
-        abort_unless($acceptedQuote, 422, 'Job requires an accepted quote before production.');
-        abort_unless($job->deposit_amount > 0, 422, 'A deposit payment must be recorded before production.');
+        $tenantId = TenantContext::getTenant()->id;
+        $this->pricing->seedDefaultRulesForTenant($tenantId);
 
-        // Deduct materials consumed
-        foreach (PrintMaterialConsumption::where('job_id', $job->id)->get() as $c) {
-            PrintMaterial::where('id', $c->material_id)->decrement('quantity_on_hand', $c->quantity_used);
-        }
-
-        $job->update(['status' => 'in_production']);
-
-        return back()->with('success', 'Production started. Materials deducted from stock.');
+        return view('tenant.printing.pricing-rules', [
+            'rules' => PrintPricingRule::orderBy('item_type')->orderByDesc('effective_from')->get(),
+            'itemTypes' => PrintJobItem::ITEM_TYPES,
+        ]);
     }
 
-    // Advance status
-    public function advanceStatus(Request $r, PrintJob $job): RedirectResponse
+    public function storePricingRule(StorePricingRuleRequest $r): RedirectResponse
     {
-        $flow = [
-            'quote' => 'approved',
-            'approved' => 'in_design',
-            'in_design' => 'in_production',
-            'in_production' => 'ready',
-            'ready' => 'delivered',
-        ];
+        $tenantId = TenantContext::getTenant()->id;
+        $data = $r->validated();
 
-        $next = $flow[$job->status] ?? null;
-        abort_unless($next, 422, 'Cannot advance from '.$job->status);
+        $specModifiers = ! empty($data['spec_modifiers_json']) ? json_decode($data['spec_modifiers_json'], true) : null;
+        $finishingRates = ! empty($data['finishing_rates_json']) ? json_decode($data['finishing_rates_json'], true) : null;
+        $tierBreaks = ! empty($data['tier_breaks_json']) ? json_decode($data['tier_breaks_json'], true) : null;
 
-        if ($next === 'in_production') {
-            return $this->startProduction($job);
-        }
+        PrintPricingRule::updateOrCreate(
+            [
+                'tenant_id' => $tenantId,
+                'item_type' => $data['item_type'],
+                'effective_from' => $data['effective_from'],
+            ],
+            [
+                'pricing_model' => $data['pricing_model'],
+                'base_rate' => (int) round(((float) $data['base_rate_kes']) * 100),
+                'min_charge' => (int) round(((float) ($data['min_charge_kes'] ?? 0)) * 100),
+                'spec_modifiers' => is_array($specModifiers) ? $specModifiers : null,
+                'finishing_rates' => is_array($finishingRates) ? $finishingRates : null,
+                'tier_breaks' => is_array($tierBreaks) ? $tierBreaks : null,
+                'rush_multiplier' => (int) ($data['rush_multiplier'] ?? 12500),
+                'rush_threshold_hours' => (int) ($data['rush_threshold_hours'] ?? 48),
+                'active' => (bool) ($data['active'] ?? true),
+                'effective_to' => $data['effective_to'] ?? null,
+            ]
+        );
 
-        $job->update(['status' => $next] + ($next === 'delivered' ? ['delivered_at' => now()] : []));
-
-        return back()->with('success', 'Status updated to '.$next.'.');
+        return back()->with('success', 'Pricing rule saved.');
     }
 
-    // Materials
+    // Reports
+    public function reports(Request $r): View
+    {
+        $tenantId = TenantContext::getTenant()->id;
+        $clientId = $r->filled('client_id') ? (int) $r->input('client_id') : null;
+
+        return view('tenant.printing.reports', [
+            'board' => $this->reports->dailyJobBoard($tenantId, $r->input('date')),
+            'revenue' => $this->reports->revenueSummary($tenantId, $r->input('from'), $r->input('to')),
+            'margins' => $this->reports->jobMargins($tenantId),
+            'consumption' => $this->reports->materialConsumption($tenantId, $r->input('from'), $r->input('to')),
+            'aged' => $this->reports->agedJobs($tenantId, (int) $r->input('aged_days', 7)),
+            'clientStatement' => $clientId ? $this->reports->clientStatement($tenantId, $clientId) : null,
+            'clients' => Client::orderBy('name')->get(),
+        ]);
+    }
+
+    // Legacy Print Materials inventory views
     public function materials(): View
     {
-        return view('tenant.printing.materials', [
-            'materials' => PrintMaterial::withoutTrashed()->paginate(20),
-        ]);
+        return view('tenant.printing.materials', ['materials' => PrintMaterial::paginate(20)]);
     }
 
     public function createMaterial(): View
@@ -203,9 +483,24 @@ class PrintingController extends Controller
             'reorder_level' => 'required|numeric|min:0',
             'cost_per_unit' => 'required|numeric|min:0',
         ]);
-
         PrintMaterial::create($data);
 
         return redirect()->route('tenant.printing.materials')->with('success', 'Material added.');
+    }
+
+    private function authorizeTenantJob(PrintJob $job): void
+    {
+        abort_unless((int) $job->tenant_id === (int) TenantContext::getTenant()->id, 404);
+    }
+
+    private function runTransition(callable $fn, string $successMessage): RedirectResponse
+    {
+        try {
+            $fn();
+
+            return back()->with('success', $successMessage);
+        } catch (PrintJobTransitionException $e) {
+            return back()->withErrors(['transition' => $e->getMessage()]);
+        }
     }
 }

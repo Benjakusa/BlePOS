@@ -114,7 +114,7 @@
         <h2 style="font-size: 17px; margin-top: 0; margin-bottom: 14px;">Plan Tier Distribution & Estimated MRR</h2>
         <table cellpadding="8" cellspacing="0" border="1" style="width: 100%; border-collapse: collapse; font-size: 13px;">
             <thead>
-                <tr style="background: var(--clr-grey-tint);">
+                <tr>
                     <th>Plan Tier</th>
                     <th>Monthly Price</th>
                     <th>Subscribers</th>
@@ -143,7 +143,7 @@
         <h2 style="font-size: 17px; margin-top: 0; margin-bottom: 14px;">Industry Blueprint Breakdown</h2>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px;">
             @foreach($industries as $ind => $cnt)
-                <div style="background: var(--clr-grey-tint); border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px; text-align: center;">
+                <div style="background: transparent; border-radius: 6px; padding: 12px; text-align: center; box-shadow: var(--shadow-sm);">
                     <div style="font-size: 20px; font-weight: bold; color: var(--clr-green);">{{ $cnt }}</div>
                     <div class="muted" style="font-size: 12px; text-transform: capitalize; margin-top: 2px;">{{ str_replace('-', ' ', $ind) }}</div>
                 </div>
@@ -162,7 +162,7 @@
             </div>
             <div style="display: flex; justify-content: space-between; font-size: 13px; margin-top: 4px;">
                 <span>eTIMS Regulatory Status:</span>
-                <span class="badge" style="background: {{ $operations['compliance']['etims_status'] === 'CERTIFIED' ? '#EAEEF3' : '#EAEEF3' }}; color: {{ $operations['compliance']['etims_status'] === 'CERTIFIED' ? 'var(--clr-green)' : 'var(--clr-red)' }}; padding: 1px 6px; border-radius: 3px;">
+                <span class="badge" style="background: transparent; color: {{ $operations['compliance']['etims_status'] === 'CERTIFIED' ? 'var(--clr-green)' : 'var(--clr-red)' }}; padding: 1px 6px; border-radius: 3px; box-shadow: var(--shadow-sm);">
                     {{ $operations['compliance']['etims_status'] }}
                 </span>
             </div>
@@ -176,7 +176,7 @@
     <div class="muted" style="font-size: 13px; margin-bottom: 14px;">Adoption penetration across the versioned 25-module catalogue.</div>
     <table cellpadding="8" cellspacing="0" border="1" style="width: 100%; border-collapse: collapse; font-size: 13px;">
         <thead>
-            <tr style="background: var(--clr-grey-tint);">
+            <tr>
                 <th>Module Name</th>
                 <th>Slug</th>
                 <th>Category</th>
@@ -193,7 +193,7 @@
                     <td><span style="text-transform: capitalize;">{{ $mod['category'] }}</span></td>
                     <td>
                         @if($mod['is_core'])
-                            <span class="badge" style="background: var(--clr-grey-tint); color: #3730a3; padding: 2px 6px; border-radius: 4px;">Core</span>
+                            <span class="badge" style="background: transparent; color: #3730a3; padding: 2px 6px; border-radius: 4px; box-shadow: var(--shadow-sm);">Core</span>
                         @else
                             <span class="muted">Optional</span>
                         @endif

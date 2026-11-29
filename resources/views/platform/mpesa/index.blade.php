@@ -19,7 +19,7 @@
 </div>
 
 @if(session('success'))
-    <div style="background: #dcfce7; color: #166534; padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-size: 13px;">
+    <div style="background: transparent; box-shadow: 0 4px 14px rgba(22, 163, 74, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06); color: #166534; padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-size: 13px;">
         {{ session('success') }}
     </div>
 @endif
@@ -31,14 +31,36 @@
     @else
         <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px;">
             @foreach($platformCredentials as $cred)
-                <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px;">
+                <div style="border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow-sm);">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
                         <strong>Shortcode: {{ $cred->shortcode }}</strong>
                         <span style="font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #92400e;">{{ strtoupper($cred->environment) }}</span>
                     </div>
-                    <div style="font-size: 12px; color: #475569;">
-                        <div>Key: <code>{{ $cred->maskedConsumerKey() }}</code></div>
-                        <div>Secret: <code>{{ $cred->maskedConsumerSecret() }}</code></div>
+                    <div style="font-size: 12px; color: #475569; background: transparent; padding: 10px 12px; border-radius: 8px; display: flex; flex-direction: column; gap: 6px; box-shadow: var(--shadow-sm);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                            <span><strong>Consumer Key:</strong> <code style="letter-spacing: 1px;">{{ $cred->maskedConsumerKey() }}</code></span>
+                            <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: transparent; box-shadow: var(--shadow-sm); color: #166534; font-weight: 600;"><i class="bi bi-shield-lock-fill"></i> Encrypted</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                            <span><strong>Consumer Secret:</strong> <code style="letter-spacing: 1px;">{{ $cred->maskedConsumerSecret() }}</code></span>
+                            <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: transparent; box-shadow: var(--shadow-sm); color: #166534; font-weight: 600;"><i class="bi bi-shield-lock-fill"></i> Encrypted</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                            <span><strong>Passkey:</strong> <code style="letter-spacing: 1px;">{{ $cred->maskedPasskey() }}</code></span>
+                            <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: transparent; box-shadow: var(--shadow-sm); color: #166534; font-weight: 600;"><i class="bi bi-shield-lock-fill"></i> Encrypted</span>
+                        </div>
+                        @if($cred->initiator_name)
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                            <span><strong>Initiator Name:</strong> <code style="letter-spacing: 1px;">••••••••••••••••</code></span>
+                            <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: transparent; box-shadow: var(--shadow-sm); color: #166534; font-weight: 600;"><i class="bi bi-shield-lock-fill"></i> Encrypted</span>
+                        </div>
+                        @endif
+                        @if($cred->security_credential)
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                            <span><strong>Security Credential:</strong> <code style="letter-spacing: 1px;">••••••••••••••••</code></span>
+                            <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: transparent; box-shadow: var(--shadow-sm); color: #166534; font-weight: 600;"><i class="bi bi-shield-lock-fill"></i> Encrypted</span>
+                        </div>
+                        @endif
                     </div>
                     <div style="display: flex; gap: 8px; margin-top: 6px;">
                         <a href="{{ route('platform.mpesa.edit', $cred) }}" class="btn btn-secondary" style="font-size: 12px; text-decoration: none;">Edit</a>

@@ -30,7 +30,7 @@ class PlatformNewLoginAlert extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('New BlePOS platform sign-in')
+            ->subject('New SangoPOS platform sign-in')
             ->greeting('Hello '.$notifiable->name.',')
             ->line('A successful sign-in to your platform account used a different IP address or browser than your recent sessions.')
             ->line('Time: '.$this->occurredAt->toDayDateTimeString())

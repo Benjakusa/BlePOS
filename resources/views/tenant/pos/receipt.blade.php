@@ -23,7 +23,7 @@
 <div class="receipt">
     <div class="no-print" style="margin-bottom: 16px; text-align: center;">
         <button type="button" onclick="window.print()" aria-label="Print receipt" style="display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; background: #16a34a; color: #fff; border: 0; border-radius: 6px; font-weight: 700; cursor: pointer;">Print Receipt</button>
-        <a href="{{ route('tenant.pos.checkout') }}" style="display: inline-block; margin-left: 8px; padding: 8px 14px; background: #e2e8f0; color: #334155; text-decoration: none; border-radius: 4px;">Back to POS</a>
+        <a href="{{ route('tenant.pos.checkout') }}" style="display: inline-block; margin-left: 8px; padding: 8px 14px; background: transparent; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.10); color: #334155; text-decoration: none; border-radius: 6px; font-weight: 600;">Back to POS</a>
     </div>
 
     <div class="center">
@@ -108,7 +108,7 @@
 
     <div class="center" style="font-size: 11px;">
         <div>Thank you for your business!</div>
-        <div>Powered by BlePOS Platform</div>
+        <div>Powered by SangoPOS Platform</div>
     </div>
 </div>
 </body>

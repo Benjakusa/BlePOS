@@ -31,6 +31,12 @@ class ModuleService
      */
     public function isModuleAccessible(Tenant $tenant, string $moduleSlug): bool
     {
+        // Specialized service verticals must not show generic retail products, inventory, or shifts
+        if (in_array($moduleSlug, ['mod-products', 'mod-inventory', 'mod-shifts'], true)
+            && in_array($tenant->industry, ['gym-fitness', 'gym', 'car-hire-fleet', 'fleet', 'parcel-delivery', 'courier'], true)) {
+            return false;
+        }
+
         if ($this->isModuleEnabled($tenant, $moduleSlug)) {
             return true;
         }
@@ -42,10 +48,27 @@ class ModuleService
             'garage' => in_array($tenant->industry, ['auto-garage', 'garage'], true),
             'fleet' => in_array($tenant->industry, ['car-hire-fleet', 'fleet'], true),
             'parcel-delivery', 'parcels' => in_array($tenant->industry, ['parcel-delivery', 'courier'], true),
-            'mod-products' => ! in_array($tenant->industry, ['car-hire-fleet'], true),
-            'retail' => in_array($tenant->industry, ['retail', 'wholesale', 'supermarket', 'hardware', 'electronics', 'boutique', 'general'], true),
+            'mod-products' => ! in_array($tenant->industry, ['car-hire-fleet', 'fleet', 'gym-fitness', 'gym', 'parcel-delivery', 'courier'], true),
+            'mod-inventory' => in_array($tenant->industry, ['retail', 'wholesale', 'supermarket', 'hardware', 'electronics', 'boutique', 'general', 'general_retail', 'pharmacy', 'restaurant', 'hotel', 'agrovet', 'auto-garage', 'printing-branding', 'fuel-station'], true),
+            'mod-shifts' => in_array($tenant->industry, ['retail', 'wholesale', 'supermarket', 'hardware', 'electronics', 'boutique', 'general', 'general_retail', 'pharmacy', 'restaurant', 'hotel', 'fuel-station'], true),
+            'retail' => in_array($tenant->industry, ['retail', 'wholesale', 'supermarket', 'hardware', 'electronics', 'boutique', 'general', 'general_retail', 'restaurant', 'hotel', 'pharmacy', 'agrovet', 'fuel-station'], true),
             default => ($tenant->industry === $moduleSlug) || str_starts_with($tenant->industry ?? '', $moduleSlug),
         };
+    }
+
+    public function isRetailCatalogAccessible(Tenant $tenant): bool
+    {
+        return $this->isModuleAccessible($tenant, 'mod-products');
+    }
+
+    public function isInventoryAccessible(Tenant $tenant): bool
+    {
+        return $this->isModuleAccessible($tenant, 'mod-inventory');
+    }
+
+    public function isCashierShiftsAccessible(Tenant $tenant): bool
+    {
+        return $this->isModuleAccessible($tenant, 'mod-shifts');
     }
 
     /**
@@ -110,6 +133,10 @@ class ModuleService
             ]);
         }
 
+        if ($module->slug === 'printing') {
+            app(\App\Services\Printing\PrintPricingService::class)->seedDefaultRulesForTenant($tenant->id);
+        }
+
         return $entitlement;
     }
 
@@ -152,6 +179,10 @@ class ModuleService
             'disabled_at' => now(),
             'notes' => $notes ?? $entitlement->notes,
         ]);
+
+        if ($module->slug === 'printing') {
+            app(\App\Services\Printing\PrintPricingService::class)->seedDefaultRulesForTenant($tenant->id);
+        }
 
         return $entitlement;
     }

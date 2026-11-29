@@ -1,5 +1,5 @@
 /* ============================================================
-   BlePOS Unified Input Controller
+   SangoPOS Unified Input Controller
    Handles floating labels, autofill, validation, custom select,
    password toggle, search debounce, money/phone formatting,
    textarea auto-grow/counter, and file dropzones.
@@ -796,12 +796,12 @@
 })();
 
 /* ============================================================
-   BlePOS Light / Dark Mode Theme Controller
+   SangoPOS Light / Dark Mode Theme Controller
    ============================================================ */
 (function () {
     'use strict';
 
-    const STORAGE_KEY = 'blepos_theme';
+    const STORAGE_KEY = 'sangopos_theme';
 
     function getPreferredTheme() {
         try {
@@ -856,7 +856,7 @@
 })();
 
 /* ============================================================
-   BlePOS Motion System
+   SangoPOS Motion System
    ============================================================ */
 (function () {
     'use strict';
@@ -1195,4 +1195,206 @@
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
     else init();
+})();
+
+/* ============================================================
+   Strict No-Inspect Browser Guard
+   This is only a UI deterrent; authorization and secrets must be protected server-side.
+   It can be bypassed by disabling JavaScript, browser tooling, or direct HTTP requests.
+   Blocks context menus, DevTools/view-source shortcuts, drag-inspect,
+   and locks the viewport if Developer Tools are opened.
+   ============================================================ */
+(function () {
+    'use strict';
+
+    function isEditable(el) {
+        if (!(el instanceof Element)) return false;
+        const tag = el.tagName;
+        return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+    }
+
+    const POPUP_ID = 'ble-no-inspect-popup';
+    let popupTimer = null;
+
+    function showNoInspectPopup(reason) {
+        if (!document.body) return;
+        let popup = document.getElementById(POPUP_ID);
+        if (!popup) {
+            popup = document.createElement('div');
+            popup.id = POPUP_ID;
+            popup.setAttribute('role', 'alert');
+            popup.setAttribute('aria-live', 'assertive');
+            popup.style.cssText = [
+                'position:fixed',
+                'top:20px',
+                'right:20px',
+                'z-index:2147483647',
+                'max-width:360px',
+                'padding:14px 18px',
+                'border-radius:12px',
+                'background:#dc2626',
+                'color:#ffffff',
+                'box-shadow:0 12px 32px rgba(220,38,38,0.35), 0 4px 12px rgba(15,23,42,0.18)',
+                'font-family:"Helvetica Neue",Helvetica,Arial,sans-serif',
+                'font-size:13.5px',
+                'font-weight:600',
+                'display:flex',
+                'align-items:flex-start',
+                'gap:10px',
+                'opacity:0',
+                'transform:translateY(-8px)',
+                'transition:opacity 180ms ease, transform 180ms ease',
+                'pointer-events:none',
+            ].join(';');
+            document.body.appendChild(popup);
+        }
+
+        popup.innerHTML = '';
+        const icon = document.createElement('span');
+        icon.textContent = '⚠';
+        icon.style.cssText = 'font-size:16px;line-height:1.2;flex-shrink:0;';
+
+        const body = document.createElement('div');
+        const title = document.createElement('div');
+        title.textContent = 'Action Not Allowed';
+        title.style.cssText = 'font-size:13px;font-weight:700;margin-bottom:2px;';
+        const msg = document.createElement('div');
+        msg.textContent = reason;
+        msg.style.cssText = 'font-size:12.5px;font-weight:500;opacity:0.95;line-height:1.35;';
+        body.appendChild(title);
+        body.appendChild(msg);
+
+        popup.appendChild(icon);
+        popup.appendChild(body);
+
+        requestAnimationFrame(() => {
+            popup.style.opacity = '1';
+            popup.style.transform = 'translateY(0)';
+        });
+
+        if (popupTimer) clearTimeout(popupTimer);
+        popupTimer = setTimeout(() => {
+            popup.style.opacity = '0';
+            popup.style.transform = 'translateY(-8px)';
+        }, 3200);
+    }
+
+    // 1. Disable right-click context menu
+    document.addEventListener('contextmenu', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        showNoInspectPopup('Right-click context menu / Inspect is not allowed.');
+        return false;
+    }, { capture: true });
+
+    // 2. Disable drag-to-inspect on non-editable elements
+    document.addEventListener('dragstart', function (e) {
+        if (!isEditable(e.target)) {
+            e.preventDefault();
+            showNoInspectPopup('Dragging page content is not allowed.');
+        }
+    }, { capture: true });
+
+    // 3. Block DevTools, View-Source, and Save shortcuts
+    document.addEventListener('keydown', function (e) {
+        const key = (e.key || '').toUpperCase();
+        const ctrlOrMeta = e.ctrlKey || e.metaKey;
+
+        // F12
+        if (key === 'F12' || e.keyCode === 123) {
+            e.preventDefault();
+            e.stopPropagation();
+            showNoInspectPopup('Developer Tools (F12) is not allowed.');
+            return false;
+        }
+
+        // Ctrl/Cmd + Shift + I / J / C / K (DevTools)
+        if (ctrlOrMeta && e.shiftKey && (key === 'I' || key === 'J' || key === 'C' || key === 'K')) {
+            e.preventDefault();
+            e.stopPropagation();
+            const label = key === 'I'
+                ? 'Inspect Element is not allowed.'
+                : (key === 'C' ? 'Element Picker is not allowed.' : 'Developer Console is not allowed.');
+            showNoInspectPopup(label);
+            return false;
+        }
+
+        // Mac Option+Cmd + I / J / C / U
+        if (e.metaKey && e.altKey && (key === 'I' || key === 'J' || key === 'C' || key === 'U')) {
+            e.preventDefault();
+            e.stopPropagation();
+            const label = key === 'U'
+                ? 'Viewing page source is not allowed.'
+                : (key === 'C' ? 'Element Picker is not allowed.' : 'Developer Tools is not allowed.');
+            showNoInspectPopup(label);
+            return false;
+        }
+
+        // Ctrl/Cmd + U (View Source) or Ctrl/Cmd + S (Save Page)
+        if (ctrlOrMeta && !e.shiftKey && (key === 'U' || key === 'S')) {
+            e.preventDefault();
+            e.stopPropagation();
+            showNoInspectPopup(key === 'U' ? 'Viewing page source is not allowed.' : 'Saving this page is not allowed.');
+            return false;
+        }
+    }, { capture: true });
+
+    // 4. Detect docked DevTools via viewport dimension delta & lock view
+    const OVERLAY_ID = 'ble-no-inspect-lock';
+    const THRESHOLD = 180;
+
+    function getOrCreateOverlay() {
+        let overlay = document.getElementById(OVERLAY_ID);
+        if (overlay) return overlay;
+        overlay = document.createElement('div');
+        overlay.id = OVERLAY_ID;
+        overlay.setAttribute('role', 'alertdialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.style.cssText = [
+            'position:fixed',
+            'inset:0',
+            'z-index:2147483647',
+            'display:none',
+            'align-items:center',
+            'justify-content:center',
+            'padding:24px',
+            'background:rgba(15,23,42,0.96)',
+            'backdrop-filter:blur(12px)',
+            'color:#f8fafc',
+            'text-align:center',
+            'font-family:"Helvetica Neue",Helvetica,Arial,sans-serif',
+        ].join(';');
+        overlay.innerHTML =
+            '<div style="max-width:420px;padding:28px 24px;border-radius:16px;background:#1e293b;box-shadow:0 24px 56px rgba(0,0,0,0.45);">' +
+            '<div style="font-size:28px;margin-bottom:10px;">&#128274;</div>' +
+            '<h2 style="margin:0 0 8px;font-size:18px;font-weight:700;color:#ffffff;">Inspection Disabled</h2>' +
+            '<p style="margin:0;font-size:13.5px;line-height:1.5;color:#cbd5e1;">Browser Developer Tools and page inspection are restricted in this workspace. Close Developer Tools to continue.</p>' +
+            '</div>';
+        document.body.appendChild(overlay);
+        return overlay;
+    }
+
+    function checkDevTools() {
+        if (!document.body) return;
+        const outerW = window.outerWidth || 0;
+        const outerH = window.outerHeight || 0;
+        const innerW = window.innerWidth || 0;
+        const innerH = window.innerHeight || 0;
+        if (outerW === 0 || outerH === 0) return;
+
+        const widthOpen = (outerW - innerW) > THRESHOLD;
+        const heightOpen = (outerH - innerH) > THRESHOLD;
+        const isOpen = widthOpen || heightOpen;
+
+        const overlay = getOrCreateOverlay();
+        overlay.style.display = isOpen ? 'flex' : 'none';
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', checkDevTools, { once: true });
+    } else {
+        checkDevTools();
+    }
+    window.addEventListener('resize', checkDevTools);
+    setInterval(checkDevTools, 900);
 })();

@@ -22,7 +22,7 @@
         <h2 style="font-size: 18px; margin-top: 0;">Active & Configured IP Rules</h2>
         <table cellpadding="8" cellspacing="0" border="1" style="width: 100%; border-collapse: collapse; font-size: 13px;">
             <thead>
-                <tr style="background: var(--clr-grey-tint);">
+                <tr>
                     <th>IP / CIDR</th>
                     <th>Type</th>
                     <th>Scope</th>
@@ -37,7 +37,7 @@
                     <tr>
                         <td><code>{{ $rule->ip_or_cidr }}</code></td>
                         <td>
-                            <span class="badge" style="background: #EAEEF3; color: {{ $rule->rule_type === 'denylist' ? '#DC2626' : '#16A34A' }}; padding: 2px 6px; border-radius: 4px; font-weight: 600;">
+                            <span class="badge" style="background: transparent; color: {{ $rule->rule_type === 'denylist' ? '#DC2626' : '#16A34A' }}; padding: 2px 6px; border-radius: 4px; font-weight: 600; box-shadow: var(--shadow-sm);">
                                 {{ strtoupper($rule->rule_type) }}
                             </span>
                         </td>

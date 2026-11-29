@@ -67,7 +67,7 @@
             @endforeach
         </tbody>
         <tfoot>
-            <tr style="background: var(--clr-grey-tint); font-weight: 750; border-top: 2px solid #cbd5e1;">
+            <tr style=" font-weight: 750; border-top: 2px solid #cbd5e1;">
                 <td colspan="4" style="text-align: right; padding: 12px 14px;">Total Balanced:</td>
                 <td style="text-align: right; font-family: Helvetica, Arial, sans-serif; font-size: 15px;">{{ number_format((float) $entry->total_debit, 2) }}</td>
                 <td style="text-align: right; font-family: Helvetica, Arial, sans-serif; font-size: 15px;">{{ number_format((float) $entry->total_credit, 2) }}</td>

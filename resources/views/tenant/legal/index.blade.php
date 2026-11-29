@@ -25,7 +25,7 @@
 </div>
 
 {{-- Statutory Badges & Highlights --}}
-<div class="card p-3 mb-4" style="background: linear-gradient(135deg, rgba(22, 163, 74, 0.06), rgba(37, 99, 235, 0.06)); border: 1px solid var(--clr-border);">
+<div class="card p-3 mb-4" style="background: transparent; box-shadow: var(--shadow-sm);">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
         <div style="display: flex; align-items: center; gap: 14px;">
             <div style="width: 44px; height: 44px; border-radius: 50%; background: var(--clr-surface); display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-sm); font-size: 20px; color: var(--clr-green);">
@@ -51,7 +51,7 @@
     <div class="card p-4" style="display: flex; flex-direction: column; justify-content: space-between; position: relative;">
         <div>
             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
-                <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(37, 99, 235, 0.1); color: var(--clr-blue); display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                <div style="width: 40px; height: 40px; border-radius: 10px; background: transparent; box-shadow: var(--shadow-sm); color: var(--clr-blue); display: flex; align-items: center; justify-content: center; font-size: 20px;">
                     <i class="bi bi-shield-lock"></i>
                 </div>
                 <span class="badge badge-info">Statutory Baseline</span>
@@ -61,10 +61,10 @@
                 Governs how personal data of your retail clients, patients, farmers, and store staff is processed under Section 30 and Part IV of the Kenya Data Protection Act, 2019. Details your statutory rights to access, rectification, erasure, and DPO redress.
             </p>
             <ul style="font-size: 12px; color: var(--clr-muted); padding-left: 18px; margin-bottom: 20px; line-height: 1.6;">
-                <li>Designation: Tenant as <strong>Data Controller</strong> &middot; BlePOS as <strong>Data Processor</strong></li>
+                <li>Designation: Tenant as <strong>Data Controller</strong> &middot; SangoPOS as <strong>Data Processor</strong></li>
                 <li>Lawful bases for POS checkout and M-Pesa receipts</li>
-                <li>AES-256 tenant data isolation &amp; 72-hour breach notice to ODPC</li>
-                <li>DPO Contact: <code>dpo@blepos.co.ke</code> &middot; Nairobi, Kenya</li>
+                <li>Encrypted tenant data isolation &amp; 72-hour breach notice to ODPC</li>
+                <li>DPO Contact: <code>dpo@sangopos.co.ke</code> &middot; Nairobi, Kenya</li>
             </ul>
         </div>
         <div>
@@ -79,7 +79,7 @@
     <div class="card p-4" style="display: flex; flex-direction: column; justify-content: space-between; position: relative;">
         <div>
             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
-                <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(22, 163, 74, 0.1); color: var(--clr-green); display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                <div style="width: 40px; height: 40px; border-radius: 10px; background: transparent; box-shadow: var(--shadow-sm); color: var(--clr-green); display: flex; align-items: center; justify-content: center; font-size: 20px;">
                     <i class="bi bi-file-earmark-ruled"></i>
                 </div>
                 <span class="badge badge-success">Enforceable Agreement</span>
@@ -114,7 +114,7 @@
             </div>
             <h3 style="font-size: 18px; margin: 0 0 8px; font-weight: 700;">Data Processing Agreement (DPA)</h3>
             <p class="muted" style="font-size: 13px; line-height: 1.5; margin-bottom: 16px;">
-                Defines technical obligations between BlePOS as Data Processor and your business as Data Controller. Ensures zero cross-tenant leakage, encrypted storage, and audit logs.
+                Defines technical obligations between SangoPOS as Data Processor and your business as Data Controller. Ensures zero cross-tenant leakage, encrypted storage, and audit logs.
             </p>
         </div>
         <div>
@@ -153,13 +153,13 @@
         If you have any questions regarding your data protection rights, statutory disclosures, or would like to submit a Data Subject Access Request (DSAR) under the Kenya DPA 2019, please reach out to our legal officer or the regulatory authority:
     </p>
     <div class="grid grid-2 gap-4">
-        <div style="padding: 12px; border-radius: 8px; background: var(--clr-bg); border: 1px solid var(--clr-border); font-size: 13px;">
-            <strong>BlePOS Technologies Limited — Data Protection Officer</strong><br>
+        <div style="padding: 12px; border-radius: 8px; background: var(--clr-bg); font-size: 13px; box-shadow: var(--shadow-sm);">
+            <strong>SangoPOS Technologies Limited — Data Protection Officer</strong><br>
             <span class="muted">Office:</span> The Mirage, Tower 2, Chiromo Road, Westlands, Nairobi, Kenya<br>
-            <span class="muted">Email:</span> <a href="mailto:dpo@blepos.co.ke">dpo@blepos.co.ke</a> &middot; <a href="mailto:privacy@blepos.co.ke">privacy@blepos.co.ke</a><br>
+            <span class="muted">Email:</span> <a href="mailto:dpo@sangopos.co.ke">dpo@sangopos.co.ke</a> &middot; <a href="mailto:privacy@sangopos.co.ke">privacy@sangopos.co.ke</a><br>
             <span class="muted">Response Time:</span> Within 48 business hours
         </div>
-        <div style="padding: 12px; border-radius: 8px; background: var(--clr-bg); border: 1px solid var(--clr-border); font-size: 13px;">
+        <div style="padding: 12px; border-radius: 8px; background: var(--clr-bg); font-size: 13px; box-shadow: var(--shadow-sm);">
             <strong>Office of the Data Protection Commissioner (ODPC)</strong><br>
             <span class="muted">Address:</span> Britam Tower, 13th Floor, Hospital Road, Upper Hill, P.O. Box 30920-00100, Nairobi<br>
             <span class="muted">Portal:</span> <a href="https://www.odpc.go.ke" target="_blank" rel="noopener">www.odpc.go.ke</a><br>

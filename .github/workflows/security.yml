@@ -1,0 +1,50 @@
+name: Security analysis
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 4 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  static-and-dependency-analysis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: bcmath, ctype, curl, dom, fileinfo, mbstring, openssl, pdo_sqlite, sqlite3, tokenizer, xml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: composer install --no-interaction --prefer-dist
+      - run: vendor/bin/phpstan analyse --no-progress
+      - run: composer audit --no-interaction
+      - run: npm ci
+      - run: npm audit --omit=dev
+      - run: npm run build
+      - run: cp .env.example .env
+      - run: php artisan key:generate
+      - run: touch database/database.sqlite
+      - run: php artisan migrate:fresh --seed --force
+      - name: Start application for DAST
+        run: |
+          php artisan serve --host=0.0.0.0 --port=8000 > /tmp/blepos-dast.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/up >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/blepos-dast.log
+          exit 1
+      - name: Run OWASP ZAP baseline scan
+        run: >-
+          docker run --network host --rm ghcr.io/zaproxy/zaproxy:stable
+          zap-baseline.py -t http://127.0.0.1:8000 -I -m 3

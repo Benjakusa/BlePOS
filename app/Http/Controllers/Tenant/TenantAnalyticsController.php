@@ -110,7 +110,7 @@ class TenantAnalyticsController extends Controller
             shopId: $shopId
         );
 
-        $filename = sprintf('blepos-%s-%s.csv', $validated['export_type'], now()->format('Y-m-d-His'));
+        $filename = sprintf('sangopos-%s-%s.csv', $validated['export_type'], now()->format('Y-m-d-His'));
 
         return response($csv, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',

@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="page-header" style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px;">
-    <div><h1>Support Tickets</h1><p class="muted">Contact the BlePOS platform team and follow replies here.</p></div>
+    <div><h1>Support Tickets</h1><p class="muted">Contact the SangoPOS platform team and follow replies here.</p></div>
     <a class="btn btn-primary" href="{{ route('tenant.support.cases.create') }}"><i class="bi bi-plus-lg"></i> New ticket</a>
 </div>
 <div class="panel">

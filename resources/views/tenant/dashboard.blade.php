@@ -4,6 +4,10 @@
 
 @section('content')
 
+@php
+    $moduleService = app(\App\Services\ModuleService::class);
+@endphp
+
 @if(session('tenant_recovery_codes'))
     <div role="alert" class="alert alert-warning"><strong>Save these one-time recovery codes now.</strong><ul>@foreach(session('tenant_recovery_codes') as $recoveryCode)<li><code>{{ $recoveryCode }}</code></li>@endforeach</ul></div>
 @endif
@@ -76,11 +80,85 @@
             <span>Print summary</span>
         </button>
 
-        @if(auth()->user()->hasPermission('pos.sale.create'))
-        <a href="{{ route('tenant.pos.checkout') }}" class="btn btn-primary" aria-label="New sale">
-            <i class="bi bi-cart-plus"></i>
-            <span>New sale</span>
-        </a>
+        @if(in_array($tenant->industry, ['gym-fitness', 'gym']))
+            @if(auth()->user()->hasPermission('gym.checkin.manage'))
+                <a href="{{ route('tenant.gym.checkin') }}" class="btn btn-primary" aria-label="Member Check-in">
+                    <i class="bi bi-qr-code-scan"></i>
+                    <span>Member Check-in</span>
+                </a>
+            @elseif(auth()->user()->hasPermission('pos.sale.create'))
+                <a href="{{ route('tenant.pos.checkout', ['mode' => 'gym']) }}" class="btn btn-primary" aria-label="Gym Front Desk">
+                    <i class="bi bi-activity"></i>
+                    <span>Gym Front Desk</span>
+                </a>
+            @elseif(auth()->user()->hasPermission('gym.member.manage'))
+                <a href="{{ route('tenant.gym.members.create') }}" class="btn btn-primary" aria-label="Register Member">
+                    <i class="bi bi-person-plus"></i>
+                    <span>Register Member</span>
+                </a>
+            @endif
+        @elseif(in_array($tenant->industry, ['car-hire-fleet', 'fleet']))
+            @if(auth()->user()->hasPermission('fleet.booking.manage'))
+                <a href="{{ route('tenant.fleet.bookings.create') }}" class="btn btn-primary" aria-label="New Booking">
+                    <i class="bi bi-calendar-plus"></i>
+                    <span>New Booking</span>
+                </a>
+            @elseif(auth()->user()->hasPermission('pos.sale.create'))
+                <a href="{{ route('tenant.pos.checkout', ['mode' => 'fleet']) }}" class="btn btn-primary" aria-label="Fleet Dispatch">
+                    <i class="bi bi-speedometer2"></i>
+                    <span>Fleet Terminal</span>
+                </a>
+            @endif
+        @elseif(in_array($tenant->industry, ['auto-garage', 'garage']))
+            @if(auth()->user()->hasPermission('garage.job.manage'))
+                <a href="{{ route('tenant.garage.jobs.create') }}" class="btn btn-primary" aria-label="New Job Card">
+                    <i class="bi bi-file-earmark-plus"></i>
+                    <span>New Job Card</span>
+                </a>
+            @elseif(auth()->user()->hasPermission('pos.sale.create'))
+                <a href="{{ route('tenant.pos.checkout', ['mode' => 'garage']) }}" class="btn btn-primary" aria-label="Garage Terminal">
+                    <i class="bi bi-tools"></i>
+                    <span>Garage Terminal</span>
+                </a>
+            @endif
+        @elseif(in_array($tenant->industry, ['parcel-delivery', 'courier']))
+            @if(auth()->user()->hasPermission('parcel.receive'))
+                <a href="{{ route('tenant.parcels.create') }}" class="btn btn-primary" aria-label="Receive Parcel">
+                    <i class="bi bi-box-arrow-in-down"></i>
+                    <span>Receive Parcel</span>
+                </a>
+            @elseif(auth()->user()->hasPermission('pos.sale.create'))
+                <a href="{{ route('tenant.pos.checkout', ['mode' => 'parcels']) }}" class="btn btn-primary" aria-label="Parcel Counter">
+                    <i class="bi bi-truck"></i>
+                    <span>Parcel Terminal</span>
+                </a>
+            @endif
+        @elseif(in_array($tenant->industry, ['printing-branding', 'printing']))
+            @if(auth()->user()->hasPermission('print.job.create'))
+                <a href="{{ route('tenant.printing.jobs.create') }}" class="btn btn-primary" aria-label="New Print Job">
+                    <i class="bi bi-file-earmark-plus"></i>
+                    <span>New Print Job</span>
+                </a>
+            @elseif(auth()->user()->hasPermission('pos.sale.create'))
+                <a href="{{ route('tenant.pos.checkout') }}" class="btn btn-primary" aria-label="New sale">
+                    <i class="bi bi-cart-plus"></i>
+                    <span>New sale</span>
+                </a>
+            @endif
+        @elseif(in_array($tenant->industry, ['restaurant', 'bar', 'hotel']))
+            @if(auth()->user()->hasPermission('pos.sale.create'))
+                <a href="{{ route('tenant.pos.checkout') }}" class="btn btn-primary" aria-label="New Order">
+                    <i class="bi bi-cart-plus"></i>
+                    <span>New Order</span>
+                </a>
+            @endif
+        @else
+            @if(auth()->user()->hasPermission('pos.sale.create'))
+                <a href="{{ route('tenant.pos.checkout') }}" class="btn btn-primary" aria-label="New sale">
+                    <i class="bi bi-cart-plus"></i>
+                    <span>New sale</span>
+                </a>
+            @endif
         @endif
     </div>
 </div>
@@ -351,6 +429,7 @@
         </div>
 
         <!-- Inventory Status for Shop -->
+        @if($moduleService->isInventoryAccessible($tenant))
         <div class="card">
             <h3 class="section-title" style="margin-bottom: 16px;">Branch Stock Alerts</h3>
             <div style="margin-bottom: 16px;">
@@ -382,6 +461,83 @@
                 </a>
             </div>
         </div>
+        @elseif(in_array($tenant->industry, ['gym-fitness', 'gym']))
+        <div class="card">
+            <h3 class="section-title" style="margin-bottom: 16px;">Gym Floor Operations</h3>
+            <p class="muted" style="font-size: 13px; margin-bottom: 16px;">Fast-action access control &amp; fitness studio management.</p>
+            <div style="display: flex; flex-direction: column; gap: 10px; margin-top: auto;">
+                @if(auth()->user()->hasPermission('gym.checkin.manage'))
+                <a href="{{ route('tenant.gym.checkin') }}" class="btn btn-secondary w-full" style="width: 100%;">
+                    <i class="bi bi-qr-code-scan"></i>
+                    <span>Member Check-in Desk</span>
+                </a>
+                @endif
+                @if(auth()->user()->hasPermission('gym.member.manage'))
+                <a href="{{ route('tenant.gym.members') }}" class="btn btn-secondary w-full" style="width: 100%;">
+                    <i class="bi bi-people"></i>
+                    <span>View Roster &amp; Members</span>
+                </a>
+                @endif
+            </div>
+        </div>
+        @elseif(in_array($tenant->industry, ['car-hire-fleet', 'fleet']))
+        <div class="card">
+            <h3 class="section-title" style="margin-bottom: 16px;">Fleet Operations</h3>
+            <p class="muted" style="font-size: 13px; margin-bottom: 16px;">Rental scheduling and vehicle availability status.</p>
+            <div style="display: flex; flex-direction: column; gap: 10px; margin-top: auto;">
+                @if(auth()->user()->hasPermission('fleet.booking.manage'))
+                <a href="{{ route('tenant.fleet.bookings') }}" class="btn btn-secondary w-full" style="width: 100%;">
+                    <i class="bi bi-calendar-check"></i>
+                    <span>Active Bookings</span>
+                </a>
+                @endif
+                @if(auth()->user()->hasPermission('fleet.vehicle.manage'))
+                <a href="{{ route('tenant.fleet.vehicles') }}" class="btn btn-secondary w-full" style="width: 100%;">
+                    <i class="bi bi-car-front"></i>
+                    <span>Fleet Inventory</span>
+                </a>
+                @endif
+            </div>
+        </div>
+        @elseif(in_array($tenant->industry, ['parcel-delivery', 'courier']))
+        <div class="card">
+            <h3 class="section-title" style="margin-bottom: 16px;">Parcel Logistics</h3>
+            <p class="muted" style="font-size: 13px; margin-bottom: 16px;">Inbound consignments and dispatch manifests.</p>
+            <div style="display: flex; flex-direction: column; gap: 10px; margin-top: auto;">
+                @if(auth()->user()->hasPermission('parcel.receive'))
+                <a href="{{ route('tenant.parcels.create') }}" class="btn btn-secondary w-full" style="width: 100%;">
+                    <i class="bi bi-box-arrow-in-down"></i>
+                    <span>Receive Parcel</span>
+                </a>
+                @endif
+                @if(auth()->user()->hasPermission('parcel.view'))
+                <a href="{{ route('tenant.parcels.index') }}" class="btn btn-secondary w-full" style="width: 100%;">
+                    <i class="bi bi-truck"></i>
+                    <span>Waybill Manifests</span>
+                </a>
+                @endif
+            </div>
+        </div>
+        @elseif(in_array($tenant->industry, ['auto-garage', 'garage']))
+        <div class="card">
+            <h3 class="section-title" style="margin-bottom: 16px;">Workshop Floor</h3>
+            <p class="muted" style="font-size: 13px; margin-bottom: 16px;">Vehicle diagnosis and technician job cards.</p>
+            <div style="display: flex; flex-direction: column; gap: 10px; margin-top: auto;">
+                @if(auth()->user()->hasPermission('garage.job.manage'))
+                <a href="{{ route('tenant.garage.jobs') }}" class="btn btn-secondary w-full" style="width: 100%;">
+                    <i class="bi bi-card-list"></i>
+                    <span>Active Job Cards</span>
+                </a>
+                @endif
+                @if(auth()->user()->hasPermission('garage.mechanic.manage'))
+                <a href="{{ route('tenant.garage.mechanics') }}" class="btn btn-secondary w-full" style="width: 100%;">
+                    <i class="bi bi-person-gear"></i>
+                    <span>Mechanics Roster</span>
+                </a>
+                @endif
+            </div>
+        </div>
+        @endif
     </div>
 
     <!-- Shift Variances & Exceptions -->
@@ -430,7 +586,7 @@
     <!-- Subscription & Self-Service Billing Card -->
     <div class="card" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
         <div style="display: flex; align-items: center; gap: 14px;">
-            <div style="width: 42px; height: 42px; border-radius: 10px; background: #eff6ff; color: #1d4ed8; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+            <div style="width: 42px; height: 42px; border-radius: 10px; background: transparent; box-shadow: var(--shadow-sm); color: #1d4ed8; display: flex; align-items: center; justify-content: center; font-size: 20px;">
                 <i class="bi bi-credit-card-2-front"></i>
             </div>
             <div>
@@ -475,7 +631,7 @@
                     <a href="{{ route('tenant.pos.sales') }}?status=voided" style="font-weight: 600; text-decoration: underline;">Audit Voids &rarr;</a>
                 </div>
             @endif
-            @if($o['outOfStockCount'] > 0)
+            @if($moduleService->isInventoryAccessible($tenant) && $o['outOfStockCount'] > 0)
                 <div class="alert alert-danger" style="margin-bottom: 0; display: flex; justify-content: space-between; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <i class="bi bi-exclamation-circle" style="font-size: 18px;"></i>
@@ -571,6 +727,7 @@
             </div>
         </div>
 
+        @if($moduleService->isRetailCatalogAccessible($tenant))
         {{-- Quick Add Form Card (Floating Labels per Section 5) --}}
         <div class="card">
             <h3 class="section-title" style="margin-bottom: 6px;">Quick Add Item</h3>
@@ -594,6 +751,65 @@
                 </button>
             </form>
         </div>
+        @elseif(in_array($tenant->industry, ['gym-fitness', 'gym']))
+        <div class="card">
+            <h3 class="section-title" style="margin-bottom: 6px;">Quick Member Check-in</h3>
+            <div class="caption" style="margin-bottom: 20px;">Record immediate arrival or scan QR/card</div>
+            <form action="{{ route('tenant.gym.checkin.store') }}" method="POST" style="display: flex; flex-direction: column; gap: 14px;">
+                @csrf
+                <x-input name="member_number" id="quick_member_number" label="Member Number" required />
+                <button type="submit" class="btn btn-primary w-full" style="width: 100%;">
+                    <i class="bi bi-qr-code-scan"></i>
+                    <span>Grant Entry &amp; Check In</span>
+                </button>
+            </form>
+        </div>
+        @elseif(in_array($tenant->industry, ['car-hire-fleet', 'fleet']))
+        <div class="card">
+            <h3 class="section-title" style="margin-bottom: 6px;">Quick Reservation</h3>
+            <div class="caption" style="margin-bottom: 20px;">Book a vehicle hire for customer</div>
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+                <a href="{{ route('tenant.fleet.bookings.create') }}" class="btn btn-primary w-full" style="width: 100%;">
+                    <i class="bi bi-calendar-plus"></i>
+                    <span>New Vehicle Booking</span>
+                </a>
+                <a href="{{ route('tenant.fleet.vehicles.create') }}" class="btn btn-secondary w-full" style="width: 100%;">
+                    <i class="bi bi-car-front-fill"></i>
+                    <span>Register New Vehicle</span>
+                </a>
+            </div>
+        </div>
+        @elseif(in_array($tenant->industry, ['parcel-delivery', 'courier']))
+        <div class="card">
+            <h3 class="section-title" style="margin-bottom: 6px;">Receive Parcel</h3>
+            <div class="caption" style="margin-bottom: 20px;">Register inbound consignment</div>
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+                <a href="{{ route('tenant.parcels.create') }}" class="btn btn-primary w-full" style="width: 100%;">
+                    <i class="bi bi-box-arrow-in-down"></i>
+                    <span>Create Waybill</span>
+                </a>
+                <a href="{{ route('tenant.parcels.index') }}" class="btn btn-secondary w-full" style="width: 100%;">
+                    <i class="bi bi-box-seam"></i>
+                    <span>Manifest Tracking</span>
+                </a>
+            </div>
+        </div>
+        @elseif(in_array($tenant->industry, ['auto-garage', 'garage']))
+        <div class="card">
+            <h3 class="section-title" style="margin-bottom: 6px;">Workshop Intake</h3>
+            <div class="caption" style="margin-bottom: 20px;">Open customer repair job card</div>
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+                <a href="{{ route('tenant.garage.jobs.create') }}" class="btn btn-primary w-full" style="width: 100%;">
+                    <i class="bi bi-file-earmark-plus"></i>
+                    <span>Open New Job Card</span>
+                </a>
+                <a href="{{ route('tenant.garage.vehicles.create') }}" class="btn btn-secondary w-full" style="width: 100%;">
+                    <i class="bi bi-car-front"></i>
+                    <span>Register Vehicle</span>
+                </a>
+            </div>
+        </div>
+        @endif
     </div>
 
     <!-- Multi-Shop Performance & Branch Comparison -->
@@ -619,7 +835,7 @@
                             @foreach($o['shopPerformance'] as $sp)
                                 <tr>
                                     <td title="{{ $sp['shop']->name }}"><strong>{{ $sp['shop']->name }}</strong></td>
-                                    <td><code style="background: var(--clr-grey-tint); padding: 2px 6px; border-radius: 4px;">{{ $sp['shop']->code }}</code></td>
+                                    <td><code style="background: transparent; padding: 2px 6px; border-radius: 4px; box-shadow: var(--shadow-sm);">{{ $sp['shop']->code }}</code></td>
                                     <td style="text-align: right;">{{ number_format($sp['sales_count']) }}</td>
                                     <td style="text-align: right; font-weight: 600;" class="text-green">
                                         KES {{ number_format((float) $sp['sales_total'], 2) }}
@@ -723,41 +939,328 @@
 <div class="card">
     <h3 class="section-title" style="margin-bottom: 16px;">Quick Business Operations</h3>
     <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-        @if(auth()->user()->hasPermission('pos.sale.create'))
-        <a href="{{ route('tenant.pos.checkout') }}" class="btn btn-primary">
-            <i class="bi bi-cart3"></i>
-            <span>POS Checkout</span>
-        </a>
-        @endif
-        @if(auth()->user()->hasPermission('shifts.manage'))
-        <a href="{{ route('tenant.shifts.create') }}" class="btn btn-secondary">
-            <i class="bi bi-clock"></i>
-            <span>Open New Shift</span>
-        </a>
-        @endif
-        @if(auth()->user()->hasPermission('catalog.products.manage'))
-        <a href="{{ route('tenant.products.create') }}" class="btn btn-secondary">
-            <i class="bi bi-plus-circle"></i>
-            <span>Add Product</span>
-        </a>
-        @endif
-        @if(auth()->user()->hasPermission('inventory.receive'))
-        <a href="{{ route('tenant.inventory.receive') }}" class="btn btn-secondary">
-            <i class="bi bi-box-arrow-in-down"></i>
-            <span>Receive Delivery</span>
-        </a>
-        @endif
-        @if(auth()->user()->hasPermission('inventory.view'))
-        <a href="{{ route('tenant.inventory.movements') }}" class="btn btn-secondary">
-            <i class="bi bi-arrow-left-right"></i>
-            <span>Stock Movements Audit</span>
-        </a>
+        @if(in_array($tenant->industry, ['gym-fitness', 'gym']))
+            @if(auth()->user()->hasPermission('gym.checkin.manage'))
+            <a href="{{ route('tenant.gym.checkin') }}" class="btn btn-primary">
+                <i class="bi bi-qr-code-scan"></i>
+                <span>Member Check-in</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('pos.sale.create'))
+            <a href="{{ route('tenant.pos.checkout', ['mode' => 'gym']) }}" class="btn btn-secondary">
+                <i class="bi bi-activity"></i>
+                <span>Front Desk Terminal</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('gym.member.manage'))
+            <a href="{{ route('tenant.gym.members.create') }}" class="btn btn-secondary">
+                <i class="bi bi-person-plus-fill"></i>
+                <span>Register Member</span>
+            </a>
+            <a href="{{ route('tenant.gym.members') }}" class="btn btn-secondary">
+                <i class="bi bi-people-fill"></i>
+                <span>Members Roster</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('gym.subscription.manage'))
+            <a href="{{ route('tenant.gym.plans') }}" class="btn btn-secondary">
+                <i class="bi bi-card-checklist"></i>
+                <span>Membership Plans</span>
+            </a>
+            <a href="{{ route('tenant.gym.subscriptions') }}" class="btn btn-secondary">
+                <i class="bi bi-credit-card-2-front"></i>
+                <span>Subscriptions</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('gym.class.manage'))
+            <a href="{{ route('tenant.gym.classes') }}" class="btn btn-secondary">
+                <i class="bi bi-calendar-event"></i>
+                <span>Fitness Classes</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('gym.trainer.manage'))
+            <a href="{{ route('tenant.gym.trainers') }}" class="btn btn-secondary">
+                <i class="bi bi-person-badge"></i>
+                <span>Trainers</span>
+            </a>
+            @endif
+
+        @elseif(in_array($tenant->industry, ['car-hire-fleet', 'fleet']))
+            @if(auth()->user()->hasPermission('fleet.booking.manage'))
+            <a href="{{ route('tenant.fleet.bookings.create') }}" class="btn btn-primary">
+                <i class="bi bi-calendar-plus"></i>
+                <span>New Booking</span>
+            </a>
+            <a href="{{ route('tenant.fleet.bookings') }}" class="btn btn-secondary">
+                <i class="bi bi-calendar-check"></i>
+                <span>Fleet Bookings</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('pos.sale.create'))
+            <a href="{{ route('tenant.pos.checkout', ['mode' => 'fleet']) }}" class="btn btn-secondary">
+                <i class="bi bi-speedometer2"></i>
+                <span>Fleet Terminal</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('fleet.vehicle.manage'))
+            <a href="{{ route('tenant.fleet.vehicles.create') }}" class="btn btn-secondary">
+                <i class="bi bi-plus-circle"></i>
+                <span>Add Vehicle</span>
+            </a>
+            <a href="{{ route('tenant.fleet.vehicles') }}" class="btn btn-secondary">
+                <i class="bi bi-car-front"></i>
+                <span>Vehicles</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('fleet.booking.manage'))
+            <a href="{{ route('tenant.fleet.drivers') }}" class="btn btn-secondary">
+                <i class="bi bi-person-badge"></i>
+                <span>Drivers Roster</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('fleet.maintenance.manage'))
+            <a href="{{ route('tenant.fleet.maintenance') }}" class="btn btn-secondary">
+                <i class="bi bi-wrench-adjustable"></i>
+                <span>Maintenance Log</span>
+            </a>
+            @endif
+
+        @elseif(in_array($tenant->industry, ['auto-garage', 'garage']))
+            @if(auth()->user()->hasPermission('garage.job.manage'))
+            <a href="{{ route('tenant.garage.jobs.create') }}" class="btn btn-primary">
+                <i class="bi bi-file-earmark-plus"></i>
+                <span>New Job Card</span>
+            </a>
+            <a href="{{ route('tenant.garage.jobs') }}" class="btn btn-secondary">
+                <i class="bi bi-card-list"></i>
+                <span>Job Cards</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('pos.sale.create'))
+            <a href="{{ route('tenant.pos.checkout', ['mode' => 'garage']) }}" class="btn btn-secondary">
+                <i class="bi bi-tools"></i>
+                <span>Garage Terminal</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('garage.part.manage'))
+            <a href="{{ route('tenant.garage.parts.create') }}" class="btn btn-secondary">
+                <i class="bi bi-gear-fill"></i>
+                <span>Add Spare Part</span>
+            </a>
+            <a href="{{ route('tenant.garage.parts') }}" class="btn btn-secondary">
+                <i class="bi bi-gear"></i>
+                <span>Parts Inventory</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('garage.mechanic.manage'))
+            <a href="{{ route('tenant.garage.mechanics') }}" class="btn btn-secondary">
+                <i class="bi bi-person-gear"></i>
+                <span>Mechanics</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('garage.customer.manage'))
+            <a href="{{ route('tenant.garage.customers') }}" class="btn btn-secondary">
+                <i class="bi bi-people"></i>
+                <span>Customers</span>
+            </a>
+            @endif
+
+        @elseif(in_array($tenant->industry, ['parcel-delivery', 'courier']))
+            @if(auth()->user()->hasPermission('parcel.receive'))
+            <a href="{{ route('tenant.parcels.create') }}" class="btn btn-primary">
+                <i class="bi bi-box-arrow-in-down"></i>
+                <span>Receive Parcel</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('parcel.view'))
+            <a href="{{ route('tenant.parcels.index') }}" class="btn btn-secondary">
+                <i class="bi bi-box-seam"></i>
+                <span>Waybills &amp; Dispatch Desk</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('pos.sale.create'))
+            <a href="{{ route('tenant.pos.checkout', ['mode' => 'parcels']) }}" class="btn btn-secondary">
+                <i class="bi bi-truck"></i>
+                <span>Parcel Terminal</span>
+            </a>
+            @endif
+
+        @elseif(in_array($tenant->industry, ['printing-branding', 'printing']))
+            @if(auth()->user()->hasPermission('print.job.create'))
+            <a href="{{ route('tenant.printing.jobs.create') }}" class="btn btn-primary">
+                <i class="bi bi-file-earmark-plus"></i>
+                <span>New Print Job</span>
+            </a>
+            <a href="{{ route('tenant.printing.jobs') }}" class="btn btn-secondary">
+                <i class="bi bi-printer"></i>
+                <span>Print Jobs</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('print.material.manage'))
+            <a href="{{ route('tenant.printing.materials.create') }}" class="btn btn-secondary">
+                <i class="bi bi-plus-circle"></i>
+                <span>Add Material</span>
+            </a>
+            <a href="{{ route('tenant.printing.materials') }}" class="btn btn-secondary">
+                <i class="bi bi-layers"></i>
+                <span>Substrates &amp; Materials</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('pos.sale.create'))
+            <a href="{{ route('tenant.pos.checkout') }}" class="btn btn-secondary">
+                <i class="bi bi-cart3"></i>
+                <span>POS Checkout</span>
+            </a>
+            @endif
+
+        @elseif($tenant->industry === 'agrovet')
+            @if(auth()->user()->hasPermission('pos.sale.create'))
+            <a href="{{ route('tenant.pos.checkout') }}" class="btn btn-primary">
+                <i class="bi bi-cart3"></i>
+                <span>Agrovet POS</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('agrovet.product.manage'))
+            <a href="{{ route('tenant.agrovet.products.create') }}" class="btn btn-secondary">
+                <i class="bi bi-plus-circle"></i>
+                <span>Add Farm Input</span>
+            </a>
+            <a href="{{ route('tenant.agrovet.products') }}" class="btn btn-secondary">
+                <i class="bi bi-flower1"></i>
+                <span>Agrovet Products</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('agrovet.purchase.manage'))
+            <a href="{{ route('tenant.agrovet.purchases.create') }}" class="btn btn-secondary">
+                <i class="bi bi-box-arrow-in-down"></i>
+                <span>Record Purchase</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('agrovet.customer.manage'))
+            <a href="{{ route('tenant.agrovet.customers') }}" class="btn btn-secondary">
+                <i class="bi bi-journal-check"></i>
+                <span>Farmer Credit Ledger</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('agrovet.sales.manage'))
+            <a href="{{ route('tenant.agrovet.sales') }}" class="btn btn-secondary">
+                <i class="bi bi-receipt"></i>
+                <span>Sales Log</span>
+            </a>
+            @endif
+
+        @elseif($tenant->industry === 'pharmacy')
+            @if(auth()->user()->hasPermission('pos.sale.create'))
+            <a href="{{ route('tenant.pos.checkout') }}" class="btn btn-primary">
+                <i class="bi bi-prescription2"></i>
+                <span>Dispense Medicine</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('inventory.view'))
+            <a href="{{ route('tenant.pharmacy.index') }}" class="btn btn-secondary">
+                <i class="bi bi-shield-exclamation"></i>
+                <span>Batch Expiry &amp; Controlled Substances</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('shifts.manage'))
+            <a href="{{ route('tenant.shifts.create') }}" class="btn btn-secondary">
+                <i class="bi bi-clock"></i>
+                <span>Open New Shift</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('catalog.products.manage'))
+            <a href="{{ route('tenant.products.create') }}" class="btn btn-secondary">
+                <i class="bi bi-plus-circle"></i>
+                <span>Add Medicine</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('inventory.receive'))
+            <a href="{{ route('tenant.inventory.receive') }}" class="btn btn-secondary">
+                <i class="bi bi-box-arrow-in-down"></i>
+                <span>Receive Delivery</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('inventory.view'))
+            <a href="{{ route('tenant.inventory.movements') }}" class="btn btn-secondary">
+                <i class="bi bi-arrow-left-right"></i>
+                <span>Stock Movements Audit</span>
+            </a>
+            @endif
+
+        @elseif(in_array($tenant->industry, ['restaurant', 'bar', 'hotel']))
+            @if(auth()->user()->hasPermission('pos.sale.create'))
+            <a href="{{ route('tenant.pos.checkout') }}" class="btn btn-primary">
+                <i class="bi bi-cup-hot"></i>
+                <span>Order Terminal</span>
+            </a>
+            <a href="{{ route('tenant.tables.index') }}" class="btn btn-secondary">
+                <i class="bi bi-grid-3x3"></i>
+                <span>Floor Plan &amp; Tables</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('shifts.manage'))
+            <a href="{{ route('tenant.shifts.create') }}" class="btn btn-secondary">
+                <i class="bi bi-clock"></i>
+                <span>Open New Shift</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('catalog.products.manage'))
+            <a href="{{ route('tenant.products.create') }}" class="btn btn-secondary">
+                <i class="bi bi-plus-circle"></i>
+                <span>Add Menu Item</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('inventory.receive'))
+            <a href="{{ route('tenant.inventory.receive') }}" class="btn btn-secondary">
+                <i class="bi bi-box-arrow-in-down"></i>
+                <span>Receive Delivery</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('inventory.view'))
+            <a href="{{ route('tenant.inventory.movements') }}" class="btn btn-secondary">
+                <i class="bi bi-arrow-left-right"></i>
+                <span>Stock Movements Audit</span>
+            </a>
+            @endif
+
+        @else
+            {{-- Default Retail / Wholesale --}}
+            @if(auth()->user()->hasPermission('pos.sale.create'))
+            <a href="{{ route('tenant.pos.checkout') }}" class="btn btn-primary">
+                <i class="bi bi-cart3"></i>
+                <span>POS Checkout</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('shifts.manage'))
+            <a href="{{ route('tenant.shifts.create') }}" class="btn btn-secondary">
+                <i class="bi bi-clock"></i>
+                <span>Open New Shift</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('catalog.products.manage'))
+            <a href="{{ route('tenant.products.create') }}" class="btn btn-secondary">
+                <i class="bi bi-plus-circle"></i>
+                <span>Add Product</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('inventory.receive'))
+            <a href="{{ route('tenant.inventory.receive') }}" class="btn btn-secondary">
+                <i class="bi bi-box-arrow-in-down"></i>
+                <span>Receive Delivery</span>
+            </a>
+            @endif
+            @if(auth()->user()->hasPermission('inventory.view'))
+            <a href="{{ route('tenant.inventory.movements') }}" class="btn btn-secondary">
+                <i class="bi bi-arrow-left-right"></i>
+                <span>Stock Movements Audit</span>
+            </a>
+            @endif
         @endif
     </div>
 </div>
 
 <!-- Legal & Regulatory Compliance Panel -->
-<div class="card" style="margin-top: 24px; border: 1px solid var(--clr-border);">
+<div class="card" style="margin-top: 24px; box-shadow: var(--shadow-sm);">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
         <div>
             <h3 class="section-title" style="margin: 0; display: flex; align-items: center; gap: 8px;">
@@ -775,15 +1278,15 @@
     </div>
 
     <div class="grid grid-2 gap-3">
-        <a href="{{ route('tenant.legal.privacy') }}" class="card p-3" style="text-decoration: none; color: inherit; background: var(--clr-bg); border: 1px solid var(--clr-border); transition: transform var(--dur-fast);">
+        <a href="{{ route('tenant.legal.privacy') }}" class="card p-3" style="text-decoration: none; color: inherit; background: var(--clr-bg); transition: transform var(--dur-fast); box-shadow: var(--shadow-sm);">
             <div style="display: flex; gap: 12px; align-items: flex-start;">
-                <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(37, 99, 235, 0.1); color: var(--clr-blue); display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0;">
+                <div style="width: 36px; height: 36px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm); color: var(--clr-blue); display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0;">
                     <i class="bi bi-shield-lock"></i>
                 </div>
                 <div>
                     <strong style="font-size: 14px; display: block; color: var(--clr-text);">Privacy Policy (Kenya DPA 2019)</strong>
                     <span class="muted" style="font-size: 12px; display: block; margin-top: 2px;">
-                        Data controller/processor obligations, AES-256 data isolation, data subject rights, and ODPC redress.
+                        Data controller/processor obligations, encrypted data isolation, data subject rights, and ODPC redress.
                     </span>
                     <span style="font-size: 12px; color: var(--clr-blue); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; margin-top: 6px;">
                         Read Privacy Policy <i class="bi bi-arrow-right"></i>
@@ -792,9 +1295,9 @@
             </div>
         </a>
 
-        <a href="{{ route('tenant.legal.terms') }}" class="card p-3" style="text-decoration: none; color: inherit; background: var(--clr-bg); border: 1px solid var(--clr-border); transition: transform var(--dur-fast);">
+        <a href="{{ route('tenant.legal.terms') }}" class="card p-3" style="text-decoration: none; color: inherit; background: var(--clr-bg); transition: transform var(--dur-fast); box-shadow: var(--shadow-sm);">
             <div style="display: flex; gap: 12px; align-items: flex-start;">
-                <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(22, 163, 74, 0.1); color: var(--clr-green); display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0;">
+                <div style="width: 36px; height: 36px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm); color: var(--clr-green); display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0;">
                     <i class="bi bi-file-earmark-ruled"></i>
                 </div>
                 <div>
@@ -812,7 +1315,7 @@
 
     <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--clr-border); display: flex; justify-content: space-between; align-items: center; font-size: 12px; flex-wrap: wrap; gap: 8px;" class="muted">
         <div>
-            <span>Data Protection Officer: <a href="mailto:dpo@blepos.co.ke">dpo@blepos.co.ke</a></span>
+            <span>Data Protection Officer: <a href="mailto:dpo@sangopos.co.ke">dpo@sangopos.co.ke</a></span>
             &bull;
             <span>Arbitration Forum: Nairobi, Kenya</span>
         </div>

@@ -55,7 +55,7 @@
     <div class="card" style="padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
         <div>
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
-                <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(59, 130, 246, 0.1); color: #3b82f6; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                <div style="width: 36px; height: 36px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm); color: #3b82f6; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
                     <i class="bi bi-receipt"></i>
                 </div>
                 <div>
@@ -77,7 +77,7 @@
     <div class="card" style="padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
         <div>
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
-                <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(16, 185, 129, 0.1); color: #10b981; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                <div style="width: 36px; height: 36px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm); color: #10b981; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
                     <i class="bi bi-clock-history"></i>
                 </div>
                 <div>
@@ -173,7 +173,7 @@
     <div class="card" style="padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
         <div>
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
-                <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(14, 165, 233, 0.1); color: #0ea5e9; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                <div style="width: 36px; height: 36px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm); color: #0ea5e9; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
                     <i class="bi bi-activity"></i>
                 </div>
                 <div>

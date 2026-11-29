@@ -1,59 +1,220 @@
 @extends('tenant.layout')
 @section('title', 'New Subscription')
 @section('content')
-<div class="page-header">
-    <h1 class="page-title">New Subscription</h1>
-    <a href="{{ route('tenant.gym.subscriptions') }}" class="btn btn-outline-secondary">Back</a>
+<div class="page-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
+    <div>
+        <h1 class="page-title" style="margin: 0;">New Subscription</h1>
+        <p style="font-size: 13px; color: var(--clr-muted); margin: 4px 0 0 0;">Assign a membership plan and record payment via Cash or M-Pesa STK Push.</p>
+    </div>
+    <a href="{{ route('tenant.gym.subscriptions') }}" class="btn btn-secondary">Back</a>
 </div>
 
 <div class="card">
-    <div class="card-body">
-        @if($errors->any())
-            <div class="alert alert-danger">
-                <ul class="mb-0">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
+    @if($errors->any())
+        <div class="alert alert-danger">
+            <ul style="margin: 0; padding-left: 18px;">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
+        </div>
+    @endif
+    <form id="create-sub-form" method="POST" action="{{ route('tenant.gym.subscriptions.store') }}" style="display: flex; flex-wrap: wrap; gap: 16px;">
+        @csrf
+        <input type="hidden" name="mpesa_transaction_id" id="create-mpesa-tx" value="{{ old('mpesa_transaction_id') }}">
+
+        <div style="flex: 1 1 280px;">
+            <x-input type="select" id="create-member-id" name="member_id" label="Member" onchange="syncMemberPhoneAndAmount()" required>
+                <option value="">— Select Member —</option>
+                @foreach($members as $m)
+                    <option value="{{ $m->id }}" data-phone="{{ $m->phone }}" @selected(old('member_id') == $m->id)>{{ $m->name }} ({{ $m->phone }})</option>
+                @endforeach
+            </x-input>
+        </div>
+
+        <div style="flex: 1 1 280px;">
+            <x-input type="select" id="create-plan-id" name="plan_id" label="Plan" onchange="syncMemberPhoneAndAmount()" required>
+                <option value="">— Select Plan —</option>
+                @foreach($plans as $p)
+                    <option value="{{ $p->id }}" data-price="{{ $p->price }}" @selected(old('plan_id') == $p->id)>{{ $p->name }} — {{ number_format($p->price, 2) }} ({{ $p->billing_cycle }})</option>
+                @endforeach
+            </x-input>
+        </div>
+
+        <div style="flex: 1 1 220px;">
+            <x-input type="date" name="start_date" label="Start Date" value="{{ old('start_date', date('Y-m-d')) }}" required />
+        </div>
+
+        <div style="flex: 1 1 220px;">
+            <x-input type="number" id="create-amount" name="amount" label="Amount Paid" step="0.01" min="0" value="{{ old('amount') }}" required />
+        </div>
+
+        <div style="flex: 1 1 220px;">
+            <x-input type="select" id="create-method" name="method" label="Payment Method" onchange="toggleCreateMpesa()" required>
+                <option value="cash" @selected(old('method') === 'cash')>Cash</option>
+                <option value="mpesa" @selected(old('method') === 'mpesa')>M-Pesa (STK Push / Reference)</option>
+            </x-input>
+        </div>
+
+        <div id="create-mpesa-box" style="flex: 1 1 100%; display: {{ old('method') === 'mpesa' ? 'flex' : 'none' }}; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 14px; border-radius: 10px; background: transparent; box-shadow: var(--shadow-sm);">
+            <div style="flex: 1 1 240px;">
+                <x-input type="tel" id="create-mpesa-phone" name="mpesa_phone" label="M-Pesa Phone Number" value="{{ old('mpesa_phone') }}" placeholder="07XXXXXXXX" />
             </div>
-        @endif
-        <form method="POST" action="{{ route('tenant.gym.subscriptions.store') }}">
-            @csrf
-            <div class="mb-3">
-                <label class="form-label">Member <span class="text-danger">*</span></label>
-                <select name="member_id" class="form-control" required>
-                    <option value="">— Select Member —</option>
-                    @foreach($members as $m)
-                        <option value="{{ $m->id }}" {{ old('member_id') == $m->id ? 'selected' : '' }}>{{ $m->name }} ({{ $m->phone }})</option>
-                    @endforeach
-                </select>
+            <div style="flex: 1 1 240px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-sm btn-primary" id="create-stk-btn" onclick="sendCreateStkPush()">
+                    Send STK Push
+                </button>
+                <span id="create-stk-status" style="font-size: 12px; color: var(--clr-muted);"></span>
             </div>
-            <div class="mb-3">
-                <label class="form-label">Plan <span class="text-danger">*</span></label>
-                <select name="plan_id" class="form-control" required>
-                    <option value="">— Select Plan —</option>
-                    @foreach($plans as $p)
-                        <option value="{{ $p->id }}" {{ old('plan_id') == $p->id ? 'selected' : '' }}>{{ $p->name }} — {{ number_format($p->price, 2) }} ({{ $p->billing_cycle }})</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="mb-3">
-                <label class="form-label">Start Date <span class="text-danger">*</span></label>
-                <input type="date" name="start_date" class="form-control" value="{{ old('start_date', date('Y-m-d')) }}" required>
-            </div>
-            <div class="mb-3">
-                <label class="form-label">Amount Paid <span class="text-danger">*</span></label>
-                <input type="number" name="amount" class="form-control" step="0.01" min="0" value="{{ old('amount') }}" required>
-            </div>
-            <div class="mb-3">
-                <label class="form-label">Payment Method <span class="text-danger">*</span></label>
-                <select name="method" class="form-control" required>
-                    <option value="cash" {{ old('method') === 'cash' ? 'selected' : '' }}>Cash</option>
-                    <option value="mpesa" {{ old('method') === 'mpesa' ? 'selected' : '' }}>M-Pesa</option>
-                </select>
-            </div>
-            <div class="mb-3">
-                <label class="form-label">Reference / Transaction ID</label>
-                <input type="text" name="reference" class="form-control" value="{{ old('reference') }}">
-            </div>
+        </div>
+
+        <div style="flex: 1 1 280px;">
+            <x-input type="text" id="create-ref" name="reference" label="Reference / M-Pesa Receipt (Optional)" value="{{ old('reference') }}" />
+        </div>
+
+        <div style="flex: 1 1 100%; display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 4px;">
+            <a href="{{ route('tenant.gym.subscriptions') }}" class="btn btn-secondary">Cancel</a>
             <button type="submit" class="btn btn-primary">Create Subscription</button>
-        </form>
-    </div>
+        </div>
+    </form>
 </div>
+
+<script>
+let createPollTimer = null;
+const createStkUrl = @json(route('tenant.gym.subscriptions.create.mpesa.stk-push'));
+const createStatusTemplate = @json(route('tenant.gym.subscriptions.mpesa.status', ['transaction' => '__TX__']));
+const createCsrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || @json(csrf_token());
+
+function syncMemberPhoneAndAmount() {
+    const memberSelect = document.getElementById('create-member-id');
+    const planSelect = document.getElementById('create-plan-id');
+    const phoneInput = document.getElementById('create-mpesa-phone');
+    const amountInput = document.getElementById('create-amount');
+
+    if (memberSelect && phoneInput && !phoneInput.value) {
+        const opt = memberSelect.options[memberSelect.selectedIndex];
+        if (opt?.dataset?.phone) phoneInput.value = opt.dataset.phone;
+    }
+    if (planSelect && amountInput && !amountInput.value) {
+        const opt = planSelect.options[planSelect.selectedIndex];
+        if (opt?.dataset?.price) amountInput.value = opt.dataset.price;
+    }
+}
+
+function toggleCreateMpesa() {
+    const methodEl = document.getElementById('create-method');
+    const box = document.getElementById('create-mpesa-box');
+    const phoneInput = document.getElementById('create-mpesa-phone');
+    if (!methodEl || !box) return;
+    const isMpesa = methodEl.value === 'mpesa';
+    box.style.display = isMpesa ? 'flex' : 'none';
+    if (phoneInput) phoneInput.required = isMpesa;
+    if (isMpesa) syncMemberPhoneAndAmount();
+}
+
+async function sendCreateStkPush() {
+    const memberId = document.getElementById('create-member-id')?.value;
+    const phone = (document.getElementById('create-mpesa-phone')?.value || '').trim();
+    const amount = parseFloat(document.getElementById('create-amount')?.value || '0');
+    const statusEl = document.getElementById('create-stk-status');
+    const btn = document.getElementById('create-stk-btn');
+
+    if (!memberId) {
+        statusEl.textContent = 'Select a member first.';
+        statusEl.style.color = 'var(--clr-red)';
+        return;
+    }
+    if (!phone) {
+        statusEl.textContent = 'Enter a valid M-Pesa phone number.';
+        statusEl.style.color = 'var(--clr-red)';
+        return;
+    }
+    if (!amount || amount <= 0) {
+        statusEl.textContent = 'Enter a valid amount.';
+        statusEl.style.color = 'var(--clr-red)';
+        return;
+    }
+
+    btn.disabled = true;
+    statusEl.textContent = 'Sending STK Push...';
+    statusEl.style.color = 'var(--clr-muted)';
+
+    try {
+        const res = await fetch(createStkUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': createCsrf,
+            },
+            body: JSON.stringify({ member_id: memberId, phone_number: phone, amount: amount }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            statusEl.textContent = data.customer_message || data.message || 'STK Push failed.';
+            statusEl.style.color = 'var(--clr-red)';
+            btn.disabled = false;
+            return;
+        }
+
+        statusEl.textContent = data.customer_message || 'STK Push sent. Waiting for PIN confirmation...';
+        statusEl.style.color = 'var(--clr-blue)';
+        pollCreateStkStatus(data.transaction_id);
+    } catch (e) {
+        statusEl.textContent = 'Network error sending STK Push.';
+        statusEl.style.color = 'var(--clr-red)';
+        btn.disabled = false;
+    }
+}
+
+function pollCreateStkStatus(txId) {
+    if (createPollTimer) clearInterval(createPollTimer);
+    const statusUrl = createStatusTemplate.replace('__TX__', txId);
+    const statusEl = document.getElementById('create-stk-status');
+    const btn = document.getElementById('create-stk-btn');
+    const txInput = document.getElementById('create-mpesa-tx');
+    const refInput = document.getElementById('create-ref');
+    const form = document.getElementById('create-sub-form');
+
+    let attempts = 0;
+    createPollTimer = setInterval(async () => {
+        attempts++;
+        if (attempts > 40) {
+            clearInterval(createPollTimer);
+            statusEl.textContent = 'Timed out waiting for M-Pesa confirmation. Enter receipt manually or retry.';
+            statusEl.style.color = 'var(--clr-warning)';
+            btn.disabled = false;
+            return;
+        }
+        try {
+            const res = await fetch(statusUrl, { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data.transaction_status === 'confirmed') {
+                clearInterval(createPollTimer);
+                txInput.value = txId;
+                if (data.provider_receipt && refInput && !refInput.value) {
+                    refInput.value = data.provider_receipt;
+                }
+                statusEl.textContent = 'Payment confirmed! Creating subscription...';
+                statusEl.style.color = 'var(--clr-green)';
+                form.submit();
+            } else if (data.transaction_status === 'failed' || data.transaction_status === 'timed_out') {
+                clearInterval(createPollTimer);
+                statusEl.textContent = 'M-Pesa payment was cancelled or failed. Try again.';
+                statusEl.style.color = 'var(--clr-red)';
+                btn.disabled = false;
+            }
+        } catch (e) {
+            // Keep polling on transient network errors
+        }
+    }, 2500);
+}
+
+document.getElementById('create-sub-form')?.addEventListener('submit', function (e) {
+    const methodEl = document.getElementById('create-method');
+    const txInput = document.getElementById('create-mpesa-tx');
+    const refInput = document.getElementById('create-ref');
+    if (methodEl && methodEl.value === 'mpesa' && !txInput.value && !(refInput && refInput.value.trim())) {
+        e.preventDefault();
+        sendCreateStkPush();
+    }
+});
+</script>
 @endsection

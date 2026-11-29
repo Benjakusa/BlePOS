@@ -25,7 +25,7 @@ class PlatformInvitationMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Your BlePOS platform staff invitation',
+            subject: 'Your SangoPOS platform staff invitation',
         );
     }
 

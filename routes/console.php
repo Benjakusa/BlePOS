@@ -15,3 +15,7 @@ Schedule::command('platform:backup-prune')->dailyAt('02:00')->withoutOverlapping
 Schedule::command('inventory:release-reusable-products')->everyMinute()->withoutOverlapping();
 Schedule::command('mpesa:expire-pending-transactions')->everyMinute()->withoutOverlapping();
 Schedule::command('mpesa:report-unsettled-sales')->everyFiveMinutes()->withoutOverlapping();
+
+Schedule::command('printing:mark-overdue')->hourly()->withoutOverlapping();
+Schedule::command('printing:retry-fiscalization')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::command('printing:reconcile-payments')->hourly()->withoutOverlapping();

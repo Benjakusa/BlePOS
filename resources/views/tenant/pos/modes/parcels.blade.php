@@ -11,7 +11,7 @@
             <span class="badge badge-info">Origin: {{ $openShift->shop->name }}</span>
         </div>
 
-        <form method="POST" action="{{ route('tenant.pos.parcels.intake') }}" style="display: flex; flex-direction: column; gap: 16px; flex-grow: 1;">
+        <form method="POST" action="{{ route('tenant.pos.parcels.intake') }}" data-mpesa-purpose="parcel_intake" style="display: flex; flex-direction: column; gap: 16px; flex-grow: 1;">
             @csrf
 
             {{-- Routing & Service Level --}}
@@ -37,7 +37,7 @@
             </div>
 
             {{-- Sender & Recipient --}}
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 14px; background: var(--bg-surface-secondary, #f8fafc); border-radius: 8px; border: 1px solid var(--border-color, #e2e8f0);">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 14px; background: transparent; border-radius: 8px; box-shadow: var(--shadow-sm);">
                 <div style="display: flex; flex-direction: column; gap: 10px;">
                     <strong style="font-size: 0.85rem; color: #1e40af;"><i class="bi bi-person-up"></i> SENDER DETAILS</strong>
                     <div>
@@ -76,7 +76,7 @@
             </div>
 
             {{-- Fee and Tender Section --}}
-            <div style="padding: 16px; background: var(--bg-surface-secondary, #f1f5f9); border-radius: 8px; border: 1px solid #cbd5e1; margin-top: auto;">
+            <div style="padding: 16px; background: transparent; border-radius: 8px; margin-top: auto; box-shadow: var(--shadow-sm);">
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: center;">
                     <div>
                         <label class="form-label" style="font-size: 0.85rem; font-weight: 700;">Shipping Fee (KES) *</label>
@@ -114,7 +114,7 @@
 
         <div style="overflow-y: auto; flex-grow: 1; display: flex; flex-direction: column; gap: 8px;">
             @forelse($recentParcels as $p)
-                <div style="padding: 10px; background: var(--bg-surface-secondary, #f8fafc); border: 1px solid var(--border-color, #e2e8f0); border-radius: 6px; font-size: 0.8rem;">
+                <div style="padding: 10px; background: transparent; border-radius: 6px; font-size: 0.8rem; box-shadow: var(--shadow-sm);">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
                         <strong style="color: #2563eb;">{{ $p->tracking_number }}</strong>
                         <span class="badge {{ $p->status === 'delivered' ? 'badge-success' : 'badge-warning' }}" style="font-size: 0.7rem;">

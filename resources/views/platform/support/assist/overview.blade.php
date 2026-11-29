@@ -18,9 +18,9 @@
     <div class="notice" role="alert">{{ session('notice') }}</div>
 @endif
 
-<div class="notice" style="background: #EAEEF3; border-color: #CBD5E1; color: var(--clr-green); margin-bottom: 24px;">
+<div class="notice" style="background: transparent; color: var(--clr-green); margin-bottom: 24px; box-shadow: var(--shadow-sm);">
     <strong>No-Impersonation Security Policy (Annex A 13.3):</strong>
-    BlePOS strictly forbids "Login as Tenant" or administrative impersonation. All support assistance is performed through audited telemetry, metadata counters, and diagnostic health checks.
+    SangoPOS strictly forbids "Login as Tenant" or administrative impersonation. All support assistance is performed through audited telemetry, metadata counters, and diagnostic health checks.
 </div>
 
 <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px;">
@@ -35,11 +35,11 @@
             </div>
 
             <div style="display: flex; gap: 16px; margin: 16px 0;">
-                <div style="background: #EAEEF3; border: 1px solid #CBD5E1; border-radius: 6px; padding: 12px 20px; text-align: center;">
+                <div style="background: transparent; border-radius: 6px; padding: 12px 20px; text-align: center; box-shadow: var(--shadow-sm);">
                     <div style="font-size: 20px; font-weight: bold; color: var(--clr-green);">{{ $integrity['pass_count'] }}</div>
                     <div style="font-size: 12px; color: var(--clr-green-hover);">Checks Passed</div>
                 </div>
-                <div style="background: {{ $integrity['fail_count'] > 0 ? '#EAEEF3' : 'var(--clr-grey-tint)' }}; border: 1px solid {{ $integrity['fail_count'] > 0 ? '#DC2626' : '#e2e8f0' }}; border-radius: 6px; padding: 12px 20px; text-align: center;">
+                <div style="background: transparent; border-radius: 6px; padding: 12px 20px; text-align: center; box-shadow: var(--shadow-sm);">
                     <div style="font-size: 20px; font-weight: bold; color: {{ $integrity['fail_count'] > 0 ? 'var(--clr-red)' : '#64748b' }};">{{ $integrity['fail_count'] }}</div>
                     <div style="font-size: 12px; color: {{ $integrity['fail_count'] > 0 ? '#b91c1c' : '#64748b' }};">Checks Failed</div>
                 </div>
@@ -58,7 +58,7 @@
                         <tr style="border-bottom: 1px solid #f1f5f9;">
                             <td style="padding: 10px 8px;"><strong>{{ strtoupper($area) }}</strong></td>
                             <td style="text-align: center; padding: 10px 8px;">
-                                <span class="badge" style="background: {{ $check['status'] === 'PASS' ? '#EAEEF3' : '#EAEEF3' }}; color: {{ $check['status'] === 'PASS' ? 'var(--clr-green)' : 'var(--clr-red)' }};">
+                                <span class="badge" style="background: transparent; color: {{ $check['status'] === 'PASS' ? 'var(--clr-green)' : 'var(--clr-red)' }}; box-shadow: var(--shadow-sm);">
                                     {{ $check['status'] }}
                                 </span>
                             </td>

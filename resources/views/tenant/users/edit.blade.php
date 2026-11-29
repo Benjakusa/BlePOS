@@ -67,7 +67,7 @@
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
                 @php $assignedRoleIds = old('role_ids', $user->roles->pluck('id')->toArray()); @endphp
                 @foreach($roles as $role)
-                    <label style="display: flex; align-items: flex-start; gap: 8px; padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 8px; cursor: pointer; background: #fff;">
+                    <label style="display: flex; align-items: flex-start; gap: 8px; padding: 10px 14px; border-radius: 8px; cursor: pointer; background: #fff; box-shadow: var(--shadow-sm);">
                         <input
                             type="checkbox"
                             name="role_ids[]"
@@ -100,7 +100,7 @@
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
                 @php $assignedShopIds = old('shop_ids', $user->shops->pluck('id')->toArray()); @endphp
                 @foreach($shops as $shop)
-                    <label style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 8px; cursor: pointer; background: #fff;">
+                    <label style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 8px; cursor: pointer; background: #fff; box-shadow: var(--shadow-sm);">
                         <input
                             type="checkbox"
                             name="shop_ids[]"

@@ -8,7 +8,7 @@
 
 {{-- QR Code --}}
 <div style="display:flex;justify-content:center;margin-bottom:20px;">
-    <div style="padding:12px;background:#ffffff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,0.1);border:1px solid #E2E8F0;display:inline-block;">
+    <div style="padding:12px;background:#ffffff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,0.1);display:inline-block;">
         <img class="qr" alt="TOTP enrollment QR code"
              src="data:image/svg+xml;base64,{{ $qrSvg }}"
              style="width:200px;height:200px;display:block;">

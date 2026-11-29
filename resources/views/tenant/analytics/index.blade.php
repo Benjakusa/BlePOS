@@ -100,7 +100,7 @@
                 @php
                     $mpesaPct = $metrics['total_paid'] > 0 ? round(($metrics['payments']['mpesa'] / $metrics['total_paid']) * 100, 1) : 0;
                 @endphp
-                <div style="height: 8px; width: 100%; background: var(--bg-surface-secondary, #e2e8f0); border-radius: 4px; overflow: hidden;">
+                <div style="height: 8px; width: 100%; background: transparent; border-radius: 4px; overflow: hidden; box-shadow: var(--shadow-sm);">
                     <div style="height: 100%; width: {{ $mpesaPct }}%; background: #10b981;"></div>
                 </div>
                 <div style="font-size: 0.75rem; color: var(--text-muted); text-align: right; margin-top: 2px;">{{ $mpesaPct }}% of total collections</div>
@@ -114,7 +114,7 @@
                 @php
                     $cashPct = $metrics['total_paid'] > 0 ? round(($metrics['payments']['cash'] / $metrics['total_paid']) * 100, 1) : 0;
                 @endphp
-                <div style="height: 8px; width: 100%; background: var(--bg-surface-secondary, #e2e8f0); border-radius: 4px; overflow: hidden;">
+                <div style="height: 8px; width: 100%; background: transparent; border-radius: 4px; overflow: hidden; box-shadow: var(--shadow-sm);">
                     <div style="height: 100%; width: {{ $cashPct }}%; background: #3b82f6;"></div>
                 </div>
                 <div style="font-size: 0.75rem; color: var(--text-muted); text-align: right; margin-top: 2px;">{{ $cashPct }}% of total collections</div>
@@ -128,7 +128,7 @@
                 @php
                     $cardPct = $metrics['total_paid'] > 0 ? round(($metrics['payments']['card'] / $metrics['total_paid']) * 100, 1) : 0;
                 @endphp
-                <div style="height: 8px; width: 100%; background: var(--bg-surface-secondary, #e2e8f0); border-radius: 4px; overflow: hidden;">
+                <div style="height: 8px; width: 100%; background: transparent; border-radius: 4px; overflow: hidden; box-shadow: var(--shadow-sm);">
                     <div style="height: 100%; width: {{ $cardPct }}%; background: #f59e0b;"></div>
                 </div>
             </div>
@@ -142,7 +142,7 @@
                 @php
                     $creditPct = $metrics['total_paid'] > 0 ? round(($metrics['payments']['credit'] / $metrics['total_paid']) * 100, 1) : 0;
                 @endphp
-                <div style="height: 8px; width: 100%; background: var(--bg-surface-secondary, #e2e8f0); border-radius: 4px; overflow: hidden;">
+                <div style="height: 8px; width: 100%; background: transparent; border-radius: 4px; overflow: hidden; box-shadow: var(--shadow-sm);">
                     <div style="height: 100%; width: {{ $creditPct }}%; background: #ef4444;"></div>
                 </div>
             </div>
@@ -160,7 +160,7 @@
         @else
             <div style="display: flex; flex-direction: column; gap: 14px;">
                 @if(isset($metrics['industry_stats']['parcels']))
-                    <div style="padding: 12px; background: var(--bg-surface-secondary, #f8fafc); border-radius: 6px;">
+                    <div style="padding: 12px; background: transparent; border-radius: 6px; box-shadow: var(--shadow-sm);">
                         <strong style="display: block; font-size: 0.875rem; margin-bottom: 6px;"><i class="bi bi-box-seam"></i> Parcel Logistics</strong>
                         <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; font-size: 0.8rem; text-align: center;">
                             <div><div class="muted">Total</div><strong>{{ $metrics['industry_stats']['parcels']['total_received'] }}</strong></div>
@@ -172,7 +172,7 @@
                 @endif
 
                 @if(isset($metrics['industry_stats']['gym']))
-                    <div style="padding: 12px; background: var(--bg-surface-secondary, #f8fafc); border-radius: 6px;">
+                    <div style="padding: 12px; background: transparent; border-radius: 6px; box-shadow: var(--shadow-sm);">
                         <strong style="display: block; font-size: 0.875rem; margin-bottom: 6px;"><i class="bi bi-activity"></i> Gym & Fitness Club</strong>
                         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 0.8rem; text-align: center;">
                             <div><div class="muted">Members</div><strong>{{ $metrics['industry_stats']['gym']['total_members'] }}</strong></div>
@@ -183,7 +183,7 @@
                 @endif
 
                 @if(isset($metrics['industry_stats']['fleet']))
-                    <div style="padding: 12px; background: var(--bg-surface-secondary, #f8fafc); border-radius: 6px;">
+                    <div style="padding: 12px; background: transparent; border-radius: 6px; box-shadow: var(--shadow-sm);">
                         <strong style="display: block; font-size: 0.875rem; margin-bottom: 6px;"><i class="bi bi-car-front"></i> Car Hire & Fleet</strong>
                         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 0.8rem; text-align: center;">
                             <div><div class="muted">Total Fleet</div><strong>{{ $metrics['industry_stats']['fleet']['total_vehicles'] }}</strong></div>
@@ -194,7 +194,7 @@
                 @endif
 
                 @if(isset($metrics['industry_stats']['garage']))
-                    <div style="padding: 12px; background: var(--bg-surface-secondary, #f8fafc); border-radius: 6px;">
+                    <div style="padding: 12px; background: transparent; border-radius: 6px; box-shadow: var(--shadow-sm);">
                         <strong style="display: block; font-size: 0.875rem; margin-bottom: 6px;"><i class="bi bi-tools"></i> Auto Garage Repair</strong>
                         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 0.8rem; text-align: center;">
                             <div><div class="muted">Total Jobs</div><strong>{{ $metrics['industry_stats']['garage']['total_jobs'] }}</strong></div>
@@ -308,7 +308,7 @@
                         <td style="text-align: center;">{{ $day['count'] }}</td>
                         <td style="text-align: right; font-weight: 600;">KES {{ number_format($day['total'], 2) }}</td>
                         <td style="width: 35%;">
-                            <div style="height: 10px; width: 100%; background: var(--bg-surface-secondary, #e2e8f0); border-radius: 4px; overflow: hidden;">
+                            <div style="height: 10px; width: 100%; background: transparent; border-radius: 4px; overflow: hidden; box-shadow: var(--shadow-sm);">
                                 <div style="height: 100%; width: {{ $dayPct }}%; background: var(--primary, #3b82f6);"></div>
                             </div>
                         </td>

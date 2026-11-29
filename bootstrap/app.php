@@ -18,6 +18,7 @@ use App\Http\Middleware\ResolveTenantContext;
 use App\Http\Middleware\ResolveTenantForRouteBinding;
 use App\Http\Middleware\StartBleposSession;
 use App\Http\Middleware\TrackPlatformSession;
+use App\Http\Middleware\WebSecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -34,6 +35,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(replace: [
             StartSession::class => StartBleposSession::class,
+        ]);
+        $middleware->web(append: [
+            WebSecurityHeaders::class,
         ]);
         $middleware->insertBeforeInGroup('web', SubstituteBindings::class, ResolveTenantForRouteBinding::class);
         $middleware->trustProxies(
@@ -54,6 +58,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return route('platform.login');
         });
+        $middleware->validateCsrfTokens(except: [
+            "api/mpesa/callback/*",
+        ]);
+
         $middleware->alias([
             'platform.mfa' => EnsurePlatformMfa::class,
             'platform.session' => TrackPlatformSession::class,
@@ -68,6 +76,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.activity' => RecordTenantActivity::class,
             'shop.isolate' => EnforceShopIsolation::class,
             'tenant.permission' => EnsureTenantPermission::class,
+            'tenant.step-up' => \App\Http\Middleware\EnsureTenantStepUp::class,
             'tenant.industry' => EnsureTenantIndustry::class,
             'tenant.mfa' => EnsureTenantMfa::class,
             'module.enabled' => EnsureModuleEnabled::class,

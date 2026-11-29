@@ -38,13 +38,13 @@
     <article class="invoice-paper">
         <div class="invoice-watermark {{ $invoice->isPaid() ? 'invoice-watermark-paid' : 'invoice-watermark-unpaid' }}" aria-label="{{ $invoice->isPaid() ? 'Paid' : 'Not paid' }} status watermark">{{ $invoice->isPaid() ? 'PAID' : 'NOT PAID' }}</div>
         <header class="invoice-top">
-            <div class="invoice-brand-lockup"><x-brand-mark class="invoice-brand-mark" /><div class="invoice-brand">Ble POS<small>A product of Lakenode Technologies</small></div></div>
+            <div class="invoice-brand-lockup"><x-brand-mark class="invoice-brand-mark" :force-light="true" /><div class="invoice-brand"><x-brand-name :force-light="true" /><small>A product of Lakenode Technologies</small></div></div>
             <div class="invoice-heading"><h1>INVOICE</h1><div class="invoice-number">{{ $invoice->invoice_number }}</div></div>
         </header>
         <div class="invoice-body">
             <div class="invoice-parties">
                 <div class="invoice-party"><div class="invoice-label">Billed to</div><strong>{{ $tenant->name }}</strong><p>{{ $tenant->owner_email }}@if($tenant->owner_phone)<br>{{ $tenant->owner_phone }}@endif</p></div>
-                <div class="invoice-party"><div class="invoice-label">From</div><strong>Lakenode Technologies</strong><p>Ble POS<br>P.O Box 111-40100 Kisumu<br>0722839617</p></div>
+                <div class="invoice-party"><div class="invoice-label">From</div><strong>Lakenode Technologies</strong><p>SangoPOS<br>P.O Box 111-40100 Kisumu<br>0722839617</p></div>
             </div>
             <div class="invoice-facts">
                 <div class="invoice-fact"><span>Invoice date</span><strong>{{ $invoice->issued_at?->format('d M Y') ?? $invoice->created_at?->format('d M Y') }}</strong></div>
@@ -70,7 +70,7 @@
             </div>
             @if($invoice->notes)<div class="invoice-note"><strong>Note</strong><br>{{ $invoice->notes }}</div>@endif
         </div>
-        <footer class="invoice-bottom"><span>Thank you for choosing Ble POS.</span><span>Lakenode Technologies · P.O Box 111-40100 Kisumu · 0722839617</span></footer>
+        <footer class="invoice-bottom"><span>Thank you for choosing SangoPOS.</span><span>Lakenode Technologies · P.O Box 111-40100 Kisumu · 0722839617</span></footer>
     </article>
 
     @if(! $invoice->isPaid() && ! in_array($invoice->status, ['voided', 'cancelled'], true))

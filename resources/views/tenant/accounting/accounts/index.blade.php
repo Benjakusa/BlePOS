@@ -61,7 +61,7 @@
                     @forelse($accounts as $account)
                         <tr>
                             <td title="{{ $account->code }}">
-                                <code style="background: var(--clr-grey-tint); padding: 3px 6px; border-radius: var(--radius-sm); font-size: 12px;">{{ $account->code }}</code>
+                                <code style="background: transparent; padding: 3px 6px; border-radius: var(--radius-sm); font-size: 12px; box-shadow: var(--shadow-sm);">{{ $account->code }}</code>
                             </td>
                             <td title="{{ $account->name }}">
                                 <strong>{{ $account->name }}</strong>

@@ -76,7 +76,7 @@
                                 @endif
                             </td>
                             <td title="{{ $product->sku }}">
-                                <code style="background: var(--clr-grey-tint); padding: 3px 6px; border-radius: var(--radius-sm); font-size: 12px;">{{ $product->sku }}</code>
+                                <code style="background: transparent; padding: 3px 6px; border-radius: var(--radius-sm); font-size: 12px; box-shadow: var(--shadow-sm);">{{ $product->sku }}</code>
                             </td>
                             <td title="{{ $product->barcode ?: '—' }}">{{ $product->barcode ?: '—' }}</td>
                             <td title="{{ $product->category?->name ?? '—' }}">{{ $product->category?->name ?? '—' }}</td>

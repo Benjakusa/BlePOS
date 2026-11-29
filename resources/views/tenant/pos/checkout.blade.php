@@ -48,7 +48,7 @@
     .category-filter { position: relative; }
     .category-filter.is-open { z-index: 1000 !important; }
     .category-filter-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; white-space: nowrap; }
-    .category-filter-menu { display: none; position: absolute; z-index: 99999 !important; top: calc(100% + 6px); right: 0; width: min(280px, 85vw); max-height: 320px; overflow-y: auto; padding: 6px; border-radius: 12px; border: 1px solid var(--clr-border); background: var(--clr-surface); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.18), 0 4px 12px rgba(0, 0, 0, 0.08); }
+    .category-filter-menu { display: none; position: absolute; z-index: 99999 !important; top: calc(100% + 6px); right: 0; width: min(280px, 85vw); max-height: 320px; overflow-y: auto; padding: 6px; border-radius: 12px; border: none; background: var(--clr-surface); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.18), 0 4px 12px rgba(0, 0, 0, 0.08); }
     .category-filter.is-open .category-filter-menu { display: grid; gap: 2px; }
     .cat-pill {
         display: flex;
@@ -66,7 +66,7 @@
         font-weight: 600;
         cursor: pointer;
     }
-    .cat-pill:hover { background: var(--clr-grey-tint); }
+    .cat-pill:hover { background: transparent; box-shadow: var(--shadow-sm); }
     .cat-pill.active { color: var(--clr-green); }
     .product-cards-grid {
         display: grid;
@@ -83,10 +83,11 @@
         scrollbar-color: var(--clr-border) var(--clr-grey-tint);
     }
     .product-card-btn {
-        border: 1px solid var(--clr-border);
+        border: none;
         border-radius: 10px;
         padding: 5px;
         background: var(--clr-surface);
+        box-shadow: var(--shadow-sm);
         cursor: pointer;
         text-align: left;
         display: flex;
@@ -98,11 +99,10 @@
         min-height: 120px;
         box-sizing: border-box;
         overflow: hidden;
-        transition: border-color var(--dur-fast), box-shadow var(--dur-fast), transform var(--dur-fast);
+        transition: box-shadow var(--dur-fast), transform var(--dur-fast);
     }
     .product-card-btn:hover {
-        border-color: var(--clr-green);
-        box-shadow: var(--shadow-sm);
+        box-shadow: var(--shadow-md);
         transform: translateY(-1px);
     }
     .product-card-thumb {
@@ -182,8 +182,8 @@
     }
     .totals-line { display: flex; justify-content: space-between; padding: 5px 0; font-size: 13.5px; }
     .totals-grand { font-size: 18px; font-weight: 700; color: var(--clr-green, #16a34a); border-top: 2px dashed var(--clr-border, #cbd5e1); padding-top: 10px; margin-top: 8px; }
-    .qty-btn { width: 28px; height: 28px; border: 1px solid var(--clr-border, #cbd5e1); background: var(--clr-grey-tint, #eaedf2); border-radius: var(--radius-sm, 6px); cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
-    .qty-btn:hover { background: #cbd5e1; }
+    .qty-btn { width: 28px; height: 28px; border: none; background: transparent; box-shadow: var(--shadow-sm); border-radius: var(--radius-sm, 6px); cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+    .qty-btn:hover { background: transparent; box-shadow: var(--shadow-md); }
     .modal-overlay { display: none; position: fixed; inset: 0; z-index: 999; align-items: center; justify-content: center; }
     .modal-box { background: var(--clr-surface, #fff); border-radius: var(--radius-card, 12px); padding: 24px; width: 100%; max-width: 480px; box-shadow: var(--shadow-lg); }
 
@@ -391,7 +391,7 @@
     <div class="modal-box" role="dialog" aria-modal="true" aria-label="Complete payment" tabindex="-1">
         <h2 style="font-size: 18px; margin-bottom: 14px; color: var(--clr-text);">Complete Sale Payment</h2>
 
-        <div style="background: var(--clr-grey-tint); padding: 12px; border-radius: var(--radius-md); margin-bottom: 16px; text-align: center;">
+        <div style="background: transparent; padding: 12px; border-radius: var(--radius-md); margin-bottom: 16px; text-align: center; box-shadow: var(--shadow-sm);">
             <span class="muted" style="font-size: 12.5px;">Total Amount Due</span>
             <div id="modal-due" style="font-size: 24px; font-weight: 700; color: var(--clr-green); margin-top: 4px;">KES 0.00</div>
         </div>
@@ -406,7 +406,7 @@
             <x-input type="number" step="0.01" id="tender-amount" name="amount" label="Tendered Amount (KES)" value="" />
 
             {{-- M-Pesa STK Push Box --}}
-            <div id="mpesa-stk-box" style="display: none; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 12px; flex-direction: column; gap: 10px;">
+            <div id="mpesa-stk-box" style="display: none; background: transparent; box-shadow: var(--shadow-sm); border-radius: 10px; padding: 12px; flex-direction: column; gap: 10px;">
                 <div style="display: flex; gap: 8px; align-items: center;">
                     <div style="flex: 1;">
                         <x-input type="tel" id="mpesa-phone" name="mpesa_phone" label="Customer M-Pesa Phone (e.g. 0712345678)" />
@@ -423,7 +423,7 @@
                 <x-input type="text" id="payment-ref" name="reference" label="M-Pesa Receipt / Checkout Ref" placeholder="e.g. QDF8912KLM" />
             </div>
 
-            <div class="totals-line" id="change-line" style="display: flex; padding: 10px 14px; background: var(--clr-grey-tint); border-radius: var(--radius-md);">
+            <div class="totals-line" id="change-line" style="display: flex; padding: 10px 14px; background: transparent; border-radius: var(--radius-md); box-shadow: var(--shadow-sm);">
                 <span class="muted">Change Due:</span>
                 <strong id="modal-change" class="text-blue" style="font-size: 16px;">KES 0.00</strong>
             </div>
@@ -829,7 +829,8 @@
                 body: JSON.stringify(buildMpesaCheckoutPayload(phone))
             });
             const data = await res.json();
-            stkStatus.style.background = data.success ? '#dcfce7' : '#fee2e2';
+            stkStatus.style.background = 'transparent';
+            stkStatus.style.boxShadow = 'var(--shadow-sm)';
             stkStatus.style.color = data.success ? '#166534' : '#991b1b';
             stkStatus.textContent = data.customer_message || (data.success ? 'STK Push sent!' : 'STK Push failed.');
             if (data.success && data.transaction_id) {
@@ -839,7 +840,8 @@
                 sendStkBtn.disabled = false;
             }
         } catch (e) {
-            stkStatus.style.background = '#fee2e2';
+            stkStatus.style.background = 'transparent';
+            stkStatus.style.boxShadow = '0 4px 14px rgba(220, 38, 38, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06)';
             stkStatus.style.color = '#991b1b';
             stkStatus.textContent = 'Network error sending STK Push.';
         } finally {
@@ -905,6 +907,127 @@
     });
 
     fetchCatalog();
+</script>
+@endif
+@endpush
+
+@push('scripts')
+@if($mode !== 'retail')
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
+(function () {
+    const startUrl = @json(route('tenant.pos.mpesa.module-stk-push'));
+    const statusTemplate = @json(route('tenant.pos.mpesa.status', ['transaction' => '__TRANSACTION__']));
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+    document.querySelectorAll('form[data-mpesa-purpose]').forEach(function (form) {
+        const method = form.querySelector('[name="payment_method"], [name="method"]');
+        const submitButton = form.querySelector('button[type="submit"], input[type="submit"]');
+        if (!method || !submitButton) return;
+
+        const panel = document.createElement('div');
+        panel.hidden = true;
+        panel.style.cssText = 'display:none; margin-top:12px; padding:14px; border-radius:8px; background:transparent; box-shadow: var(--shadow-sm);';
+        panel.innerHTML = '<label style="display:block;font-weight:600;margin-bottom:6px">M-Pesa phone number</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="tel" name="stk_phone" autocomplete="tel" placeholder="0712345678" style="flex:1;min-width:180px"/><button type="button" class="btn btn-primary">Send STK Push</button></div><p data-stk-status role="status" aria-live="polite" style="display:none;margin:8px 0 0;font-size:13px"></p>';
+        form.appendChild(panel);
+
+        const phoneInput = panel.querySelector('[name="stk_phone"]');
+        const sendButton = panel.querySelector('button');
+        const status = panel.querySelector('[data-stk-status]');
+        let confirmedTransactionId = '';
+        let active = false;
+
+        function showStatus(message, color) {
+            status.textContent = message;
+            status.style.display = 'block';
+            status.style.color = color || '#334155';
+        }
+
+        function syncPaymentControls() {
+            const isMpesa = method.value === 'mpesa';
+            panel.hidden = !isMpesa;
+            panel.style.display = isMpesa ? 'block' : 'none';
+            submitButton.disabled = isMpesa;
+            submitButton.title = isMpesa ? 'Send and confirm the M-Pesa payment before issuing the receipt.' : '';
+        }
+
+        method.addEventListener('change', syncPaymentControls);
+        syncPaymentControls();
+
+        form.addEventListener('submit', function (event) {
+            if (method.value !== 'mpesa' || confirmedTransactionId) return;
+            event.preventDefault();
+            showStatus('Use Send STK Push and wait for payment confirmation before issuing the receipt.', '#92400e');
+        });
+
+        async function waitForConfirmation(transactionId) {
+            const statusUrl = statusTemplate.replace('__TRANSACTION__', encodeURIComponent(transactionId));
+            const deadline = Date.now() + 5 * 60 * 1000;
+            while (Date.now() < deadline) {
+                await new Promise(resolve => setTimeout(resolve, 2000));
+                const response = await fetch(statusUrl, { headers: { 'Accept': 'application/json' } });
+                if (!response.ok) continue;
+                const result = await response.json();
+                if (result.transaction_status === 'confirmed') return true;
+                if (['failed', 'timed_out'].includes(result.transaction_status)) {
+                    showStatus('M-Pesa payment did not complete. You can send a new prompt.', '#991b1b');
+                    return false;
+                }
+            }
+            showStatus('Still waiting for Safaricom. Check the phone before retrying.', '#92400e');
+            return false;
+        }
+
+        sendButton.addEventListener('click', async function () {
+            if (active || !form.reportValidity()) return;
+            const phone = phoneInput.value.trim();
+            if (!phone) {
+                phoneInput.focus();
+                showStatus('Enter the phone that should receive the M-Pesa prompt.', '#991b1b');
+                return;
+            }
+
+            const payload = Object.fromEntries(new FormData(form).entries());
+            delete payload.stk_phone;
+            delete payload.mpesa_transaction_id;
+            active = true;
+            sendButton.disabled = true;
+            showStatus('Sending the STK prompt…');
+
+            try {
+                const response = await fetch(startUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                    body: JSON.stringify({ operation: form.dataset.mpesaPurpose, phone_number: phone, payload })
+                });
+                const result = await response.json();
+                if (!response.ok || !result.success || !result.transaction_id) {
+                    showStatus(result.message || result.customer_message || 'M-Pesa request could not be started.', '#991b1b');
+                    return;
+                }
+
+                showStatus(`Prompt for KES ${result.amount} sent. Waiting for approval on the phone…`);
+                if (!await waitForConfirmation(result.transaction_id)) return;
+
+                confirmedTransactionId = String(result.transaction_id);
+                let transactionInput = form.querySelector('[name="mpesa_transaction_id"]');
+                if (!transactionInput) {
+                    transactionInput = document.createElement('input');
+                    transactionInput.type = 'hidden';
+                    transactionInput.name = 'mpesa_transaction_id';
+                    form.appendChild(transactionInput);
+                }
+                transactionInput.value = confirmedTransactionId;
+                showStatus('Payment confirmed. Issuing the receipt…', '#166534');
+                form.requestSubmit();
+            } catch (error) {
+                showStatus('Could not check M-Pesa status. Check the payment before retrying.', '#991b1b');
+            } finally {
+                active = false;
+                if (!confirmedTransactionId) sendButton.disabled = false;
+            }
+        });
+    });
+})();
 </script>
 @endif
 @endpush

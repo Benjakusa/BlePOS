@@ -3,8 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>BlePOS · Multi-Tenant Point of Sale SaaS</title>
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}" data-theme-favicon data-light-href="{{ asset('favicon-light.svg') }}" data-dark-href="{{ asset('favicon-dark.svg') }}">
+    <title>SangoPOS · Multi-Tenant Point of Sale SaaS</title>
+    <link rel="icon" type="image/png" href="{{ asset('Assets/Logo blue.png') }}" data-theme-favicon data-light-href="{{ asset('Assets/Logo blue.png') }}" data-dark-href="{{ asset('Assets/Logo white.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         .hero-section {
@@ -18,7 +18,9 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 24px clamp(16px, 5vw, 64px);
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 20px clamp(16px, 5vw, 64px);
             background: var(--clr-surface);
             box-shadow: var(--shadow-sm);
         }
@@ -45,7 +47,7 @@
                 <x-brand-mark />
             </div>
             <div>
-                <strong style="font-size: 18px; color: var(--clr-text); display: block; letter-spacing: -0.3px;">BlePOS</strong>
+                <strong style="font-size: 18px; color: var(--clr-text); display: block; letter-spacing: -0.3px;"><x-brand-name /></strong>
                 <span class="muted" style="font-size: 11px;">Point of Sale &amp; Enterprise Retail SaaS</span>
             </div>
         </div>
@@ -64,9 +66,9 @@
 
     <!-- Main Hero -->
     <main class="hero-body">
-        <div style="display: inline-flex; align-items: center; gap: 8px; background: var(--clr-grey-tint); padding: 6px 14px; border-radius: var(--radius-badge); margin-bottom: 20px;">
+        <div style="display: inline-flex; align-items: center; gap: 8px; background: transparent; padding: 6px 14px; border-radius: var(--radius-badge); margin-bottom: 20px; box-shadow: var(--shadow-sm);">
             <span class="status-dot pulse"></span>
-            <span style="font-size: 12px; font-weight: 600; color: var(--clr-text);">BlePOS SaaS Platform Active</span>
+            <span style="font-size: 12px; font-weight: 600; color: var(--clr-text);">SangoPOS SaaS Platform Active</span>
         </div>
 
         <h1 style="font-size: clamp(32px, 5vw, 48px); font-weight: 700; color: var(--clr-text); line-height: 1.15; letter-spacing: -1px; margin-bottom: 16px;">
@@ -134,7 +136,7 @@
 
     <!-- Footer -->
     <footer style="padding: 24px; text-align: center; border-top: 1px solid var(--clr-header-tint); background: var(--clr-surface); font-size: 13px;" class="muted">
-        <div>&copy; {{ date('Y') }} BlePOS SaaS Platform. All rights reserved.</div>
+        <div>&copy; {{ date('Y') }} SangoPOS SaaS Platform. All rights reserved.</div>
     </footer>
 </body>
 </html>

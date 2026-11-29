@@ -95,9 +95,18 @@ class MpesaCredentialVaultTest extends TestCase
         $indexResponse = $this->actingAs($owner, 'web')->get(route('tenant.mpesa.index'));
         $indexResponse->assertStatus(200);
         $indexResponse->assertDontSee($plainSecret);
-        $indexResponse->assertSee('••••9999');
+        $indexResponse->assertDontSee('9999');
+        $indexResponse->assertSee('••••••••••••••••');
+        $indexResponse->assertSee('Encrypted');
 
         $credential = MpesaCredential::where('shortcode', '174399')->firstOrFail();
+
+        $editResponse = $this->actingAs($owner, 'web')->get(route('tenant.mpesa.edit', $credential));
+        $editResponse->assertStatus(200);
+        $editResponse->assertDontSee($plainSecret);
+        $editResponse->assertDontSee('9999');
+        $editResponse->assertSee('Encrypted');
+
         $array = $credential->toArray();
         $this->assertArrayNotHasKey('consumer_secret', $array);
         $this->assertArrayNotHasKey('consumer_key', $array);

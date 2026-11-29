@@ -131,7 +131,7 @@
                     </strong>
                 </div>
                 @if($shift->closing_notes)
-                    <div style="margin-top: 8px; background: var(--clr-grey-tint); padding: 10px; border-radius: 4px; font-family: Helvetica, Arial, sans-serif;">
+                    <div style="margin-top: 8px; background: transparent; padding: 10px; border-radius: 4px; font-family: Helvetica, Arial, sans-serif; box-shadow: var(--shadow-sm);">
                         {{ $shift->closing_notes }}
                     </div>
                 @endif

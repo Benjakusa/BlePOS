@@ -445,7 +445,7 @@ class ModuleCatalogueSeeder extends Seeder
                 'slug' => 'gym-fitness',
                 'name' => 'Gym & Fitness Studio',
                 'description' => 'Member subscriptions, freezes, class capacity waitlists, check-in gating, and trainer commissions.',
-                'default_modules' => ['mod-pos', 'mod-products', 'mod-cash', 'mod-staff', 'mod-customers', 'gym', 'gym.classes', 'mod-mpesa'],
+                'default_modules' => ['mod-pos', 'mod-cash', 'mod-staff', 'mod-customers', 'gym', 'gym.classes', 'mod-mpesa'],
                 'tax_rates' => [16.0],
                 'default_roles' => ['Front Desk', 'Trainer', 'Gym Manager'],
             ],

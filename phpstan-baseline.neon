@@ -1,0 +1,1381 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Console/Commands/ExpirePlatformApprovals.php
+
+		-
+			message: '#^Cannot call method toISOString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Console/Commands/ExpirePlatformApprovals.php
+
+		-
+			message: '#^Cannot call method lte\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Console/Commands/ReleaseReusableProductStock.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Http/Controllers/MpesaCallbackController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>sale_number" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/MpesaCallbackController.php
+
+		-
+			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, App\\Models\\PlatformUser\|App\\Models\\User\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/NotificationCenterController.php
+
+		-
+			message: '#^Cannot call method isFuture\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Platform/AuthController.php
+
+		-
+			message: '#^Empty array passed to foreach\.$#'
+			identifier: foreach.emptyArray
+			count: 1
+			path: app/Http/Controllers/Platform/MfaController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>recovery_code_hashes" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Platform/MfaController.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\PlatformUser\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Http/Controllers/Platform/PlatformAnnouncementController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$session_identifier\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformApprovalController.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 3
+			path: app/Http/Controllers/Platform/PlatformApprovalController.php
+
+		-
+			message: '#^Offset ''platform_role_id'' does not exist on string\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformApprovalController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$action\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformAuditController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$actor\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformAuditController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$details\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformAuditController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$entry_hash\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformAuditController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformAuditController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$occurred_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformAuditController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$previous_hash\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformAuditController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$target_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformAuditController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$target_type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformAuditController.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\PlatformUser\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformDunningController.php
+
+		-
+			message: '#^Parameter \#1 \$items of method Illuminate\\Support\\Collection\<int,string\>\:\:intersect\(\) expects Illuminate\\Contracts\\Support\\Arrayable\<0, string\>\|iterable\<0, string\>, Illuminate\\Support\\Collection\<int, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformIndustryTemplateController.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\PlatformUser\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 5
+			path: app/Http/Controllers/Platform/PlatformInfrastructureController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformInvoiceController.php
+
+		-
+			message: '#^Parameter \$subscription of method App\\Services\\PlatformBillingService\:\:generateInvoice\(\) expects App\\Models\\Subscription\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformInvoiceController.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\PlatformUser\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 5
+			path: app/Http/Controllers/Platform/PlatformInvoiceController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$environment\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformMpesaController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformMpesaController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$owner_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformMpesaController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$owner_type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformMpesaController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$shortcode\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformMpesaController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>environment" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformMpesaController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>owner_type" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformMpesaController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>shortcode" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformMpesaController.php
+
+		-
+			message: '#^Variable \$changedFields might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformMpesaController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$session_identifier\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformPasswordResetController.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\PlatformUser\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 3
+			path: app/Http/Controllers/Platform/PlatformPlanController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$session_identifier\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformRoleController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:notify\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformRoleController.php
+
+		-
+			message: '#^Parameter \#1 \$user of method App\\Http\\Controllers\\Platform\\PlatformRoleController\:\:revokeUserSessions\(\) expects App\\Models\\PlatformUser, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformRoleController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$session_identifier\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformSessionController.php
+
+		-
+			message: '#^Parameter \#1 \$boolean of function abort_if expects bool, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformSessionController.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\PlatformUser\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Http/Controllers/Platform/PlatformSubscriptionController.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\PlatformUser\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformSupportAssistController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformSupportCaseController.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\PlatformUser\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 4
+			path: app/Http/Controllers/Platform/PlatformSupportCaseController.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\PlatformUser\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Http/Controllers/Platform/PlatformTenantModuleController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$session_identifier\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Platform/PlatformUserController.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Http/Controllers/Platform/PlatformUserController.php
+
+		-
+			message: '#^Cannot call method toISOString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Http/Controllers/Platform/PlatformUserController.php
+
+		-
+			message: '#^Parameter \#2 \$expiration of static method Illuminate\\Support\\Facades\\URL\:\:temporarySignedRoute\(\) expects DateInterval\|DateTimeInterface\|int, string given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/Platform/PlatformUserController.php
+
+		-
+			message: '#^Parameter \#2 \$expiresAt of class App\\Mail\\PlatformInvitationMail constructor expects Illuminate\\Support\\Carbon, string given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/Platform/PlatformUserController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Tenant/Accounting/AccountingReportController.php
+
+		-
+			message: '#^Call to an undefined static method App\\Services\\TenantContext\:\:getShopId\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 2
+			path: app/Http/Controllers/Tenant/Agrovet/AgrovetController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model&object\{pivot\: Illuminate\\Database\\Eloquent\\Relations\\Pivot\}\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Tenant/Auth/TenantAuthController.php
+
+		-
+			message: '#^Empty array passed to foreach\.$#'
+			identifier: foreach.emptyArray
+			count: 1
+			path: app/Http/Controllers/Tenant/Auth/TenantMfaController.php
+
+		-
+			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, App\\Models\\PlatformUser\|App\\Models\\User\|null given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/Tenant/Auth/TenantMfaController.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\PlatformUser\|App\\Models\\User\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Http/Controllers/Tenant/Auth/TenantStepUpController.php
+
+		-
+			message: '#^Property App\\Models\\CashierShift\:\:\$actual_cash \(float\|null\) does not accept string\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Http/Controllers/Tenant/CashierShiftController.php
+
+		-
+			message: '#^Property App\\Models\\CashierShift\:\:\$cash_in \(float\) does not accept string\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Http/Controllers/Tenant/CashierShiftController.php
+
+		-
+			message: '#^Property App\\Models\\CashierShift\:\:\$cash_out \(float\) does not accept string\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Http/Controllers/Tenant/CashierShiftController.php
+
+		-
+			message: '#^Property App\\Models\\CashierShift\:\:\$expected_cash \(float\) does not accept string\.$#'
+			identifier: assign.propertyType
+			count: 2
+			path: app/Http/Controllers/Tenant/CashierShiftController.php
+
+		-
+			message: '#^Property App\\Models\\CashierShift\:\:\$variance \(float\|null\) does not accept string\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Http/Controllers/Tenant/CashierShiftController.php
+
+		-
+			message: '#^Call to an undefined static method App\\Services\\TenantContext\:\:getShopId\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 1
+			path: app/Http/Controllers/Tenant/Fleet/FleetController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$grand_total\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Tenant/Garage/GarageController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_approved\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Tenant/Garage/GarageController.php
+
+		-
+			message: '#^Call to an undefined static method App\\Services\\TenantContext\:\:getShopId\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 1
+			path: app/Http/Controllers/Tenant/Garage/GarageController.php
+
+		-
+			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Tenant/Garage/GarageController.php
+
+		-
+			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Tenant/Garage/GarageController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>grand_total" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Http/Controllers/Tenant/Garage/GarageController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$billing_cycle\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Tenant/Gym/GymController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$session_credits\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Tenant/Gym/GymController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$receipt_number\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Tenant/PosController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$total_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Tenant/PosController.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 2
+			path: app/Http/Controllers/Tenant/PosController.php
+
+		-
+			message: '#^If condition is always false\.$#'
+			identifier: if.alwaysFalse
+			count: 1
+			path: app/Http/Controllers/Tenant/PosController.php
+
+		-
+			message: '#^Match expression does not handle remaining value\: mixed$#'
+			identifier: match.unhandled
+			count: 1
+			path: app/Http/Controllers/Tenant/PosController.php
+
+		-
+			message: '#^Negated boolean expression is always true\.$#'
+			identifier: booleanNot.alwaysTrue
+			count: 1
+			path: app/Http/Controllers/Tenant/PosController.php
+
+		-
+			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, int\<0, max\>\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Tenant/PosController.php
+
+		-
+			message: '#^Property App\\Models\\CashierShift\:\:\$cash_sales \(float\) does not accept string\.$#'
+			identifier: assign.propertyType
+			count: 5
+			path: app/Http/Controllers/Tenant/PosController.php
+
+		-
+			message: '#^Property App\\Models\\CashierShift\:\:\$expected_cash \(float\) does not accept string\.$#'
+			identifier: assign.propertyType
+			count: 5
+			path: app/Http/Controllers/Tenant/PosController.php
+
+		-
+			message: '#^Property App\\Models\\CashierShift\:\:\$mpesa_sales \(float\) does not accept string\.$#'
+			identifier: assign.propertyType
+			count: 5
+			path: app/Http/Controllers/Tenant/PosController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>provider_receipt" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 4
+			path: app/Http/Controllers/Tenant/PosController.php
+
+		-
+			message: '#^Call to an undefined static method App\\Services\\TenantContext\:\:getShopId\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 1
+			path: app/Http/Controllers/Tenant/Printing/PrintingController.php
+
+		-
+			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, App\\Models\\PrintQuote\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Tenant/Printing/PrintingController.php
+
+		-
+			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Tenant/Printing/PrintingController.php
+
+		-
+			message: '#^Parameter \#2 \$amount of method Illuminate\\Database\\Eloquent\\Builder\<App\\Models\\PrintMaterial\>\:\:decrement\(\) expects float\|int, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Tenant/Printing/PrintingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Tenant/ProductController.php
+
+		-
+			message: '#^Offset ''is_controlled…'' on string\|null on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Http/Controllers/Tenant/ProductController.php
+
+		-
+			message: '#^Offset ''requires…'' on string\|null on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Http/Controllers/Tenant/ProductController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Product\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Tenant/ProductController.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between Illuminate\\Support\\Stringable and ''active'' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Http/Controllers/Tenant/ProductController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Tenant/ProductController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$sales_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Tenant/TenantActivityController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$sales_total\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Tenant/TenantActivityController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>sales_count" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Tenant/TenantActivityController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>sales_total" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Tenant/TenantActivityController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$plan\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Tenant/TenantAnnouncementController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$plan_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Tenant/TenantAnnouncementController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/Tenant/TenantDashboardController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Support\\HigherOrderCollectionProxy\<string, Illuminate\\Database\\Eloquent\\Model, Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\>\>\:\:\$permissions\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Tenant/TenantDashboardController.php
+
+		-
+			message: '#^Parameter \#1 \$shop of static method App\\Services\\ShopContext\:\:setShop\(\) expects App\\Models\\Shop\|null, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Tenant/TenantDashboardController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>billing_cycle" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Tenant/TenantSubscriptionController.php
+
+		-
+			message: '#^Cannot access property \$timestamp on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Http/Middleware/EnsurePlatformMfa.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Contracts\\Auth\\Authenticatable\:\:\$tenant_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Middleware/ResolveTenantContext.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Middleware/TrackPlatformSession.php
+
+		-
+			message: '#^Cannot call method lt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Middleware/TrackPlatformSession.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/DiningTable.php
+
+		-
+			message: '#^Property App\\Models\\MpesaCredential\:\:\$callback_token \(string\) does not accept null\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Models/MpesaCredential.php
+
+		-
+			message: '#^Cannot call method lt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/PharmacyBatch.php
+
+		-
+			message: '#^Cannot call method lt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/PharmacyPrescription.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/PlatformDataProtectionRequest.php
+
+		-
+			message: '#^Cannot call method lt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/PlatformInvoice.php
+
+		-
+			message: '#^Cannot call method startOfDay\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/PlatformInvoice.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between NAN\|float\<0\.0, max\> and 0 will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Models/PlatformInvoice.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between NAN\|float\<0\.0, max\> and 1 will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Models/PlatformInvoice.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between float\<5\.0E\-324, max\> and 1 will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Models/PlatformInvoice.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type string\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/PlatformInvoice.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/PlatformIpRule.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Product.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>quantity" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/Product.php
+
+		-
+			message: '#^Cannot call method isFuture\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/Subscription.php
+
+		-
+			message: '#^Method App\\Models\\Tenant\:\:primaryDomain\(\) should return App\\Models\\TenantDomain\|null but returns Illuminate\\Database\\Eloquent\\Model\|null\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Models/Tenant.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$owner_email\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Support\\HigherOrderCollectionProxy\<string, Illuminate\\Database\\Eloquent\\Model, Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\>\>\:\:\$permissions\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$account_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$credit\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$debit\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 7
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$payment_method\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$product\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$unit_cost\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Offset ''credit'' on array\{account_id\: int, debit\: float\|int\|string, credit\: float\|int\|string, memo\?\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Offset ''debit'' on array\{account_id\: int, debit\: float\|int\|string, credit\: float\|int\|string, memo\?\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Parameter \#1 \$tenant of method App\\Services\\AccountingService\:\:seedChartOfAccounts\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Parameter \#1 \$tenant of method App\\Services\\AccountingService\:\:seedChartOfAccounts\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Parameter \$shop of method App\\Services\\AccountingService\:\:recordJournalEntry\(\) expects App\\Models\\Shop\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 3
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Parameter \$tenant of method App\\Services\\AccountingService\:\:recordJournalEntry\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Parameter \$tenant of method App\\Services\\AccountingService\:\:recordJournalEntry\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 3
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Parameter \$user of method App\\Services\\AccountingService\:\:recordJournalEntry\(\) expects App\\Models\\User\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>tenant" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Cannot call method diffInDays\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/InfrastructureService.php
+
+		-
+			message: '#^Cannot call method diffInHours\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/InfrastructureService.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Services/InfrastructureService.php
+
+		-
+			message: '#^Property App\\Models\\InventoryStock\:\:\$reserved_quantity \(float\) does not accept string\.$#'
+			identifier: assign.propertyType
+			count: 2
+			path: app/Services/InventoryService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>quantity" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Services/InventoryService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>reserved_quantity" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/InventoryService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/ModuleService.php
+
+		-
+			message: '#^Comparison operation "\<" between 0 and 15 is always true\.$#'
+			identifier: smaller.alwaysTrue
+			count: 1
+			path: app/Services/ModuleService.php
+
+		-
+			message: '#^Empty array passed to foreach\.$#'
+			identifier: foreach.emptyArray
+			count: 3
+			path: app/Services/ModuleService.php
+
+		-
+			message: '#^Variable \$missingDependencies in empty\(\) always exists and is always falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: app/Services/ModuleService.php
+
+		-
+			message: '#^Method App\\Services\\MpesaStkPushService\:\:initiate\(\) should return array\{status\: string, transaction_id\: int, credential_id\: int, resolved_via\: string, shortcode\: string, checkout_request_id\: string\|null, merchant_request_id\: string\|null, customer_message\: string\} but returns array\{status\: ''failed''\|''initiated'', transaction_id\: int\<0, max\>, credential_id\: mixed, resolved_via\: mixed, checkout_request_id\: mixed, merchant_request_id\: mixed, customer_message\: mixed\}\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/MpesaStkPushService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$dispensed_quantity\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Services/PharmacyService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$prescribed_quantity\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Services/PharmacyService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:prescription\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/PharmacyService.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/PharmacyService.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 5
+			path: app/Services/PharmacyService.php
+
+		-
+			message: '#^If condition is always false\.$#'
+			identifier: if.alwaysFalse
+			count: 2
+			path: app/Services/PharmacyService.php
+
+		-
+			message: '#^If condition is always true\.$#'
+			identifier: if.alwaysTrue
+			count: 1
+			path: app/Services/PharmacyService.php
+
+		-
+			message: '#^Offset ''is_controlled…'' on string\|null on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 3
+			path: app/Services/PharmacyService.php
+
+		-
+			message: '#^Offset ''requires…'' on string\|null on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/PharmacyService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>patient_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/PharmacyService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$monthly_price\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/PlatformAnalyticsService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/PlatformAnalyticsService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$plan\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/PlatformAnalyticsService.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 3
+			path: app/Services/PlatformAnalyticsService.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type string\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Services/PlatformAnalyticsService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>code" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/PlatformAnalyticsService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 4
+			path: app/Services/PlatformAnalyticsService.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Services/PlatformAuditVerifier.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between ''overdue_1d''\|''overdue_3d''\|''overdue_7d'' and ''suspended'' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Services/PlatformBillingService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/PlatformSecurityService.php
+
+		-
+			message: '#^Anonymous function should return App\\Models\\PlatformSecurityIncidentNote but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/PlatformSecurityService.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 3
+			path: app/Services/PlatformSecurityService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$attempt_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/ProvisioningEngine.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:markCompleted\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/ProvisioningEngine.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:markFailed\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/ProvisioningEngine.php
+
+		-
+			message: '#^Parameter \#2 \$tenant of method App\\Services\\ProvisioningEngine\:\:runStep\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/ProvisioningEngine.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$industry\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/SaleService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$product\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/SaleService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/SaleService.php
+
+		-
+			message: '#^Call to function abort_unless\(\) with arguments false, 409 and ''Pending checkout…'' will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: app/Services/SaleService.php
+
+		-
+			message: '#^Call to function is_array\(\) with string\|null will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: app/Services/SaleService.php
+
+		-
+			message: '#^Offset ''items'' on \*NEVER\* in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.offset
+			count: 1
+			path: app/Services/SaleService.php
+
+		-
+			message: '#^Offset ''notes'' on \*NEVER\* on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/SaleService.php
+
+		-
+			message: '#^Offset ''payments'' on \*NEVER\* in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.offset
+			count: 1
+			path: app/Services/SaleService.php
+
+		-
+			message: '#^Parameter \#1 \$key of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:contains\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|Illuminate\\Database\\Eloquent\\Model\|int\|string, Closure\(App\\Models\\SalePayment\)\: bool given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/SaleService.php
+
+		-
+			message: '#^Parameter \#1 \$tenant of static method App\\Services\\TenantContext\:\:setTenant\(\) expects App\\Models\\Tenant\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/SaleService.php
+
+		-
+			message: '#^Parameter \$shift of method App\\Services\\SaleService\:\:createSale\(\) expects App\\Models\\CashierShift\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/SaleService.php
+
+		-
+			message: '#^Parameter \$shop of method App\\Services\\InventoryService\:\:adjustStock\(\) expects App\\Models\\Shop, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/SaleService.php
+
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 1
+			path: app/Services/SaleService.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between mixed~\(''card''\|''cash''\|''cheque''\|''credit''\|''mpesa''\) and ''card'' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Services/SaleService.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\MpesaTransaction\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Services/SaleService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$sale_date\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$total\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SaleItem\:\:\$gross_revenue\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SaleItem\:\:\$units_sold\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$grand_total\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$make\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$model\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 14
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$phone\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$plate\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$selling_price\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$sku\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$total_labour\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$total_parts\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Method App\\Services\\TenantAnalyticsService\:\:resolveStartDate\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Sale\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Parameter \#1 \$num of function number_format expects float, string given\.$#'
+			identifier: argument.type
+			count: 3
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type string\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>grand_total" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>make" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>model" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 6
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>selling_price" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>sku" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>total_labour" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>total_parts" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/TenantAnalyticsService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>hash" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/TenantFinancialAuditRecorder.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Services/TenantRoleTemplateService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>default_roles" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/TenantRoleTemplateService.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/WorkspaceNotificationService.php

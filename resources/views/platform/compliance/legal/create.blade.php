@@ -27,7 +27,7 @@
             <x-input name="version" label="Version" value="1.1" required placeholder="e.g. 1.1" />
         </div>
 
-        <x-input name="title" label="Document Title" required placeholder="e.g. BlePOS Master Terms of Service" />
+        <x-input name="title" label="Document Title" required placeholder="e.g. SangoPOS Master Terms of Service" />
 
         <x-input type="date" name="effective_from" label="Effective Date" :value="date('Y-m-d')" />
 

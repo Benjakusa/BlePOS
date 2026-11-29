@@ -11,14 +11,14 @@
             <p class="muted">Checkpoint {{ $run->status === 'completed' ? $run->total_steps : $run->current_step }} of {{ $run->total_steps }} · Tenant status: {{ str_replace('_', ' ', $run->tenant->status) }}</p>
         </div>
         <div>
-            <span style="padding: 6px 12px; border-radius: 4px; font-weight: 600; {{ $run->status === 'completed' ? 'background: var(--clr-grey-tint); color: var(--clr-green);' : 'background: var(--clr-grey-tint); color: var(--clr-red);' }}">
+            <span style="padding: 6px 12px; border-radius: 4px; font-weight: 600; {{ $run->status === 'completed' ? 'background: transparent; color: var(--clr-green);' : 'background: transparent; color: var(--clr-red);' }}; box-shadow: var(--shadow-sm);">
                 {{ ucfirst($run->status) }}
             </span>
         </div>
     </div>
 
     @if($run->isFailed())
-        <div style="background: var(--clr-grey-tint); border: 1px solid var(--clr-grey-tint); color: var(--clr-red); padding: 14px; border-radius: 6px; margin-top: 14px;">
+        <div style="background: transparent; color: var(--clr-red); padding: 14px; border-radius: 6px; margin-top: 14px; box-shadow: var(--shadow-sm);">
             <strong>Failure Details:</strong> {{ $run->error_message }}
             @if(auth('platform')->user()->hasPermission('platform.provisioning.retry'))
                 <form method="post" action="{{ route('platform.provisioning.retry', $run) }}" style="margin-top: 10px;">

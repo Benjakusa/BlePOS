@@ -4,10 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Platform Console') · BlePOS</title>
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}" data-theme-favicon data-light-href="{{ asset('favicon-light.svg') }}" data-dark-href="{{ asset('favicon-dark.svg') }}">
+    <title>@yield('title', 'Platform Console') · SangoPOS</title>
+    <link rel="icon" type="image/png" href="{{ asset('Assets/Logo blue.png') }}" data-theme-favicon data-light-href="{{ asset('Assets/Logo blue.png') }}" data-dark-href="{{ asset('Assets/Logo white.png') }}">
     <script nonce="{{ request()->attributes->get('csp_nonce') }}">
-        (function(){try{var t=localStorage.getItem('blepos_theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}else if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.setAttribute('data-theme','dark');}else{document.documentElement.setAttribute('data-theme','light');}}catch(e){}})();
+        (function(){try{var t=localStorage.getItem('sangopos_theme')||localStorage.getItem('blepos_theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}else if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.setAttribute('data-theme','dark');}else{document.documentElement.setAttribute('data-theme','light');}}catch(e){}})();
     </script>
     {{-- Global design system (includes bundled Bootstrap Icons) --}}
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -29,7 +29,7 @@
                     <x-brand-mark />
                 </div>
                 <div class="sidebar-brand-text">
-                    <strong>BlePOS</strong>
+                    <strong><x-brand-name /></strong>
                     <span>Platform Console</span>
                 </div>
             </div>
@@ -347,20 +347,45 @@
     }
 
     if (sidebar) {
-        if (localStorage.getItem(key) === '1') {
+        const backdrop = document.createElement('div');
+        backdrop.className = 'sidebar-backdrop';
+        backdrop.setAttribute('aria-hidden', 'true');
+        sidebar.parentNode.insertBefore(backdrop, sidebar.nextSibling);
+
+        const drawerQuery = window.matchMedia('(max-width: 1023px)');
+
+        function setMobileDrawer(open) {
+            sidebar.classList.toggle('mobile-open', open);
+            backdrop.classList.toggle('is-open', open);
+            if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (hamburger) hamburger.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+
+        if (localStorage.getItem(key) === '1' && !drawerQuery.matches) {
             setSidebarCollapsed(true);
         }
+
         function toggleSidebar() {
-            if (window.matchMedia('(max-width: 767px)').matches) {
-                const open = sidebar.classList.toggle('mobile-open');
-                if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-                if (hamburger) hamburger.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (drawerQuery.matches) {
+                setMobileDrawer(!sidebar.classList.contains('mobile-open'));
                 return;
             }
             setSidebarCollapsed(!sidebar.classList.contains('collapsed'));
         }
+
         if (toggle) toggle.addEventListener('click', toggleSidebar);
         if (hamburger) hamburger.addEventListener('click', toggleSidebar);
+        backdrop.addEventListener('click', function () { setMobileDrawer(false); });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && sidebar.classList.contains('mobile-open')) {
+                setMobileDrawer(false);
+            }
+        });
+        sidebar.querySelectorAll('.nav-link').forEach(function (link) {
+            link.addEventListener('click', function () {
+                if (drawerQuery.matches) setMobileDrawer(false);
+            });
+        });
     }
 
     // ── Table horizontal scroll / slider auto-wrapper ──────────

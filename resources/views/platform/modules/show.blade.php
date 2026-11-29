@@ -18,7 +18,7 @@
     <p>{{ $module->description }}</p>
 
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 18px;">
-        <div style="border: 1px solid #e2e8f0; padding: 14px; border-radius: 6px;">
+        <div style="padding: 14px; border-radius: 6px; box-shadow: var(--shadow-sm);">
             <h3 style="font-size: 14px; margin-top: 0; margin-bottom: 8px;">Prerequisite Dependencies (Required before enabling)</h3>
             @forelse($module->dependencies ?? [] as $dep)
                 <div style="padding: 4px 0;"><span class="badge badge-info">{{ $dep }}</span></div>
@@ -27,7 +27,7 @@
             @endforelse
         </div>
 
-        <div style="border: 1px solid #e2e8f0; padding: 14px; border-radius: 6px;">
+        <div style="padding: 14px; border-radius: 6px; box-shadow: var(--shadow-sm);">
             <h3 style="font-size: 14px; margin-top: 0; margin-bottom: 8px;">Dependent Modules (Cannot disable if active)</h3>
             @forelse($dependents as $depMod)
                 <div style="padding: 4px 0;">

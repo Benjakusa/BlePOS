@@ -44,6 +44,15 @@ class TenantRoleTemplateService
         'print.quote.manage' => ['group' => 'Printing', 'description' => 'Create and manage quotes.'],
         'print.material.manage' => ['group' => 'Printing', 'description' => 'Manage print materials.'],
         'print.payment.record' => ['group' => 'Printing', 'description' => 'Record job deposits and payments.'],
+        'print.view' => ['group' => 'Printing', 'description' => 'View print jobs, work orders, and reports.'],
+        'print.create' => ['group' => 'Printing', 'description' => 'Create print job work orders and quotes.'],
+        'print.approve' => ['group' => 'Printing', 'description' => 'Approve print job quotes and deposit requirements.'],
+        'print.production' => ['group' => 'Printing', 'description' => 'Manage print job production, finishing, hold, and rework.'],
+        'print.complete' => ['group' => 'Printing', 'description' => 'Mark print jobs collected and completed.'],
+        'print.cancel' => ['group' => 'Printing', 'description' => 'Cancel print jobs and process refunds.'],
+        'print.override_price' => ['group' => 'Printing', 'description' => 'Override server-computed print job item prices.'],
+        'print.manage_pricing' => ['group' => 'Printing', 'description' => 'Manage print pricing rate cards and rules.'],
+        'print.manage_clients' => ['group' => 'Printing', 'description' => 'Create and manage printing clients.'],
         'agrovet.product.manage' => ['group' => 'Agrovet', 'description' => 'Manage agrovet products.'],
         'agrovet.view' => ['group' => 'Agrovet', 'description' => 'Open the agrovet operations workspace.'],
         'agrovet.customer.manage' => ['group' => 'Agrovet', 'description' => 'Manage agrovet customers.'],
@@ -168,13 +177,18 @@ class TenantRoleTemplateService
 
         if (in_array($industry, ['printing-branding', 'printing'], true)) {
             if (str_contains($slug, 'designer')) {
-                return ['printing.view', 'print.job.create', 'print.quote.manage'];
+                return ['printing.view', 'print.view', 'print.create', 'print.job.create', 'print.quote.manage', 'print.manage_clients'];
             }
             if (str_contains($slug, 'production-operator')) {
-                return ['printing.view', 'print.job.create', 'print.material.manage'];
+                return ['printing.view', 'print.view', 'print.production', 'print.job.create', 'print.material.manage'];
             }
             if (str_contains($slug, 'print-shop-manager')) {
-                return ['printing.view', 'print.job.create', 'print.job.approve', 'print.quote.manage', 'print.material.manage', 'print.payment.record', 'reports.sales.view'];
+                return [
+                    'printing.view', 'print.view', 'print.create', 'print.approve', 'print.production',
+                    'print.complete', 'print.cancel', 'print.override_price', 'print.manage_pricing',
+                    'print.manage_clients', 'print.job.create', 'print.job.approve', 'print.quote.manage',
+                    'print.material.manage', 'print.payment.record', 'reports.sales.view',
+                ];
             }
         }
 

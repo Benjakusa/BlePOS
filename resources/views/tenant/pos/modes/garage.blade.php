@@ -11,11 +11,11 @@
             <span class="badge badge-info">Workshop: {{ $openShift->shop->name }}</span>
         </div>
 
-        <form method="POST" action="{{ route('tenant.pos.garage.intake') }}" style="display: flex; flex-direction: column; gap: 16px; flex-grow: 1;">
+        <form method="POST" action="{{ route('tenant.pos.garage.intake') }}" data-mpesa-purpose="garage_intake" style="display: flex; flex-direction: column; gap: 16px; flex-grow: 1;">
             @csrf
 
             {{-- Vehicle Info --}}
-            <div style="padding: 14px; background: var(--bg-surface-secondary, #f8fafc); border-radius: 8px; border: 1px solid var(--border-color, #e2e8f0);">
+            <div style="padding: 14px; background: transparent; border-radius: 8px; box-shadow: var(--shadow-sm);">
                 <strong style="font-size: 0.85rem; color: #334155; display: block; margin-bottom: 10px;">
                     <i class="bi bi-truck"></i> VEHICLE IDENTIFICATION
                 </strong>
@@ -58,7 +58,7 @@
             </div>
 
             {{-- Labour Estimate, Deposit & Tender --}}
-            <div style="padding: 16px; background: var(--bg-surface-secondary, #f1f5f9); border-radius: 8px; border: 1px solid #cbd5e1; margin-top: auto;">
+            <div style="padding: 16px; background: transparent; border-radius: 8px; margin-top: auto; box-shadow: var(--shadow-sm);">
                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
                     <div>
                         <label class="form-label" style="font-size: 0.825rem; font-weight: 700;">Labour Estimate (KES) *</label>
@@ -95,7 +95,7 @@
 
         <div style="overflow-y: auto; flex-grow: 1; display: flex; flex-direction: column; gap: 8px;">
             @forelse($recentJobCards as $jc)
-                <div style="padding: 10px; background: var(--bg-surface-secondary, #f8fafc); border: 1px solid var(--border-color, #e2e8f0); border-radius: 6px; font-size: 0.8rem;">
+                <div style="padding: 10px; background: transparent; border-radius: 6px; font-size: 0.8rem; box-shadow: var(--shadow-sm);">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
                         <strong style="color: #c2410c;">{{ $jc->vehicle?->plate }}</strong>
                         <span class="badge badge-warning" style="font-size: 0.7rem;">{{ ucfirst($jc->status) }}</span>

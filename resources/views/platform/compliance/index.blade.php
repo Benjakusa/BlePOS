@@ -18,11 +18,11 @@
     <div class="notice" role="alert">{{ session('notice') }}</div>
 @endif
 
-<div style="background: {{ $metrics['etims_status'] === 'CERTIFIED' ? '#EAEEF3' : 'var(--clr-grey-tint)' }}; border: 1px solid {{ $metrics['etims_status'] === 'CERTIFIED' ? '#CBD5E1' : 'var(--clr-grey-tint)' }}; border-radius: 8px; padding: 18px 22px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center;">
+<div style="background: transparent; border-radius: 8px; padding: 18px 22px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; box-shadow: var(--shadow-sm);">
     <div>
         <div style="display: flex; align-items: center; gap: 10px;">
             <span style="font-weight: 700; font-size: 16px;">KRA eTIMS Platform Certification Status:</span>
-            <span class="badge" style="background: #EAEEF3; color: {{ $metrics['etims_status'] === 'CERTIFIED' ? '#16A34A' : '#DC2626' }}; padding: 4px 10px; border-radius: 4px; font-weight: 700;">
+            <span class="badge" style="background: transparent; color: {{ $metrics['etims_status'] === 'CERTIFIED' ? '#16A34A' : '#DC2626' }}; padding: 4px 10px; border-radius: 4px; font-weight: 700; box-shadow: var(--shadow-sm);">
                 {{ $metrics['etims_status'] }}
             </span>
         </div>
@@ -69,7 +69,7 @@
 
     <table cellpadding="10" cellspacing="0" border="1" style="width: 100%; border-collapse: collapse; font-size: 13px;">
         <thead>
-            <tr style="background: var(--clr-grey-tint);">
+            <tr>
                 <th>Component / Evaluation Item</th>
                 <th>Stage</th>
                 <th>Status</th>
@@ -84,7 +84,7 @@
                     <td><strong>{{ $cert->component_name }}</strong></td>
                     <td><code>{{ $cert->certification_stage }}</code></td>
                     <td>
-                        <span class="badge" style="background: #EAEEF3; color: {{ $cert->status === 'passed' ? '#16A34A' : ($cert->status === 'blocked' ? '#DC2626' : '#B45309') }}; padding: 3px 8px; border-radius: 4px; font-weight: 600;">
+                        <span class="badge" style="background: transparent; color: {{ $cert->status === 'passed' ? '#16A34A' : ($cert->status === 'blocked' ? '#DC2626' : '#B45309') }}; padding: 3px 8px; border-radius: 4px; font-weight: 600; box-shadow: var(--shadow-sm);">
                             {{ strtoupper($cert->status) }}
                         </span>
                     </td>
@@ -120,7 +120,7 @@
         </div>
         <table cellpadding="8" cellspacing="0" border="1" style="width: 100%; border-collapse: collapse; font-size: 13px;">
             <thead>
-                <tr style="background: var(--clr-grey-tint);">
+                <tr>
                     <th>Request #</th>
                     <th>Subject</th>
                     <th>Type</th>
@@ -139,7 +139,7 @@
                         <td>{{ $dpa->subject_name }}</td>
                         <td><code>{{ $dpa->request_type }}</code></td>
                         <td>
-                            <span class="badge" style="background: #EAEEF3; color: {{ $dpa->status === 'completed' ? '#16A34A' : ($dpa->status === 'rejected' ? '#DC2626' : '#2563EB') }}; padding: 2px 6px; border-radius: 4px;">
+                            <span class="badge" style="background: transparent; color: {{ $dpa->status === 'completed' ? '#16A34A' : ($dpa->status === 'rejected' ? '#DC2626' : '#2563EB') }}; padding: 2px 6px; border-radius: 4px; box-shadow: var(--shadow-sm);">
                                 {{ strtoupper($dpa->status) }}
                             </span>
                         </td>
@@ -165,7 +165,7 @@
         </div>
         <table cellpadding="8" cellspacing="0" border="1" style="width: 100%; border-collapse: collapse; font-size: 13px;">
             <thead>
-                <tr style="background: var(--clr-grey-tint);">
+                <tr>
                     <th>Policy Document</th>
                     <th>Version</th>
                     <th>Effective Date</th>

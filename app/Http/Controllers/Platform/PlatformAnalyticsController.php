@@ -53,7 +53,7 @@ class PlatformAnalyticsController extends Controller
         ]);
 
         $csv = $analyticsService->exportReport($validated['report_type'], $request->user('platform'));
-        $filename = sprintf('blepos-analytics-%s-%s.csv', $validated['report_type'], now()->format('Y-m-d-His'));
+        $filename = sprintf('sangopos-analytics-%s-%s.csv', $validated['report_type'], now()->format('Y-m-d-His'));
 
         return response($csv, 200, [
             'Content-Type' => 'text/csv',

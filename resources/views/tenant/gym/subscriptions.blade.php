@@ -1,8 +1,11 @@
 @extends('tenant.layout')
 @section('title', 'Subscriptions')
 @section('content')
-<div class="page-header">
-    <h1 class="page-title">Subscriptions</h1>
+<div class="page-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
+    <div>
+        <h1 class="page-title" style="margin: 0;">Subscriptions</h1>
+        <p style="font-size: 13px; color: var(--clr-muted); margin: 4px 0 0 0;">Manage member plans, renewals (Cash or M-Pesa STK Push), freezes, and session credits.</p>
+    </div>
     <a href="{{ route('tenant.gym.subscriptions.create') }}" class="btn btn-primary">New Subscription</a>
 </div>
 
@@ -11,96 +14,273 @@
 @endif
 @if($errors->any())
     <div class="alert alert-danger">
-        <ul class="mb-0">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
+        <ul style="margin: 0; padding-left: 18px;">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
     </div>
 @endif
 
-<div class="card">
-    <table class="table table-hover mb-0">
-        <thead>
-            <tr>
-                <th>Member</th>
-                <th>Plan</th>
-                <th>Status</th>
-                <th>Start</th>
-                <th>End</th>
-                <th>Credits Left</th>
-                <th>Actions</th>
-            </tr>
-        </thead>
-        <tbody>
-        @forelse($subscriptions as $s)
-            <tr>
-                <td>{{ $s->member?->name ?? '—' }}</td>
-                <td>{{ $s->plan?->name ?? '—' }}</td>
-                <td>
-                    @php
-                        $badge = match($s->status) {
-                            'active' => 'success', 'frozen' => 'info',
-                            'expired' => 'secondary', 'cancelled' => 'danger', default => 'secondary'
-                        };
-                    @endphp
-                    <span class="badge bg-{{ $badge }} text-capitalize">{{ $s->status }}</span>
-                </td>
-                <td>{{ $s->start_date->toDateString() }}</td>
-                <td>{{ $s->end_date->toDateString() }}</td>
-                <td>{{ $s->session_credits_remaining ?? '—' }}</td>
-                <td>
+@if($subscriptions->isEmpty())
+    <div class="card" style="display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px 24px; gap: 12px;">
+        <div style="font-size: 15px; font-weight: 600; color: var(--clr-text);">No subscriptions yet</div>
+        <div style="font-size: 13px; color: var(--clr-muted);">Create a subscription to assign a plan and track member access.</div>
+        <a href="{{ route('tenant.gym.subscriptions.create') }}" class="btn btn-primary">New Subscription</a>
+    </div>
+@else
+    <div style="display: flex; flex-wrap: wrap; gap: 16px;">
+        @foreach($subscriptions as $s)
+            @php
+                $badge = match($s->status) {
+                    'active' => 'badge-success',
+                    'frozen' => 'badge-info',
+                    'expired' => 'badge-warning',
+                    'cancelled' => 'badge-danger',
+                    default => '',
+                };
+            @endphp
+            <div class="card" style="flex: 1 1 320px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;">
+                    <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+                        <div style="font-size: 16px; font-weight: 700; color: var(--clr-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            {{ $s->member?->name ?? '—' }}
+                        </div>
+                        <div style="font-size: 13px; color: var(--clr-muted);">
+                            {{ $s->plan?->name ?? '—' }}
+                        </div>
+                    </div>
+                    <span class="badge {{ $badge }}" style="text-transform: capitalize;">{{ $s->status }}</span>
+                </div>
+
+                <div style="display: flex; flex-wrap: wrap; gap: 12px 20px; font-size: 13px;">
+                    <div style="flex: 1 1 100px; display: flex; flex-direction: column; gap: 2px;">
+                        <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--clr-muted); font-weight: 600;">Start</span>
+                        <span style="color: var(--clr-text); font-weight: 600;">{{ $s->start_date->toDateString() }}</span>
+                    </div>
+                    <div style="flex: 1 1 100px; display: flex; flex-direction: column; gap: 2px;">
+                        <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--clr-muted); font-weight: 600;">End</span>
+                        <span style="color: var(--clr-text); font-weight: 600;">{{ $s->end_date->toDateString() }}</span>
+                    </div>
+                    <div style="flex: 1 1 90px; display: flex; flex-direction: column; gap: 2px;">
+                        <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--clr-muted); font-weight: 600;">Credits Left</span>
+                        <span style="color: var(--clr-text); font-weight: 600;">{{ $s->session_credits_remaining ?? '—' }}</span>
+                    </div>
+                </div>
+
+                @if($s->status === 'frozen' && $s->freeze_start && $s->freeze_end)
+                    <div style="font-size: 12px; color: var(--clr-blue); padding: 8px 12px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm);">
+                        Frozen: <strong>{{ $s->freeze_start->toDateString() }}</strong> to <strong>{{ $s->freeze_end->toDateString() }}</strong> (check-in paused)
+                    </div>
+                @endif
+
+                <div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap;">
                     @if($s->status === 'active')
-                        <button class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#freezeModal{{ $s->id }}">Freeze</button>
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="document.getElementById('freeze-dialog-{{ $s->id }}').showModal()">Freeze</button>
+                    @elseif($s->status === 'frozen')
+                        <form method="POST" action="{{ route('tenant.gym.subscriptions.unfreeze', $s) }}" style="margin: 0;">
+                            @csrf
+                            <button type="submit" class="btn btn-sm btn-secondary">Unfreeze</button>
+                        </form>
                     @endif
-                    <button class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#renewModal{{ $s->id }}">Renew</button>
-                </td>
-            </tr>
-            {{-- Freeze Modal --}}
-            <div class="modal fade" id="freezeModal{{ $s->id }}" tabindex="-1">
-                <div class="modal-dialog"><div class="modal-content">
-                    <form method="POST" action="{{ route('tenant.gym.subscriptions.freeze', $s) }}">
-                        @csrf @method('PATCH')
-                        <div class="modal-header"><h5 class="modal-title">Freeze Subscription</h5></div>
-                        <div class="modal-body">
-                            <div class="mb-3"><label class="form-label">Freeze From</label><input type="date" name="freeze_start" class="form-control" required></div>
-                            <div class="mb-3"><label class="form-label">Freeze Until</label><input type="date" name="freeze_end" class="form-control" required></div>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            <button type="submit" class="btn btn-info">Freeze</button>
-                        </div>
-                    </form>
-                </div></div>
+                    <button type="button" class="btn btn-sm btn-primary" onclick="document.getElementById('renew-dialog-{{ $s->id }}').showModal()">Renew</button>
+                </div>
             </div>
-            {{-- Renew Modal --}}
-            <div class="modal fade" id="renewModal{{ $s->id }}" tabindex="-1">
-                <div class="modal-dialog"><div class="modal-content">
-                    <form method="POST" action="{{ route('tenant.gym.subscriptions.renew', $s) }}">
-                        @csrf @method('PATCH')
-                        <div class="modal-header"><h5 class="modal-title">Renew Subscription</h5></div>
-                        <div class="modal-body">
-                            <div class="mb-3">
-                                <label class="form-label">Amount</label>
-                                <input type="number" name="amount" class="form-control" step="0.01" value="{{ $s->plan?->price }}" required>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Payment Method</label>
-                                <select name="method" class="form-control" required>
-                                    <option value="cash">Cash</option>
-                                    <option value="mpesa">M-Pesa</option>
-                                </select>
-                            </div>
-                            <div class="mb-3"><label class="form-label">Reference</label><input type="text" name="reference" class="form-control"></div>
+
+            {{-- Freeze Dialog --}}
+            <dialog id="freeze-dialog-{{ $s->id }}" style="position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(440px, calc(100% - 32px)); max-height: calc(100vh - 32px); overflow: auto; margin: 0; border: none; border-radius: 14px; padding: 24px; color: var(--clr-text); background: var(--clr-surface); box-shadow: var(--shadow-lg);">
+                <form method="POST" action="{{ route('tenant.gym.subscriptions.freeze', $s) }}" style="display: flex; flex-direction: column; gap: 14px;">
+                    @csrf
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+                        <h3 style="margin: 0; font-size: 17px; font-weight: 700;">Freeze Subscription</h3>
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="document.getElementById('freeze-dialog-{{ $s->id }}').close()" aria-label="Close">&times;</button>
+                    </div>
+                    <p style="margin: 0; font-size: 12.5px; color: var(--clr-muted);">
+                        Freezing pauses member check-in for the selected dates and automatically extends the subscription end date by the frozen duration.
+                    </p>
+                    <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+                        <div style="flex: 1 1 180px;">
+                            <x-input type="date" name="freeze_start" label="Freeze From" value="{{ date('Y-m-d') }}" required />
                         </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            <button type="submit" class="btn btn-success">Renew</button>
+                        <div style="flex: 1 1 180px;">
+                            <x-input type="date" name="freeze_end" label="Freeze Until" required />
                         </div>
-                    </form>
-                </div></div>
-            </div>
-        @empty
-            <tr><td colspan="7" class="text-center text-muted">No subscriptions yet.</td></tr>
-        @endforelse
-        </tbody>
-    </table>
-    <div class="card-footer">{{ $subscriptions->links() }}</div>
-</div>
+                    </div>
+                    <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                        <button type="button" class="btn btn-secondary" onclick="document.getElementById('freeze-dialog-{{ $s->id }}').close()">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Freeze</button>
+                    </div>
+                </form>
+            </dialog>
+
+            {{-- Renew Dialog --}}
+            <dialog id="renew-dialog-{{ $s->id }}" style="position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(460px, calc(100% - 32px)); max-height: calc(100vh - 32px); overflow: auto; margin: 0; border: none; border-radius: 14px; padding: 24px; color: var(--clr-text); background: var(--clr-surface); box-shadow: var(--shadow-lg);">
+                <form id="renew-form-{{ $s->id }}" method="POST" action="{{ route('tenant.gym.subscriptions.renew', $s) }}" style="display: flex; flex-direction: column; gap: 14px;">
+                    @csrf
+                    <input type="hidden" name="mpesa_transaction_id" id="renew-mpesa-tx-{{ $s->id }}" value="">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+                        <h3 style="margin: 0; font-size: 17px; font-weight: 700;">Renew Subscription</h3>
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="document.getElementById('renew-dialog-{{ $s->id }}').close()" aria-label="Close">&times;</button>
+                    </div>
+                    <p style="margin: 0; font-size: 12.5px; color: var(--clr-muted);">
+                        Extends the plan by one billing cycle, reactivates access, and resets session credits.
+                    </p>
+                    <div style="display: flex; flex-direction: column; gap: 12px;">
+                        <x-input type="number" id="renew-amount-{{ $s->id }}" name="amount" label="Amount" step="0.01" value="{{ $s->plan?->price }}" required />
+                        <x-input type="select" id="renew-method-{{ $s->id }}" name="method" label="Payment Method" onchange="toggleRenewMpesa({{ $s->id }})" required>
+                            <option value="cash">Cash</option>
+                            <option value="mpesa">M-Pesa (STK Push / Reference)</option>
+                        </x-input>
+
+                        <div id="renew-mpesa-box-{{ $s->id }}" style="display: none; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; background: transparent; box-shadow: var(--shadow-sm);">
+                            <x-input type="tel" id="renew-phone-{{ $s->id }}" name="mpesa_phone" label="M-Pesa Phone Number" value="{{ $s->member?->phone }}" placeholder="07XXXXXXXX" />
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+                                <button type="button" class="btn btn-sm btn-primary" id="renew-stk-btn-{{ $s->id }}"
+                                        onclick="sendRenewStkPush({{ $s->id }}, '{{ route('tenant.gym.subscriptions.mpesa.stk-push', $s) }}')">
+                                    Send STK Push
+                                </button>
+                                <span id="renew-stk-status-{{ $s->id }}" style="font-size: 12px; color: var(--clr-muted);"></span>
+                            </div>
+                        </div>
+
+                        <x-input type="text" id="renew-ref-{{ $s->id }}" name="reference" label="Reference / M-Pesa Receipt (Optional)" />
+                    </div>
+                    <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                        <button type="button" class="btn btn-secondary" onclick="document.getElementById('renew-dialog-{{ $s->id }}').close()">Cancel</button>
+                        <button type="submit" class="btn btn-primary" id="renew-submit-{{ $s->id }}">Complete Renewal</button>
+                    </div>
+                </form>
+            </dialog>
+        @endforeach
+    </div>
+
+    @if($subscriptions->hasPages())
+        <div class="card" style="margin-top: 16px; display: flex; justify-content: center; padding: 12px 16px;">
+            {{ $subscriptions->links() }}
+        </div>
+    @endif
+@endif
+
+<script>
+const renewPollTimers = {};
+const renewStatusTemplate = @json(route('tenant.gym.subscriptions.mpesa.status', ['transaction' => '__TX__']));
+const renewCsrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || @json(csrf_token());
+
+function toggleRenewMpesa(subId) {
+    const methodEl = document.getElementById('renew-method-' + subId);
+    const box = document.getElementById('renew-mpesa-box-' + subId);
+    const phoneEl = document.getElementById('renew-phone-' + subId);
+    if (!methodEl || !box) return;
+    const isMpesa = methodEl.value === 'mpesa';
+    box.style.display = isMpesa ? 'flex' : 'none';
+    if (phoneEl) phoneEl.required = isMpesa;
+}
+
+document.querySelectorAll('form[id^="renew-form-"]').forEach(form => {
+    form.addEventListener('submit', function (e) {
+        const subId = form.id.replace('renew-form-', '');
+        const methodEl = document.getElementById('renew-method-' + subId);
+        const txInput = document.getElementById('renew-mpesa-tx-' + subId);
+        const refInput = document.getElementById('renew-ref-' + subId);
+        const btn = document.getElementById('renew-stk-btn-' + subId);
+        if (methodEl && methodEl.value === 'mpesa' && !txInput.value && !(refInput && refInput.value.trim())) {
+            e.preventDefault();
+            if (btn) btn.click();
+        }
+    });
+});
+
+async function sendRenewStkPush(subId, url) {
+    const phoneEl = document.getElementById('renew-phone-' + subId);
+    const amountEl = document.getElementById('renew-amount-' + subId);
+    const statusEl = document.getElementById('renew-stk-status-' + subId);
+    const btn = document.getElementById('renew-stk-btn-' + subId);
+
+    const phone = (phoneEl?.value || '').trim();
+    const amount = parseFloat(amountEl?.value || '0');
+    if (!phone) {
+        statusEl.textContent = 'Enter a valid M-Pesa phone number.';
+        statusEl.style.color = 'var(--clr-red)';
+        return;
+    }
+    if (!amount || amount <= 0) {
+        statusEl.textContent = 'Enter a valid renewal amount.';
+        statusEl.style.color = 'var(--clr-red)';
+        return;
+    }
+
+    btn.disabled = true;
+    statusEl.textContent = 'Sending STK Push...';
+    statusEl.style.color = 'var(--clr-muted)';
+
+    try {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': renewCsrf,
+            },
+            body: JSON.stringify({ phone_number: phone, amount: amount }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            statusEl.textContent = data.customer_message || data.message || 'STK Push failed.';
+            statusEl.style.color = 'var(--clr-red)';
+            btn.disabled = false;
+            return;
+        }
+
+        statusEl.textContent = data.customer_message || 'STK Push sent. Waiting for PIN confirmation...';
+        statusEl.style.color = 'var(--clr-blue)';
+        pollRenewStkStatus(subId, data.transaction_id);
+    } catch (e) {
+        statusEl.textContent = 'Network error sending STK Push.';
+        statusEl.style.color = 'var(--clr-red)';
+        btn.disabled = false;
+    }
+}
+
+function pollRenewStkStatus(subId, txId) {
+    if (renewPollTimers[subId]) {
+        clearInterval(renewPollTimers[subId]);
+    }
+    const statusUrl = renewStatusTemplate.replace('__TX__', txId);
+    const statusEl = document.getElementById('renew-stk-status-' + subId);
+    const btn = document.getElementById('renew-stk-btn-' + subId);
+    const txInput = document.getElementById('renew-mpesa-tx-' + subId);
+    const refInput = document.getElementById('renew-ref-' + subId);
+    const form = document.getElementById('renew-form-' + subId);
+
+    let attempts = 0;
+    renewPollTimers[subId] = setInterval(async () => {
+        attempts++;
+        if (attempts > 40) {
+            clearInterval(renewPollTimers[subId]);
+            statusEl.textContent = 'Timed out waiting for M-Pesa confirmation. You can enter the receipt manually or retry.';
+            statusEl.style.color = 'var(--clr-warning)';
+            btn.disabled = false;
+            return;
+        }
+        try {
+            const res = await fetch(statusUrl, { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data.transaction_status === 'confirmed') {
+                clearInterval(renewPollTimers[subId]);
+                txInput.value = txId;
+                if (data.provider_receipt && refInput && !refInput.value) {
+                    refInput.value = data.provider_receipt;
+                }
+                statusEl.textContent = 'Payment confirmed! Completing renewal...';
+                statusEl.style.color = 'var(--clr-green)';
+                form.submit();
+            } else if (data.transaction_status === 'failed' || data.transaction_status === 'timed_out') {
+                clearInterval(renewPollTimers[subId]);
+                statusEl.textContent = 'M-Pesa payment was cancelled or failed. Try again.';
+                statusEl.style.color = 'var(--clr-red)';
+                btn.disabled = false;
+            }
+        } catch (e) {
+            // Keep polling on transient network errors
+        }
+    }, 2500);
+}
+</script>
 @endsection

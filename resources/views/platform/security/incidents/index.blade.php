@@ -54,7 +54,7 @@
 <section class="panel" style="max-width: none; overflow-x: auto;">
     <table cellpadding="10" cellspacing="0" border="1" style="width: 100%; border-collapse: collapse;">
         <thead>
-            <tr style="background: var(--clr-grey-tint);">
+            <tr>
                 <th>Incident #</th>
                 <th>Title</th>
                 <th>Category</th>
@@ -76,12 +76,12 @@
                     <td>{{ $incident->title }}</td>
                     <td><code>{{ $incident->category }}</code></td>
                     <td>
-                        <span class="badge" style="background: #EAEEF3; color: {{ $incident->severity === 'critical' ? '#DC2626' : ($incident->severity === 'high' ? '#B45309' : '#0F172A') }}; padding: 3px 8px; border-radius: 4px; font-weight: 600;">
+                        <span class="badge" style="background: transparent; color: {{ $incident->severity === 'critical' ? '#DC2626' : ($incident->severity === 'high' ? '#B45309' : '#0F172A') }}; padding: 3px 8px; border-radius: 4px; font-weight: 600; box-shadow: var(--shadow-sm);">
                             {{ strtoupper($incident->severity) }}
                         </span>
                     </td>
                     <td>
-                        <span class="badge" style="background: #EAEEF3; color: {{ in_array($incident->status, ['resolved', 'closed']) ? '#16A34A' : '#2563EB' }}; padding: 3px 8px; border-radius: 4px;">
+                        <span class="badge" style="background: transparent; color: {{ in_array($incident->status, ['resolved', 'closed']) ? '#16A34A' : '#2563EB' }}; padding: 3px 8px; border-radius: 4px; box-shadow: var(--shadow-sm);">
                             {{ strtoupper($incident->status) }}
                         </span>
                     </td>

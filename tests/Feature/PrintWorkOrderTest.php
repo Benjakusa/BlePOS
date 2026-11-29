@@ -1,0 +1,308 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\MpesaCallbackController;
+use App\Models\Client;
+use App\Models\InventoryStock;
+use App\Models\MpesaCredential;
+use App\Models\MpesaTransaction;
+use App\Models\PrintJob;
+use App\Models\PrintJobPayment;
+use App\Models\PrintPricingRule;
+use App\Models\Product;
+use App\Models\Shop;
+use App\Models\Tenant;
+use App\Models\TenantPermission;
+use App\Models\TenantRole;
+use App\Models\User;
+use App\Services\MpesaStkPushService;
+use App\Services\Printing\Exceptions\PrintJobTransitionException;
+use App\Services\Printing\PrintFiscalizationService;
+use App\Services\Printing\PrintJobPaymentService;
+use App\Services\Printing\PrintJobService;
+use App\Services\Printing\PrintPricingService;
+use App\Services\ShopContext;
+use App\Services\TenantContext;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Mockery;
+use Tests\TestCase;
+
+class PrintWorkOrderTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        TenantContext::clear();
+        ShopContext::clear();
+    }
+
+    protected function tearDown(): void
+    {
+        TenantContext::clear();
+        ShopContext::clear();
+        parent::tearDown();
+    }
+
+    private function createPrintingTenantUser(array $permissions = []): array
+    {
+        $tenant = Tenant::factory()->create(['industry' => 'printing', 'status' => 'active']);
+        $shop = Shop::factory()->create(['tenant_id' => $tenant->id]);
+
+        $role = TenantRole::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Print Role',
+            'slug' => 'print-role-'.uniqid(),
+        ]);
+        foreach ($permissions as $p) {
+            $perm = TenantPermission::firstOrCreate(['name' => $p], ['group' => 'Printing', 'description' => $p]);
+            $role->permissions()->attach($perm->id);
+        }
+
+        $user = User::factory()->forTenant($tenant)->create();
+        $user->roles()->attach($role->id);
+        $user->shops()->attach($shop->id, ['is_primary' => true]);
+
+        TenantContext::setTenant($tenant);
+        ShopContext::setShop($shop);
+        app(PrintPricingService::class)->seedDefaultRulesForTenant($tenant->id);
+
+        return [$tenant, $shop, $user];
+    }
+
+    public function test_server_side_price_enforcement_rejects_client_prices(): void
+    {
+        [$tenant, $shop, $user] = $this->createPrintingTenantUser(['print.create', 'print.view']);
+
+        // Rejects client-supplied unit_price
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->post(route('tenant.printing.jobs.store'), [
+                'client_name' => 'Acme Ltd',
+                'client_phone' => '0712345678',
+                'title' => 'Promo Banner',
+                'items' => [[
+                    'item_type' => 'banner',
+                    'description' => '2x1m banner',
+                    'quantity' => 1,
+                    'unit_price' => 100,
+                    'specs' => ['width_cm' => 200, 'height_cm' => 100, 'material' => 'vinyl', 'sides' => 'single'],
+                ]],
+            ])
+            ->assertSessionHasErrors('items.0.unit_price');
+
+        // Without price succeeds and computes 2sqm * 85000 = 170000
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->post(route('tenant.printing.jobs.store'), [
+                'client_name' => 'Acme Ltd',
+                'client_phone' => '0712345678',
+                'title' => 'Promo Banner',
+                'items' => [[
+                    'item_type' => 'banner',
+                    'description' => '2x1m banner',
+                    'quantity' => 1,
+                    'specs' => ['width_cm' => 200, 'height_cm' => 100, 'material' => 'vinyl', 'sides' => 'single'],
+                ]],
+            ])
+            ->assertRedirect();
+
+        $job = PrintJob::withoutGlobalScopes()->where('tenant_id', $tenant->id)->firstOrFail();
+        $this->assertSame(170000, $job->quoted_total);
+        $this->assertMatchesRegularExpression('/^PJ-\d{4}-\d{6}$/', $job->job_number);
+    }
+
+    public function test_override_requires_permission_and_records_breakdown(): void
+    {
+        [$tenant, $shop, $noPermUser] = $this->createPrintingTenantUser(['print.create', 'print.view']);
+        $client = Client::create(['tenant_id' => $tenant->id, 'name' => 'Test', 'phone' => '0711111111']);
+
+        $job = app(PrintJobService::class)->create($tenant->id, $shop->id, $client->id, 'Mugs', [[
+            'item_type' => 'mug',
+            'description' => 'Branded mug',
+            'quantity' => 2,
+            'specs' => ['wrap' => 'partial'],
+        ]], actor: $noPermUser);
+
+        $item = $job->items->first();
+
+        $this->actingAs($noPermUser)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->post(route('tenant.printing.jobs.items.override-price', [$job, $item]), [
+                'new_total_kes' => 900,
+                'reason' => 'VIP discount',
+            ])
+            ->assertStatus(403);
+
+        TenantContext::setTenant($tenant);
+        $perm = TenantPermission::firstOrCreate(['name' => 'print.override_price'], ['group' => 'Printing', 'description' => 'Override']);
+        $noPermUser->roles->first()->permissions()->attach($perm->id);
+
+        $this->actingAs($noPermUser)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->post(route('tenant.printing.jobs.items.override-price', [$job, $item]), [
+                'new_total_kes' => 900,
+                'reason' => 'VIP discount',
+            ])
+            ->assertRedirect();
+
+        $item->refresh();
+        $this->assertSame(90000, $item->line_total);
+        $this->assertSame('VIP discount', $item->pricing_breakdown['override']['reason']);
+    }
+
+    public function test_lifecycle_transitions_materials_mpesa_deposit_and_etims_completion(): void
+    {
+        [$tenant, $shop, $user] = $this->createPrintingTenantUser([
+            'print.view', 'print.create', 'print.approve', 'print.production', 'print.complete', 'print.cancel',
+        ]);
+        $client = Client::create(['tenant_id' => $tenant->id, 'name' => 'Jane Client', 'phone' => '0722334455']);
+
+        $product = Product::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Vinyl Roll',
+            'sku' => 'VINYL-'.uniqid(),
+            'cost_price' => 200,
+            'selling_price' => 400,
+            'track_stock' => true,
+        ]);
+        InventoryStock::create(['tenant_id' => $tenant->id, 'shop_id' => $shop->id, 'product_id' => $product->id, 'quantity' => 10]);
+
+        $svc = app(PrintJobService::class);
+        $job = $svc->create($tenant->id, $shop->id, $client->id, 'Event Banner', [[
+            'item_type' => 'banner',
+            'description' => 'Vinyl 2x1',
+            'quantity' => 1,
+            'specs' => ['width_cm' => 200, 'height_cm' => 100, 'material' => 'vinyl', 'sides' => 'single'],
+        ]], actor: $user);
+
+        // Invalid transition: cannot move to finishing from quoted
+        try {
+            $svc->moveToFinishing($job, $user);
+            $this->fail('Expected PrintJobTransitionException');
+        } catch (PrintJobTransitionException $e) {
+            $this->assertSame('invalid_transition', $e->errorCode);
+        }
+
+        // Approve requiring 50% deposit (85000 minor = KES 850)
+        $job = $svc->approve($job, 85000, $user);
+
+        // M-Pesa deposit initiation + callback confirmation
+        $cred = MpesaCredential::create([
+            'owner_type' => 'tenant',
+            'tenant_id' => $tenant->id,
+            'environment' => 'sandbox',
+            'shortcode' => '174379',
+            'consumer_key' => 'k',
+            'consumer_secret' => 's',
+            'passkey' => 'p',
+            'callback_token_hash' => hash('sha256', 'cb-tok'),
+            'callback_url' => 'https://example.test/cb',
+            'is_active' => true,
+        ]);
+
+        $tx = MpesaTransaction::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'mpesa_credential_id' => $cred->id,
+            'operation_type' => 'print_job_deposit',
+            'operation_fingerprint' => 'pj:'.$job->id.':deposit:uuid1',
+            'account_reference' => $job->job_number,
+            'phone_hash' => hash('sha256', '254722334455'),
+            'amount' => '850.00',
+            'status' => 'pending',
+        ]);
+
+        PrintJobPayment::create([
+            'tenant_id' => $tenant->id,
+            'print_job_id' => $job->id,
+            'kind' => 'deposit',
+            'method' => 'mpesa',
+            'amount' => 85000,
+            'mpesa_transaction_id' => $tx->id,
+            'status' => 'pending',
+        ]);
+
+        $tx->update(['status' => 'confirmed', 'provider_receipt' => 'DEP123', 'confirmed_at' => now()]);
+        $paySvc = app(PrintJobPaymentService::class);
+        $paySvc->confirm($tx, 'DEP123');
+        // Idempotent duplicate confirmation
+        $paySvc->confirm($tx, 'DEP123');
+
+        $job->refresh();
+        $this->assertSame(85000, $job->deposit_paid);
+        $this->assertSame(PrintJob::STATUS_IN_PRODUCTION, $job->status);
+
+        // Consume materials (2 units) -> stock drops from 10 to 8
+        $svc->recordMaterialConsumption($job, [[
+            'inventory_item_id' => $product->id,
+            'quantity_used' => 2,
+            'unit' => 'sqm',
+        ]], $user);
+        $this->assertSame(8.0, (float) InventoryStock::withoutGlobalScopes()->where('product_id', $product->id)->value('quantity'));
+
+        // Finishing -> Ready -> Collected (with final cash payment)
+        $job = $svc->moveToFinishing($job, $user);
+        $job = $svc->markReady($job, true, 'Looks sharp', $user);
+        $job = $svc->markCollected($job, ['method' => 'cash', 'amount_minor' => 85000], $user);
+
+        // Enable eTIMS -> complete() blocked until fiscal_status = issued
+        config()->set('services.etims.enabled', true);
+        try {
+            $svc->complete($job, $user);
+            $this->fail('Expected fiscalization_pending exception');
+        } catch (PrintJobTransitionException $e) {
+            $this->assertSame('fiscalization_pending', $e->errorCode);
+        }
+
+        // Fiscalize & complete
+        app(PrintFiscalizationService::class)->submit($job->fresh());
+        $job = $svc->complete($job->fresh(), $user);
+        $this->assertSame(PrintJob::STATUS_COMPLETED, $job->status);
+        $this->assertSame('issued', $job->fiscal_status);
+    }
+
+    public function test_cancel_restores_materials_and_cross_tenant_is_blocked(): void
+    {
+        [$tenantA, $shopA, $userA] = $this->createPrintingTenantUser(['print.view', 'print.cancel', 'print.approve', 'print.production']);
+        [$tenantB, $shopB, $userB] = $this->createPrintingTenantUser(['print.view']);
+
+        $clientA = Client::create(['tenant_id' => $tenantA->id, 'name' => 'Client A', 'phone' => '0733000001']);
+        $product = Product::create([
+            'tenant_id' => $tenantA->id,
+            'name' => 'Sticker Roll',
+            'sku' => 'STICKER-'.uniqid(),
+            'cost_price' => 100,
+            'selling_price' => 250,
+            'track_stock' => true,
+        ]);
+        InventoryStock::create(['tenant_id' => $tenantA->id, 'shop_id' => $shopA->id, 'product_id' => $product->id, 'quantity' => 5]);
+
+        $svc = app(PrintJobService::class);
+        $jobA = $svc->create($tenantA->id, $shopA->id, $clientA->id, 'Stickers', [[
+            'item_type' => 'sticker',
+            'description' => 'Die cut',
+            'quantity' => 1,
+            'specs' => ['width_cm' => 100, 'height_cm' => 100],
+        ]], actor: $userA);
+
+        $jobA = $svc->approve($jobA, 0, $userA);
+        $jobA = $svc->startProduction($jobA, [['inventory_item_id' => $product->id, 'quantity_used' => 2, 'unit' => 'sqm']], $userA);
+        $this->assertSame(3.0, (float) InventoryStock::withoutGlobalScopes()->where('product_id', $product->id)->value('quantity'));
+
+        // Cross-tenant access blocked (404)
+        $this->actingAs($userB)
+            ->withSession(['active_shop_id' => $shopB->id])
+            ->get(route('tenant.printing.jobs.show', $jobA))
+            ->assertStatus(404);
+
+        // Cancel restores inventory back to 5
+        TenantContext::setTenant($tenantA);
+        ShopContext::setShop($shopA);
+        $svc->cancel($jobA->fresh(), 'Client cancelled', 0, $userA);
+        $this->assertSame(5.0, (float) InventoryStock::withoutGlobalScopes()->where('product_id', $product->id)->value('quantity'));
+    }
+}

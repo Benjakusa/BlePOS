@@ -19,7 +19,7 @@
 @endif
 
 @if ($errors->any())
-    <div class="notice" style="border-color: #DC2626; background: #EAEEF3; color: var(--clr-red);" role="alert">
+    <div class="notice" style="background: transparent; color: var(--clr-red); box-shadow: var(--shadow-sm);" role="alert">
         <strong>Please check the errors:</strong>
         <ul style="margin: 8px 0 0; padding-left: 20px;">
             @foreach ($errors->all() as $error)
@@ -29,7 +29,7 @@
     </div>
 @endif
 
-<div class="notice" style="background: var(--clr-blue-tint); border-color: #bfdbfe; color: #1e40af; margin-bottom: 24px;">
+<div class="notice" style="background: transparent; color: #1e40af; margin-bottom: 24px; box-shadow: var(--shadow-sm);">
     <strong>Mandatory Disaster Recovery Invariants (Annex A, Part 31):</strong>
     A live tenant database is never overwritten through a casual admin action. Every restore must first test in an isolated sandbox, undergo secondary administrator approval (Two-Person Rule), and produce an immutable audit log trail.
 </div>
@@ -56,7 +56,7 @@
                         <td style="padding: 8px;"><code>{{ $restore->backupRun->filename }}</code></td>
                         <td style="padding: 8px;">{{ $restore->requester->name }}</td>
                         <td style="text-align: center; padding: 8px;">
-                            <span class="badge" style="background: #EAEEF3; color: {{ $restore->status === 'test_restored' ? '#16A34A' : '#B45309' }};">
+                            <span class="badge" style="background: transparent; color: {{ $restore->status === 'test_restored' ? '#16A34A' : '#B45309' }}; box-shadow: var(--shadow-sm);">
                                 {{ strtoupper(str_replace('_', ' ', $restore->status)) }}
                             </span>
                         </td>

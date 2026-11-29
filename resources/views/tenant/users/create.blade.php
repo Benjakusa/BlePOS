@@ -66,7 +66,7 @@
             </label>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
                 @foreach($roles as $role)
-                    <label style="display: flex; align-items: flex-start; gap: 8px; padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 8px; cursor: pointer; background: #fff;">
+                    <label style="display: flex; align-items: flex-start; gap: 8px; padding: 10px 14px; border-radius: 8px; cursor: pointer; background: #fff; box-shadow: var(--shadow-sm);">
                         <input
                             type="checkbox"
                             name="role_ids[]"
@@ -98,7 +98,7 @@
             </label>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
                 @foreach($shops as $shop)
-                    <label style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 8px; cursor: pointer; background: #fff;">
+                    <label style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 8px; cursor: pointer; background: #fff; box-shadow: var(--shadow-sm);">
                         <input
                             type="checkbox"
                             name="shop_ids[]"

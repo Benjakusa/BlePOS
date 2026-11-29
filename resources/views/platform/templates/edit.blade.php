@@ -15,7 +15,7 @@
 </header>
 
 @if($errors->any())
-    <div class="alert alert-danger" style="background: #EAEEF3; border: 1px solid #DC2626; color: #b91c1c; padding: 12px 16px; border-radius: var(--radius-btn); margin-bottom: 20px;">
+    <div class="alert alert-danger" style="background: transparent; color: #b91c1c; padding: 12px 16px; border-radius: var(--radius-btn); margin-bottom: 20px; box-shadow: var(--shadow-sm);">
         <strong>Validation Error:</strong>
         <ul style="margin: 6px 0 0 18px; padding: 0;">
             @foreach($errors->all() as $error)
@@ -122,7 +122,7 @@
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px;">
             @php $currentSelected = old('default_modules', $template->default_modules ?? []); @endphp
             @foreach($moduleCategories as $category => $categoryModules)
-                <div style="background: var(--color-neutral-50); border: 1px solid var(--color-neutral-200); border-radius: var(--radius-card); padding: 14px;">
+                <div style="background: var(--color-neutral-50); border-radius: var(--radius-card); padding: 14px; box-shadow: var(--shadow-sm);">
                     <h4 style="margin: 0 0 10px 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--color-neutral-700);">
                         {{ $category }} ({{ $categoryModules->count() }})
                     </h4>

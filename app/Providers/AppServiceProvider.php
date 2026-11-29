@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Models\PrintJob;
+use App\Policies\PrintJobPolicy;
 use App\Services\MpesaCredentialResolver;
 use App\Services\MpesaEncryptionService;
 use App\Services\ProductionConfiguration;
@@ -9,6 +11,7 @@ use App\Support\ResilientVite;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Vite;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -30,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::policy(PrintJob::class, PrintJobPolicy::class);
         if (app()->isProduction()) {
             $problems = app(ProductionConfiguration::class)->violations();
             $viteManifestPath = public_path('build/manifest.json');
@@ -79,6 +83,14 @@ class AppServiceProvider extends ServiceProvider
             return [
                 Limit::perMinute(30)->by('platform-step-up-ip:'.$request->ip()),
                 Limit::perMinute(5)->by('platform-step-up-user:'.$userId),
+            ];
+        });
+        RateLimiter::for('tenant-step-up', function (Request $request): array {
+            $userId = $request->user()?->getAuthIdentifier() ?? 'anonymous';
+
+            return [
+                Limit::perMinute(30)->by('tenant-step-up-ip:'.$request->ip()),
+                Limit::perMinute(5)->by('tenant-step-up-user:'.$userId),
             ];
         });
         RateLimiter::for('mpesa-callback', function (Request $request): array {

@@ -78,7 +78,7 @@
                                 </a>
                             </td>
                             <td title="{{ $stock->product->sku }}">
-                                <code style="background: var(--clr-grey-tint); padding: 3px 6px; border-radius: var(--radius-sm); font-size: 12px;">{{ $stock->product->sku }}</code>
+                                <code style="background: transparent; padding: 3px 6px; border-radius: var(--radius-sm); font-size: 12px; box-shadow: var(--shadow-sm);">{{ $stock->product->sku }}</code>
                             </td>
                             <td title="{{ $stock->shop->name }}">{{ $stock->shop->name }}</td>
                             <td style="text-align: right; font-weight: 600;" class="{{ $isLow ? 'text-red' : 'text-green' }}" title="{{ number_format((float) $stock->quantity, 2) }}">

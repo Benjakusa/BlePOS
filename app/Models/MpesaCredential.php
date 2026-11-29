@@ -50,23 +50,17 @@ class MpesaCredential extends Model
 
     public function maskedConsumerKey(): string
     {
-        return app(MpesaEncryptionService::class)->mask(
-            app(MpesaEncryptionService::class)->decrypt($this->consumer_key)
-        );
+        return '••••••••••••••••';
     }
 
     public function maskedConsumerSecret(): string
     {
-        return app(MpesaEncryptionService::class)->mask(
-            app(MpesaEncryptionService::class)->decrypt($this->consumer_secret)
-        );
+        return '••••••••••••••••';
     }
 
     public function maskedPasskey(): string
     {
-        return app(MpesaEncryptionService::class)->mask(
-            app(MpesaEncryptionService::class)->decrypt($this->passkey)
-        );
+        return '••••••••••••••••';
     }
 
     public function getCallbackTokenAttribute(): string

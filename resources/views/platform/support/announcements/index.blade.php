@@ -39,7 +39,7 @@
                         <div class="muted" style="font-size: 13px; margin-top: 2px;">{{ Str::limit($announcement->content, 90) }}</div>
                     </td>
                     <td style="text-align: center; padding: 10px 8px;">
-                        <span class="badge" style="background: {{ $announcement->priority === 'critical' ? '#EAEEF3' : ($announcement->priority === 'warning' ? 'var(--clr-grey-tint)' : 'var(--clr-blue-tint)') }}; color: {{ $announcement->priority === 'critical' ? 'var(--clr-red)' : ($announcement->priority === 'warning' ? 'var(--clr-muted)' : '#0369a1') }};">
+                        <span class="badge" style="background: transparent; color: {{ $announcement->priority === 'critical' ? 'var(--clr-red)' : ($announcement->priority === 'warning' ? 'var(--clr-muted)' : '#0369a1') }}; box-shadow: var(--shadow-sm);">
                             {{ strtoupper($announcement->priority) }}
                         </span>
                     </td>

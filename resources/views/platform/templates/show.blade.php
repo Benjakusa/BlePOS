@@ -45,7 +45,7 @@
     <div class="notice" role="alert">{{ session('notice') }}</div>
 @endif
 @if(session('error'))
-    <div class="alert alert-danger" style="background: #EAEEF3; border: 1px solid #DC2626; color: #b91c1c; padding: 12px 16px; border-radius: var(--radius-btn); margin-bottom: 20px;" role="alert">
+    <div class="alert alert-danger" style="background: transparent; color: #b91c1c; padding: 12px 16px; border-radius: var(--radius-btn); margin-bottom: 20px; box-shadow: var(--shadow-sm);" role="alert">
         {{ session('error') }}
     </div>
 @endif
@@ -64,7 +64,7 @@
 
             <div style="display: grid; gap: 8px;">
                 @foreach($orderedModules as $index => $mod)
-                    <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--color-neutral-50); border: 1px solid var(--color-neutral-200); border-radius: 8px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--color-neutral-50); border-radius: 8px; box-shadow: var(--shadow-sm);">
                         <div style="display: flex; align-items: center; gap: 12px;">
                             <span style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; background: var(--color-neutral-200); color: var(--color-ink-900); border-radius: 50%; font-size: 11px; font-weight: 600;">
                                 {{ $index + 1 }}
@@ -179,7 +179,7 @@
                         </x-input>
 
                         <!-- Preview Area -->
-                        <div id="preview-box" style="display: none; background: var(--color-neutral-50); border: 1px solid var(--color-neutral-200); border-radius: 8px; padding: 12px; font-size: 12.5px;">
+                        <div id="preview-box" style="display: none; background: var(--color-neutral-50); border-radius: 8px; padding: 12px; font-size: 12.5px; box-shadow: var(--shadow-sm);">
                             <div style="font-weight: 600; margin-bottom: 6px; color: var(--color-ink-950);">Installation Preview:</div>
                             <div id="preview-will-enable" style="color: var(--clr-green-hover); margin-bottom: 4px;"></div>
                             <div id="preview-already-enabled" style="color: var(--color-neutral-600);"></div>

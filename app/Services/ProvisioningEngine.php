@@ -194,7 +194,7 @@ class ProvisioningEngine
                 break;
 
             case 2: // Validate domain configuration
-                $domain = $payload['domain'] ?? ($tenant->slug.'.blepos.co.ke');
+                $domain = $payload['domain'] ?? ($tenant->slug.'.sangopos.co.ke');
                 if (TenantDomain::query()->where('domain', $domain)->where('tenant_id', '!=', $tenant->id)->exists()) {
                     throw new Exception("Domain {$domain} is already registered to another tenant.");
                 }
@@ -230,7 +230,7 @@ class ProvisioningEngine
                 break;
 
             case 7: // Record domain mapping
-                $domain = $payload['domain'] ?? ($tenant->slug.'.blepos.co.ke');
+                $domain = $payload['domain'] ?? ($tenant->slug.'.sangopos.co.ke');
                 TenantDomain::query()->firstOrCreate(
                     ['tenant_id' => $tenant->id, 'domain' => $domain],
                     ['is_primary' => true, 'is_verified' => true],

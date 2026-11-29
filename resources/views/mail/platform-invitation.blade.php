@@ -11,8 +11,8 @@
 </head>
 <body>
     <div class="box">
-        <h2 style="margin-top: 0; font-size: 20px; color: #0F172A;">BlePOS Platform Invitation</h2>
-        <p>You have been invited to join the BlePOS platform administration team.</p>
+        <h2 style="margin-top: 0; font-size: 20px; color: #0F172A;">SangoPOS Platform Invitation</h2>
+        <p>You have been invited to join the SangoPOS platform administration team.</p>
         <p style="text-align: center;">
             <a href="{{ $inviteUrl }}" class="btn">Accept Invitation</a>
         </p>

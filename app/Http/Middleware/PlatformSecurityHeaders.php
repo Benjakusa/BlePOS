@@ -20,7 +20,8 @@ class PlatformSecurityHeaders
         $request->attributes->set('csp_nonce', $nonce);
         $response = $next($request);
 
-        $styleSrc = "'self' 'unsafe-inline'";
+        $styleSrc = "'self' 'nonce-{$nonce}'";
+        $styleAttrSrc = "'unsafe-inline'";
         $scriptSrc = "'self' 'nonce-{$nonce}'";
         $fontSrc = "'self' data:";
         $connectSrc = "'self'";
@@ -41,8 +42,17 @@ class PlatformSecurityHeaders
 
         $response->headers->set(
             'Content-Security-Policy',
-            "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data:; font-src {$fontSrc}; connect-src {$connectSrc}; style-src {$styleSrc}; script-src {$scriptSrc}"
+            "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data:; font-src {$fontSrc}; connect-src {$connectSrc}; style-src {$styleSrc}; style-src-attr {$styleAttrSrc}; script-src {$scriptSrc}"
         );
+        $contentType = (string) $response->headers->get('Content-Type');
+        $content = $response->getContent();
+        if (str_contains($contentType, 'text/html') && is_string($content)) {
+            $response->setContent(preg_replace_callback(
+                '/<style\b(?![^>]*\bnonce\s*=)([^>]*)>/i',
+                fn (array $match): string => '<style nonce="'.htmlspecialchars($nonce, ENT_QUOTES, 'UTF-8').'"'.$match[1].'>',
+                $content,
+            ) ?? $content);
+        }
         $response->headers->set('Referrer-Policy', 'no-referrer');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-Frame-Options', 'DENY');

@@ -17,7 +17,7 @@
 <div class="card mb-4">
     <div class="card-body">
         <h5 class="card-title">Record Check-in</h5>
-        <form method="POST" action="{{ route('tenant.gym.checkin.process') }}">
+        <form method="POST" action="{{ route('tenant.gym.checkin.store') }}">
             @csrf
             <div class="mb-3">
                 <label class="form-label">Member ID <span class="text-danger">*</span></label>

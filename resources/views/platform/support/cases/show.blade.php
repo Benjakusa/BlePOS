@@ -19,7 +19,7 @@
 @endif
 
 @if ($errors->any())
-    <div class="notice" style="border-color: #DC2626; background: #EAEEF3; color: var(--clr-red);" role="alert">
+    <div class="notice" style="background: transparent; color: var(--clr-red); box-shadow: var(--shadow-sm);" role="alert">
         <strong>Please check the errors:</strong>
         <ul style="margin: 8px 0 0; padding-left: 20px;">
             @foreach ($errors->all() as $error)
@@ -36,7 +36,7 @@
             <div style="white-space: pre-wrap; margin-top: 10px; line-height: 1.5; color: #1e293b;">{{ $case->description }}</div>
 
             @if($case->resolution_notes)
-                <div style="margin-top: 16px; padding: 12px; background: #EAEEF3; border: 1px solid #CBD5E1; border-radius: 6px;">
+                <div style="margin-top: 16px; padding: 12px; background: transparent; border-radius: 6px; box-shadow: var(--shadow-sm);">
                     <strong style="color: var(--clr-green);">Resolution Notes:</strong>
                     <div style="margin-top: 4px; color: #14532d;">{{ $case->resolution_notes }}</div>
                 </div>
@@ -48,14 +48,14 @@
 
             <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 14px;">
                 @forelse($case->notes as $note)
-                    <div style="padding: 12px; border-radius: 6px; border: 1px solid {{ $note->is_internal ? '#e2e8f0' : '#bfdbfe' }}; background: {{ $note->is_internal ? 'var(--clr-grey-tint)' : 'var(--clr-blue-tint)' }};">
+                    <div style="padding: 12px; border-radius: 6px; background: transparent; box-shadow: var(--shadow-sm);">
                         <div style="display: flex; justify-content: space-between; font-size: 12px; color: #64748b; margin-bottom: 6px;">
                             <span>
                                 <strong>{{ $note->author_name }}</strong>
                                 @if($note->is_internal)
                                     <span class="badge" style="font-size: 10px; margin-left: 4px;">INTERNAL NOTE</span>
                                 @else
-                                    <span class="badge" style="font-size: 10px; margin-left: 4px; background: #dbeafe; color: #1e40af;">TENANT VISIBLE</span>
+                                    <span class="badge" style="font-size: 10px; margin-left: 4px; background: transparent; box-shadow: var(--shadow-sm); color: #1e40af;">TENANT VISIBLE</span>
                                 @endif
                             </span>
                             <span>{{ $note->created_at->format('M d, Y H:i') }}</span>

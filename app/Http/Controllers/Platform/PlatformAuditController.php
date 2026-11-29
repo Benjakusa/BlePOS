@@ -47,7 +47,7 @@ class PlatformAuditController extends Controller
             'to' => ['nullable', 'date', 'after_or_equal:from'],
         ]);
         $audit->record($request->user('platform')->id, 'platform.audit.exported', PlatformAuditLog::class, null, ['filters' => $filters]);
-        $filename = 'blepos-platform-audit-'.now()->format('Ymd-His').'.csv';
+        $filename = 'sangopos-platform-audit-'.now()->format('Ymd-His').'.csv';
 
         return response()->streamDownload(function () use ($filters): void {
             $output = fopen('php://output', 'w');

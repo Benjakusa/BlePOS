@@ -78,7 +78,7 @@ class TenantLegalDocumentsTest extends TestCase
         $response->assertSee('Principles of Data Protection (Section 19)');
         $response->assertSee('Lawful Bases for Processing (Section 30');
         $response->assertSee('72-Hour Personal Data Breach Protocols');
-        $response->assertSee('dpo@blepos.co.ke');
+        $response->assertSee('dpo@sangopos.co.ke');
         $response->assertSee('odpc.go.ke');
     }
 

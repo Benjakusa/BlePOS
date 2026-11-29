@@ -72,12 +72,10 @@ class MpesaEncryptionService
         return $plain;
     }
 
-    /** Mask a secret — returns "••••" with last 4 chars */
+    /** Mask a secret — never expose any plaintext characters on the front end */
     public function mask(string $plaintext): string
     {
-        $suffix = substr($plaintext, -4);
-
-        return '••••'.$suffix;
+        return '••••••••••••••••';
     }
 
     public function reencryptForActiveVersion(string $cipherblob): string

@@ -249,7 +249,7 @@
             @php $latestBackup = $recentBackups->first(); @endphp
             <div style="font-size: 12px; margin-bottom: 16px;">
                 <span class="muted" style="font-weight: 600;">Latest Encrypted Backup:</span>
-                <div style="margin-top: 6px; padding: 10px; background: var(--clr-grey-tint); border-radius: var(--radius-md);">
+                <div style="margin-top: 6px; padding: 10px; background: transparent; border-radius: var(--radius-md); box-shadow: var(--shadow-sm);">
                     <div>Type: <strong>{{ ucfirst($latestBackup->backup_type ?? 'central') }}</strong> ({{ $latestBackup->status }})</div>
                     <div class="muted" style="margin-top: 2px;">{{ $latestBackup->created_at?->diffForHumans() }}</div>
                     @if(!empty($latestBackup->checksum))
@@ -412,7 +412,7 @@
             <span class="muted" style="font-weight: 600;">Envelope Encryption Keys:</span>
             <div style="margin-top: 6px; display: flex; flex-direction: column; gap: 6px;">
                 @foreach($security['keys'] as $key)
-                    <div style="display: flex; justify-content: space-between; font-family: Helvetica, Arial, sans-serif; font-size: 11px; padding: 6px 10px; background: var(--clr-grey-tint); border-radius: var(--radius-sm);">
+                    <div style="display: flex; justify-content: space-between; font-family: Helvetica, Arial, sans-serif; font-size: 11px; padding: 6px 10px; background: transparent; border-radius: var(--radius-sm); box-shadow: var(--shadow-sm);">
                         <span>Key {{ $key->key_id }} (v{{ $key->version }})</span>
                         <span class="{{ $key->status === 'active' ? 'text-green' : 'muted' }}" style="font-weight: 600;">{{ strtoupper($key->status) }}</span>
                     </div>
@@ -462,7 +462,7 @@
             <span class="muted" style="font-weight: 600;">Governing Legal Documents:</span>
             <div style="margin-top: 6px; display: flex; flex-direction: column; gap: 6px;">
                 @foreach($compliance['legal_documents']->take(3) as $doc)
-                    <div style="display: flex; justify-content: space-between; padding: 6px 10px; background: var(--clr-grey-tint); border-radius: var(--radius-sm);">
+                    <div style="display: flex; justify-content: space-between; padding: 6px 10px; background: transparent; border-radius: var(--radius-sm); box-shadow: var(--shadow-sm);">
                         <span>{{ $doc->title }} (v{{ $doc->version }})</span>
                         <span class="muted">{{ $doc->published_at?->format('Y-m-d') }}</span>
                     </div>

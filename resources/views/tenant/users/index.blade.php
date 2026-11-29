@@ -67,7 +67,7 @@
                             <div>
                                 <strong style="color: #0f172a; display: block;">{{ $user->name }}</strong>
                                 @if($user->isTenantOwner())
-                                    <span style="font-size: 11px; background: #e0f2fe; color: #0284c7; padding: 2px 6px; border-radius: 4px; font-weight: 500;">Account Owner</span>
+                                    <span style="font-size: 11px; background: transparent; box-shadow: var(--shadow-sm); color: #0284c7; padding: 2px 6px; border-radius: 4px; font-weight: 500;">Account Owner</span>
                                 @endif
                             </div>
                         </div>
@@ -78,7 +78,7 @@
                     </td>
                     <td style="padding: 14px 18px;">
                         @foreach($user->roles as $role)
-                            <span style="display: inline-block; background: #f1f5f9; color: #334155; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; margin-right: 4px;">
+                            <span style="display: inline-block; background: transparent; color: #334155; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; margin-right: 4px; box-shadow: var(--shadow-sm);">
                                 {{ $role->name }}
                             </span>
                         @endforeach

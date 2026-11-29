@@ -14,7 +14,7 @@
 </div>
 
 @if(session('success'))
-    <div style="background: #dcfce7; color: #166534; padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-size: 13px;">
+    <div style="background: transparent; box-shadow: 0 4px 14px rgba(22, 163, 74, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06); color: #166534; padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-size: 13px;">
         <i class="bi bi-check-circle-fill"></i> {{ session('success') }}
     </div>
 @endif
@@ -60,22 +60,43 @@
                                     </div>
                                 </div>
                                 <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                                    <span style="font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 600; background: {{ $cred->environment === 'production' ? '#fee2e2' : '#fef3c7' }}; color: {{ $cred->environment === 'production' ? '#991b1b' : '#92400e' }};">
+                                    <span style="font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 600; background: transparent; box-shadow: var(--shadow-sm); color: {{ $cred->environment === 'production' ? '#991b1b' : '#92400e' }};">
                                         {{ strtoupper($cred->environment) }}
                                     </span>
                                     @if($cred->is_default)
-                                        <span style="font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 600; background: #dbeafe; color: #1e40af;">DEFAULT</span>
+                                        <span style="font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 600; background: transparent; box-shadow: var(--shadow-sm); color: #1e40af;">DEFAULT</span>
                                     @endif
-                                    <span style="font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 600; background: {{ $cred->is_active ? '#dcfce7' : '#f1f5f9' }}; color: {{ $cred->is_active ? '#166534' : '#64748b' }};">
+                                    <span style="font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 600; background: transparent; box-shadow: var(--shadow-sm); color: {{ $cred->is_active ? '#166534' : '#64748b' }};">
                                         {{ $cred->is_active ? 'ACTIVE' : 'INACTIVE' }}
                                     </span>
                                 </div>
                             </div>
 
-                            <div style="font-size: 12px; color: #475569; background: #f8fafc; padding: 10px 12px; border-radius: 8px; display: flex; flex-direction: column; gap: 4px;">
-                                <div><strong>Consumer Key:</strong> <code>{{ $cred->maskedConsumerKey() }}</code></div>
-                                <div><strong>Consumer Secret:</strong> <code>{{ $cred->maskedConsumerSecret() }}</code></div>
-                                <div><strong>Passkey:</strong> <code>{{ $cred->maskedPasskey() }}</code></div>
+                            <div style="font-size: 12px; color: #475569; background: transparent; padding: 10px 12px; border-radius: 8px; display: flex; flex-direction: column; gap: 6px; box-shadow: var(--shadow-sm);">
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                                    <span><strong>Consumer Key:</strong> <code style="letter-spacing: 1px;">{{ $cred->maskedConsumerKey() }}</code></span>
+                                    <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: transparent; box-shadow: var(--shadow-sm); color: #166534; font-weight: 600;"><i class="bi bi-shield-lock-fill"></i> Encrypted</span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                                    <span><strong>Consumer Secret:</strong> <code style="letter-spacing: 1px;">{{ $cred->maskedConsumerSecret() }}</code></span>
+                                    <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: transparent; box-shadow: var(--shadow-sm); color: #166534; font-weight: 600;"><i class="bi bi-shield-lock-fill"></i> Encrypted</span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                                    <span><strong>Passkey:</strong> <code style="letter-spacing: 1px;">{{ $cred->maskedPasskey() }}</code></span>
+                                    <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: transparent; box-shadow: var(--shadow-sm); color: #166534; font-weight: 600;"><i class="bi bi-shield-lock-fill"></i> Encrypted</span>
+                                </div>
+                                @if($cred->initiator_name)
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                                    <span><strong>Initiator Name:</strong> <code style="letter-spacing: 1px;">••••••••••••••••</code></span>
+                                    <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: transparent; box-shadow: var(--shadow-sm); color: #166534; font-weight: 600;"><i class="bi bi-shield-lock-fill"></i> Encrypted</span>
+                                </div>
+                                @endif
+                                @if($cred->security_credential)
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                                    <span><strong>Security Credential:</strong> <code style="letter-spacing: 1px;">••••••••••••••••</code></span>
+                                    <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: transparent; box-shadow: var(--shadow-sm); color: #166534; font-weight: 600;"><i class="bi bi-shield-lock-fill"></i> Encrypted</span>
+                                </div>
+                                @endif
                             </div>
 
                             <div id="test-result-{{ $cred->id }}" style="display: none; font-size: 12px; padding: 8px 10px; border-radius: 8px;"></div>
@@ -120,11 +141,13 @@ async function testMpesaConnection(id, url) {
             }
         });
         const data = await res.json();
-        box.style.background = data.success ? '#dcfce7' : '#fee2e2';
+        box.style.background = 'transparent';
+        box.style.boxShadow = 'var(--shadow-sm)';
         box.style.color = data.success ? '#166534' : '#991b1b';
         box.textContent = data.message || (data.success ? 'OAuth connected.' : 'Connection failed.');
     } catch (e) {
-        box.style.background = '#fee2e2';
+        box.style.background = 'transparent';
+        box.style.boxShadow = '0 4px 14px rgba(220, 38, 38, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06)';
         box.style.color = '#991b1b';
         box.textContent = 'Network error testing connection.';
     }

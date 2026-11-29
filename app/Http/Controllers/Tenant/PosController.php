@@ -34,6 +34,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -265,6 +266,10 @@ class PosController extends Controller
             'payment_method' => ['required', 'in:cash,mpesa,pod'],
         ]);
 
+        $mpesaPayment = $validated['payment_method'] === 'mpesa'
+            ? $this->consumeModuleMpesaPayment($request, (int) $tenant->id, (int) $openShift->shop_id, 'parcel_intake', (float) $validated['fee'])
+            : null;
+
         $trackingNumber = 'WB-'.now()->format('Ymd').'-'.strtoupper(Str::random(5));
 
         $parcel = Parcel::create([
@@ -294,7 +299,7 @@ class PosController extends Controller
             'to_status' => 'received',
             'shop_id' => $openShift->shop_id,
             'user_id' => $request->user()->id,
-            'note' => 'Intake at POS terminal. Payment: '.strtoupper($validated['payment_method']),
+            'note' => 'Intake at POS terminal. Payment: '.strtoupper($validated['payment_method']).($mpesaPayment ? ' ('.$mpesaPayment->provider_receipt.')' : ''),
             'occurred_at' => now(),
         ]);
 
@@ -397,6 +402,10 @@ class PosController extends Controller
                 'payment_method' => ['required', 'in:cash,mpesa'],
             ]);
 
+            $mpesaPayment = $validated['payment_method'] === 'mpesa'
+                ? $this->consumeModuleMpesaPayment($request, (int) $tenant->id, (int) $openShift->shop_id, 'gym_day_pass', (float) $validated['amount'])
+                : null;
+
             $member = GymMember::firstOrCreate(
                 ['tenant_id' => $tenant->id, 'phone' => $validated['phone']],
                 ['name' => $validated['name'], 'shop_id' => $openShift->shop_id]
@@ -425,7 +434,7 @@ class PosController extends Controller
                 'member_id' => $member->id,
                 'amount' => $validated['amount'],
                 'method' => $validated['payment_method'],
-                'reference' => 'PASS-'.strtoupper(Str::random(6)),
+                'reference' => $mpesaPayment?->provider_receipt ?? 'PASS-'.strtoupper(Str::random(6)),
                 'paid_at' => now(),
                 'notes' => 'Walk-in Day Pass at POS Terminal',
             ]);
@@ -461,6 +470,9 @@ class PosController extends Controller
 
         $member = GymMember::where('tenant_id', $tenant->id)->findOrFail($validated['member_id']);
         $plan = GymPlan::where('tenant_id', $tenant->id)->findOrFail($validated['plan_id']);
+        $mpesaPayment = $validated['payment_method'] === 'mpesa'
+            ? $this->consumeModuleMpesaPayment($request, (int) $tenant->id, (int) $openShift->shop_id, 'gym_plan_sale', (float) $plan->price)
+            : null;
 
         $durationDays = match ($plan->billing_cycle) {
             'weekly' => 7,
@@ -486,7 +498,7 @@ class PosController extends Controller
             'member_id' => $member->id,
             'amount' => $plan->price,
             'method' => $validated['payment_method'],
-            'reference' => 'SUB-'.strtoupper(Str::random(6)),
+            'reference' => $mpesaPayment?->provider_receipt ?? 'SUB-'.strtoupper(Str::random(6)),
             'paid_at' => now(),
             'notes' => "Membership Plan '{$plan->name}' enrolled via POS",
         ]);
@@ -555,6 +567,10 @@ class PosController extends Controller
 
         $vehicle = FleetVehicle::where('tenant_id', $tenant->id)->findOrFail($validated['vehicle_id']);
         abort_if($vehicle->status !== 'available', 422, 'Selected vehicle is not available.');
+        $mpesaPayment = (float) $validated['deposit_amount'] > 0 && $validated['payment_method'] === 'mpesa'
+            ? $this->consumeModuleMpesaPayment($request, (int) $tenant->id, (int) $openShift->shop_id, 'fleet_dispatch', (float) $validated['deposit_amount'])
+            : null;
+        abort_if($validated['payment_method'] === 'mpesa' && ! $mpesaPayment, 422, 'Enter a deposit greater than zero to collect by M-Pesa.');
 
         $customer = FleetCustomer::firstOrCreate(
             ['tenant_id' => $tenant->id, 'phone' => $validated['customer_phone']],
@@ -596,7 +612,7 @@ class PosController extends Controller
             'type' => 'deposit',
             'amount' => $validated['deposit_amount'],
             'method' => $validated['payment_method'],
-            'reference' => 'DEP-'.strtoupper(Str::random(6)),
+            'reference' => $mpesaPayment?->provider_receipt ?? 'DEP-'.strtoupper(Str::random(6)),
             'paid_at' => now(),
         ]);
 
@@ -662,6 +678,12 @@ class PosController extends Controller
             'payment_method' => ['nullable', 'in:cash,mpesa'],
         ]);
 
+        $depositAmount = (float) ($validated['deposit_amount'] ?? 0);
+        $mpesaPayment = $depositAmount > 0 && ($validated['payment_method'] ?? null) === 'mpesa'
+            ? $this->consumeModuleMpesaPayment($request, (int) $tenant->id, (int) $openShift->shop_id, 'garage_intake', $depositAmount)
+            : null;
+        abort_if(($validated['payment_method'] ?? null) === 'mpesa' && ! $mpesaPayment, 422, 'Enter a deposit greater than zero to collect by M-Pesa.');
+
         $customer = GarageCustomer::firstOrCreate(
             ['tenant_id' => $tenant->id, 'phone' => $validated['customer_phone']],
             ['name' => $validated['customer_name'], 'shop_id' => $openShift->shop_id]
@@ -711,7 +733,7 @@ class PosController extends Controller
                 'job_id' => $jobCard->id,
                 'amount' => $deposit,
                 'method' => $validated['payment_method'],
-                'reference' => 'GAR-'.strtoupper(Str::random(6)),
+                'reference' => $mpesaPayment?->provider_receipt ?? 'GAR-'.strtoupper(Str::random(6)),
                 'paid_at' => now(),
                 'notes' => 'Intake deposit at POS',
             ]);
@@ -836,7 +858,20 @@ class PosController extends Controller
     {
         $tenant = TenantContext::getTenant();
         abort_if($tenant === null, 403);
-        abort_unless((int) $transaction->tenant_id === (int) $tenant->id && $transaction->sale_id, 404);
+        abort_unless((int) $transaction->tenant_id === (int) $tenant->id, 404);
+
+        if ($transaction->sale_id === null && $transaction->operation_type !== null) {
+            abort_unless($transaction->shop_id && $request->user()->canAccessShop((int) $transaction->shop_id), 403);
+
+            return response()->json([
+                'transaction_status' => $transaction->status,
+                'sale_status' => null,
+                'receipt_url' => null,
+                'operation_type' => $transaction->operation_type,
+            ]);
+        }
+
+        abort_unless($transaction->sale_id, 404);
         $sale = Sale::withoutGlobalScopes()->findOrFail($transaction->sale_id);
         abort_unless((int) $sale->user_id === (int) $request->user()->id || $request->user()->hasPermission('pos.sales.view'), 403);
 
@@ -845,6 +880,80 @@ class PosController extends Controller
             'sale_status' => $sale->status,
             'receipt_url' => $sale->status === 'completed' ? route('tenant.pos.receipt', $sale) : null,
         ]);
+    }
+
+    /** Start an STK request for an industry-specific POS operation. */
+    public function initiateModuleMpesaStkPush(Request $request, MpesaStkPushService $stkPush): JsonResponse
+    {
+        $tenant = TenantContext::getTenant();
+        abort_if($tenant === null, 403);
+
+        $validated = $request->validate([
+            'operation' => ['required', 'string', 'in:gym_day_pass,gym_plan_sale,parcel_intake,fleet_dispatch,garage_intake'],
+            'phone_number' => ['required', 'string', 'min:9', 'max:20'],
+            'payload' => ['required', 'array'],
+        ]);
+        $operation = $validated['operation'];
+        $module = match ($operation) {
+            'gym_day_pass', 'gym_plan_sale' => 'gym',
+            'parcel_intake' => 'parcel-delivery',
+            'fleet_dispatch' => 'fleet',
+            'garage_intake' => 'garage',
+        };
+        abort_unless($this->moduleService->isModuleAccessible($tenant, $module), 403, 'This payment workflow is not enabled for your business.');
+
+        $shift = CashierShift::query()
+            ->where('user_id', $request->user()->id)
+            ->where('status', 'open')
+            ->latest()
+            ->first();
+        abort_if(! $shift, 422, 'Cashier shift is not open.');
+        abort_unless($request->user()->canAccessShop($shift->shop_id), 403, 'You are not assigned to this shop.');
+
+        $payload = $this->normalizePaymentPayload($validated['payload']);
+        abort_unless(($payload['payment_method'] ?? null) === 'mpesa', 422, 'Choose M-Pesa before requesting a prompt.');
+        $amount = $this->modulePaymentAmount($operation, $payload, (int) $tenant->id);
+        abort_if($amount <= 0, 422, 'The M-Pesa payment amount must be greater than zero.');
+        abort_if(abs($amount - ceil($amount)) > 0.00001, 422, 'M-Pesa STK payments must be a whole number of shillings.');
+
+        $fingerprint = $this->paymentPayloadFingerprint($payload);
+        abort_if(
+            MpesaTransaction::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('shop_id', $shift->shop_id)
+                ->where('operation_type', $operation)
+                ->where('operation_fingerprint', $fingerprint)
+                ->whereIn('status', ['pending', 'confirmed'])
+                ->whereNull('operation_completed_at')
+                ->exists(),
+            409,
+            'An STK prompt is already pending for this checkout. Check its status before retrying.'
+        );
+
+        try {
+            $result = $stkPush->initiate(
+                tenantId: $tenant->id,
+                branchId: $shift->shop_id,
+                phoneNumber: $validated['phone_number'],
+                amount: $amount,
+                accountReference: strtoupper(substr($operation, 0, 8)).'-'.strtoupper(Str::random(5)),
+                description: 'POS payment',
+                operationType: $operation,
+                operationFingerprint: $fingerprint,
+            );
+        } catch (\Throwable $exception) {
+            return response()->json([
+                'success' => false,
+                'customer_message' => 'M-Pesa request could not be started. Check the tenant or branch credential and try again.',
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => $result['status'] === 'initiated',
+            'transaction_id' => $result['transaction_id'],
+            'customer_message' => $result['customer_message'],
+            'amount' => number_format($amount, 2, '.', ''),
+        ], $result['status'] === 'initiated' ? 202 : 422);
     }
 
     /**
@@ -922,5 +1031,78 @@ class PosController extends Controller
 
         return redirect()->route('tenant.pos.sales')
             ->with('success', "Sale #{$sale->receipt_number} has been voided.");
+    }
+
+    private function modulePaymentAmount(string $operation, array $payload, int $tenantId): float
+    {
+        $amount = match ($operation) {
+            'gym_day_pass' => $payload['amount'] ?? null,
+            'gym_plan_sale' => GymPlan::query()->where('tenant_id', $tenantId)->findOrFail($payload['plan_id'] ?? 0)->price,
+            'parcel_intake' => $payload['fee'] ?? null,
+            'fleet_dispatch' => $payload['deposit_amount'] ?? null,
+            'garage_intake' => $payload['deposit_amount'] ?? null,
+            default => null,
+        };
+
+        abort_unless(is_numeric($amount), 422, 'A valid payment amount is required.');
+
+        return (float) $amount;
+    }
+
+    private function normalizePaymentPayload(array $payload): array
+    {
+        $normalized = [];
+        foreach ($payload as $key => $value) {
+            if (in_array((string) $key, ['_token', '_method', 'mpesa_transaction_id', 'stk_phone'], true)) {
+                continue;
+            }
+            $normalized[$key] = is_array($value)
+                ? $this->normalizePaymentPayload($value)
+                : ($value === '' ? null : $value);
+        }
+        ksort($normalized);
+
+        return $normalized;
+    }
+
+    private function paymentPayloadFingerprint(array $payload): string
+    {
+        return hash_hmac(
+            'sha256',
+            json_encode($this->normalizePaymentPayload($payload), JSON_THROW_ON_ERROR),
+            (string) config('app.key'),
+        );
+    }
+
+    private function consumeModuleMpesaPayment(
+        Request $request,
+        int $tenantId,
+        int $shopId,
+        string $operation,
+        float $amount
+    ): MpesaTransaction {
+        $transactionId = $request->integer('mpesa_transaction_id');
+        abort_if($transactionId < 1, 422, 'Send the M-Pesa prompt and wait for confirmation before completing this payment.');
+
+        return DB::transaction(function () use ($request, $tenantId, $shopId, $operation, $amount, $transactionId): MpesaTransaction {
+            $transaction = MpesaTransaction::query()->lockForUpdate()->findOrFail($transactionId);
+            abort_unless((int) $transaction->tenant_id === $tenantId
+                && (int) $transaction->shop_id === $shopId
+                && $request->user()->canAccessShop($shopId), 404);
+            abort_unless($transaction->operation_type === $operation
+                && $transaction->status === 'confirmed'
+                && $transaction->operation_completed_at === null, 409, 'A confirmed, unused M-Pesa payment is required.');
+
+            $expectedFingerprint = $this->paymentPayloadFingerprint(
+                $request->except(['_token', '_method', 'mpesa_transaction_id', 'stk_phone'])
+            );
+            abort_unless(hash_equals((string) $transaction->operation_fingerprint, $expectedFingerprint), 409, 'The checkout details changed after the STK request. Start a new payment prompt.');
+            abort_if(abs($amount - ceil($amount)) > 0.00001, 422, 'M-Pesa STK payments must be a whole number of shillings.');
+            abort_unless(bccomp((string) $transaction->amount, number_format(ceil($amount), 2, '.', ''), 2) === 0, 409, 'The confirmed M-Pesa amount does not match this checkout.');
+
+            $transaction->forceFill(['operation_completed_at' => now()])->save();
+
+            return $transaction;
+        });
     }
 }

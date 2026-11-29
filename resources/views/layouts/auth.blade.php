@@ -4,8 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Welcome') · BlePOS</title>
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}" data-theme-favicon data-light-href="{{ asset('favicon-light.svg') }}" data-dark-href="{{ asset('favicon-dark.svg') }}">
+    <title>@yield('title', 'Welcome') · SangoPOS</title>
+    <link rel="icon" type="image/png" href="{{ asset('Assets/Logo blue.png') }}" data-theme-favicon data-light-href="{{ asset('Assets/Logo blue.png') }}" data-dark-href="{{ asset('Assets/Logo white.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('styles')
 
@@ -18,9 +18,9 @@
     <div class="ath-form-side">
         <div class="ath-form-inner">
             <div class="ath-auth-card">
-                <a class="ath-brand" href="{{ route('platform.login') }}" aria-label="BlePOS sign in">
+                <a class="ath-brand" href="{{ route('platform.login') }}" aria-label="SangoPOS sign in">
                     <span class="ath-brand-mark" aria-hidden="true"><x-brand-mark /></span>
-                    <span>BlePOS</span>
+                    <x-brand-name />
                 </a>
 
                 {{-- Flash alerts --}}
@@ -56,7 +56,7 @@
 
     {{-- RIGHT: Inset hero image card --}}
     <div class="ath-img-side" aria-hidden="true">
-        <img src="{{ asset('assets/login.jpg') }}" alt="BlePOS workspace">
+        <img src="{{ asset('Assets/login.jpg') }}" alt="SangoPOS workspace">
     </div>
 </div>
 

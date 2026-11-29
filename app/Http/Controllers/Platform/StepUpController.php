@@ -29,6 +29,15 @@ class StepUpController extends Controller
         $request->session()->put('platform_step_up_at', now()->timestamp);
         $audit->record($user->id, 'platform.step_up.succeeded', get_class($user), (string) $user->id);
 
-        return redirect()->intended(route('platform.dashboard'));
+        $oldInput = $request->session()->pull('platform_step_up_old_input', []);
+        $redirect = redirect()->intended(route('platform.dashboard'));
+
+        if (is_array($oldInput) && $oldInput !== []) {
+            return $redirect
+                ->withInput($oldInput)
+                ->with('status', 'Identity confirmed. You can now submit your action.');
+        }
+
+        return $redirect;
     }
 }

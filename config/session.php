@@ -33,7 +33,7 @@ return [
     'lifetime' => (int) env('SESSION_LIFETIME', 120),
 
     'platform' => [
-        'cookie' => env('PLATFORM_SESSION_COOKIE', 'blepos_platform_session'),
+        'cookie' => env('PLATFORM_SESSION_COOKIE', 'sangopos_platform_session'),
         'lifetime' => (int) env('PLATFORM_SESSION_IDLE_MINUTES', 30),
         'expire_on_close' => env('PLATFORM_SESSION_EXPIRE_ON_CLOSE', true),
         'path' => env('PLATFORM_SESSION_PATH', '/'),
@@ -140,7 +140,7 @@ return [
     |
     */
 
-    'cookie' => env('SESSION_COOKIE', 'blepos_tenant_session'),
+    'cookie' => env('SESSION_COOKIE', 'sangopos_tenant_session'),
 
     /*
     |--------------------------------------------------------------------------

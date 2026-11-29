@@ -79,9 +79,9 @@
                 default => '#64748b',
             };
             $bgTint = match($table->status) {
-                'available' => '#f0fdf4',
-                'occupied' => '#fef2f2',
-                'reserved' => '#eff6ff',
+                'available' => 'transparent',
+                'occupied' => 'transparent',
+                'reserved' => 'transparent',
                 default => '#f8fafc',
             };
         @endphp
@@ -92,7 +92,7 @@
                         <strong style="font-size: 16px; color: #0f172a; display: block;">{{ $table->name }}</strong>
                         <span style="font-size: 12px; color: #64748b;">Code: {{ $table->code }} &bull; {{ $table->zone }}</span>
                     </div>
-                    <span style="font-size: 11px; font-weight: 600; text-transform: uppercase; background: {{ $bgTint }}; color: {{ $badgeColor }}; padding: 3px 8px; border-radius: 6px; border: 1px solid {{ $badgeColor }}20;">
+                    <span style="font-size: 11px; font-weight: 600; text-transform: uppercase; background: {{ $bgTint }}; color: {{ $badgeColor }}; padding: 3px 8px; border-radius: 6px; box-shadow: var(--shadow-sm);">
                         {{ $table->status }}
                     </span>
                 </div>

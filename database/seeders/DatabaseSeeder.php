@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             PlatformRoleSeeder::class,
             ModuleCatalogueSeeder::class,
             DemoBusinessesSeeder::class,
+            PrintingBrandingDemoSeeder::class,
         ]);
     }
 }

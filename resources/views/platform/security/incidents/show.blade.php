@@ -7,10 +7,10 @@
     <div>
         <div style="display: flex; align-items: center; gap: 10px;">
             <h1>{{ $incident->incident_number }}</h1>
-            <span class="badge" style="background: #EAEEF3; color: {{ $incident->severity === 'critical' ? '#DC2626' : ($incident->severity === 'high' ? '#B45309' : '#0F172A') }}; padding: 4px 8px; border-radius: 4px; font-weight: 700;">
+            <span class="badge" style="background: transparent; color: {{ $incident->severity === 'critical' ? '#DC2626' : ($incident->severity === 'high' ? '#B45309' : '#0F172A') }}; padding: 4px 8px; border-radius: 4px; font-weight: 700; box-shadow: var(--shadow-sm);">
                 {{ strtoupper($incident->severity) }}
             </span>
-            <span class="badge" style="background: #EAEEF3; color: {{ in_array($incident->status, ['resolved', 'closed']) ? '#16A34A' : '#2563EB' }}; padding: 4px 8px; border-radius: 4px;">
+            <span class="badge" style="background: transparent; color: {{ in_array($incident->status, ['resolved', 'closed']) ? '#16A34A' : '#2563EB' }}; padding: 4px 8px; border-radius: 4px; box-shadow: var(--shadow-sm);">
                 {{ strtoupper($incident->status) }}
             </span>
         </div>
@@ -33,12 +33,12 @@
 
             @if($incident->containment_steps)
                 <h3 style="font-size: 15px; margin-bottom: 6px;">Containment Measures</h3>
-                <div style="background: #EAEEF3; border: 1px solid #CBD5E1; border-radius: 6px; padding: 12px; margin-bottom: 16px; white-space: pre-wrap;">{{ $incident->containment_steps }}</div>
+                <div style="background: transparent; border-radius: 6px; padding: 12px; margin-bottom: 16px; white-space: pre-wrap; box-shadow: var(--shadow-sm);">{{ $incident->containment_steps }}</div>
             @endif
 
             @if($incident->resolution_notes)
                 <h3 style="font-size: 15px; margin-bottom: 6px; color: #16A34A;">Resolution Notes</h3>
-                <div style="background: #EAEEF3; border: 1px solid #CBD5E1; border-radius: 6px; padding: 12px; white-space: pre-wrap;">{{ $incident->resolution_notes }}</div>
+                <div style="background: transparent; border-radius: 6px; padding: 12px; white-space: pre-wrap; box-shadow: var(--shadow-sm);">{{ $incident->resolution_notes }}</div>
             @endif
         </div>
 

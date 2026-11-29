@@ -16,12 +16,12 @@
             <option value="production" @selected(old('environment') === 'production')>Production</option>
         </x-input>
         <x-input name="shortcode" label="Shortcode" value="{{ old('shortcode') }}" required />
-        <x-input type="password" name="passkey" label="Passkey" required />
-        <x-input type="password" name="consumer_key" label="Consumer Key" required />
-        <x-input type="password" name="consumer_secret" label="Consumer Secret" required />
-        <x-input name="initiator_name" label="Initiator Name (optional)" value="{{ old('initiator_name') }}" />
-        <x-input type="textarea" name="security_credential" label="Security Credential (optional)" rows="2" />
-        <p class="muted">BlePOS generates a private callback endpoint for this credential.</p>
+        <x-input type="password" name="passkey" label="Passkey" required autocomplete="new-password" spellcheck="false" helper="Write-only. Encrypted on save and never displayed on the front end." />
+        <x-input type="password" name="consumer_key" label="Consumer Key" required autocomplete="new-password" spellcheck="false" helper="Write-only. Encrypted on save and never displayed on the front end." />
+        <x-input type="password" name="consumer_secret" label="Consumer Secret" required autocomplete="new-password" spellcheck="false" helper="Write-only. Encrypted on save and never displayed on the front end." />
+        <x-input type="password" name="initiator_name" label="Initiator Name (optional)" autocomplete="new-password" spellcheck="false" helper="Write-only. Encrypted on save and never displayed." />
+        <x-input type="password" name="security_credential" label="Security Credential (optional)" autocomplete="new-password" spellcheck="false" helper="Write-only. Encrypted on save and never displayed." />
+        <p class="muted">SangoPOS generates a private callback endpoint for this credential.</p>
         <x-input type="toggle" name="is_active" label="Active" value="1" :checked="true" />
         <x-input type="toggle" name="is_default" label="Default for Environment" value="1" :checked="old('is_default', false)" />
         <div style="display: flex; gap: 10px;">

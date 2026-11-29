@@ -59,7 +59,7 @@
         </div>
         <table cellpadding="8" cellspacing="0" border="1" style="width: 100%; border-collapse: collapse; font-size: 13px;">
             <thead>
-                <tr style="background: var(--clr-grey-tint);">
+                <tr>
                     <th>ID</th>
                     <th>Title</th>
                     <th>Severity</th>
@@ -77,7 +77,7 @@
                         </td>
                         <td>{{ Str::limit($inc->title, 35) }}</td>
                         <td>
-                            <span class="badge" style="background: {{ $inc->severity === 'critical' ? '#EAEEF3' : ($inc->severity === 'high' ? 'var(--clr-grey-tint)' : 'var(--clr-grey-tint)') }}; color: {{ $inc->severity === 'critical' ? 'var(--clr-red)' : ($inc->severity === 'high' ? 'var(--clr-muted)' : '#854d0e') }}; padding: 2px 6px; border-radius: 4px;">
+                            <span class="badge" style="background: transparent; color: {{ $inc->severity === 'critical' ? 'var(--clr-red)' : ($inc->severity === 'high' ? 'var(--clr-muted)' : '#854d0e') }}; padding: 2px 6px; border-radius: 4px; box-shadow: var(--shadow-sm);">
                                 {{ strtoupper($inc->severity) }}
                             </span>
                         </td>
@@ -100,7 +100,7 @@
         </div>
         <table cellpadding="8" cellspacing="0" border="1" style="width: 100%; border-collapse: collapse; font-size: 13px;">
             <thead>
-                <tr style="background: var(--clr-grey-tint);">
+                <tr>
                     <th>Occurred</th>
                     <th>Severity</th>
                     <th>Event Type</th>
@@ -112,7 +112,7 @@
                     <tr>
                         <td>{{ $event->occurred_at->format('M d H:i') }}</td>
                         <td>
-                            <span class="badge" style="background: {{ $event->severity === 'critical' ? '#EAEEF3' : ($event->severity === 'warning' ? 'var(--clr-grey-tint)' : '#EAEEF3') }}; color: {{ $event->severity === 'critical' ? 'var(--clr-red)' : ($event->severity === 'warning' ? 'var(--clr-muted)' : 'var(--clr-green)') }}; padding: 2px 6px; border-radius: 4px;">
+                            <span class="badge" style="background: transparent; color: {{ $event->severity === 'critical' ? 'var(--clr-red)' : ($event->severity === 'warning' ? 'var(--clr-muted)' : 'var(--clr-green)') }}; padding: 2px 6px; border-radius: 4px; box-shadow: var(--shadow-sm);">
                                 {{ strtoupper($event->severity) }}
                             </span>
                         </td>
@@ -136,7 +136,7 @@
     </div>
     <table cellpadding="8" cellspacing="0" border="1" style="width: 100%; border-collapse: collapse; font-size: 13px;">
         <thead>
-            <tr style="background: var(--clr-grey-tint);">
+            <tr>
                 <th>Key ID</th>
                 <th>Name</th>
                 <th>Algorithm</th>
@@ -154,7 +154,7 @@
                     <td>{{ $k->algorithm }}</td>
                     <td>v{{ $k->version }}</td>
                     <td>
-                        <span class="badge" style="background: #EAEEF3; color: var(--clr-green); padding: 2px 6px; border-radius: 4px;">
+                        <span class="badge" style="background: transparent; color: var(--clr-green); padding: 2px 6px; border-radius: 4px; box-shadow: var(--shadow-sm);">
                             {{ strtoupper($k->status) }}
                         </span>
                     </td>

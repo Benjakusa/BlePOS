@@ -151,6 +151,8 @@ class MpesaCallbackController extends Controller
                     $billing->confirmVerifiedProviderPayment($payment, $locked, $receipt);
                 } elseif ($locked->sale_id) {
                     $sales->finalizeVerifiedMpesaSale($locked);
+                } elseif (is_string($locked->operation_type) && str_starts_with($locked->operation_type, 'print_job_')) {
+                    app(\App\Services\Printing\PrintJobPaymentService::class)->confirm($locked, (string) $receipt);
                 }
             });
         } catch (\Throwable $exception) {

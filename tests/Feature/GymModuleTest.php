@@ -7,12 +7,19 @@ use App\Models\GymClassBooking;
 use App\Models\GymMember;
 use App\Models\GymPlan;
 use App\Models\GymSubscription;
+use App\Models\MpesaCredential;
+use App\Models\MpesaTransaction;
 use App\Models\Shop;
 use App\Models\Tenant;
+use App\Models\TenantPermission;
+use App\Models\TenantRole;
+use App\Models\User;
+use App\Services\MpesaStkPushService;
 use App\Services\ShopContext;
 use App\Services\TenantContext;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Mockery;
 use Tests\TestCase;
 
 class GymModuleTest extends TestCase
@@ -158,5 +165,189 @@ class GymModuleTest extends TestCase
         $visibleToA = GymMember::pluck('id')->toArray();
         $this->assertContains($mA->id, $visibleToA);
         $this->assertNotContains($mB->id, $visibleToA);
+    }
+
+    private function makeGymManagerUser(Tenant $tenant, Shop $shop): User
+    {
+        $role = TenantRole::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Gym Manager',
+            'slug' => 'gym-manager-'.uniqid(),
+            'description' => 'Gym manager',
+        ]);
+        $perm = TenantPermission::firstOrCreate(
+            ['name' => 'gym.subscription.manage'],
+            ['group' => 'gym', 'description' => 'Manage gym subscriptions']
+        );
+        $role->permissions()->attach($perm->id);
+
+        $user = User::factory()->forTenant($tenant)->create();
+        $user->roles()->attach($role->id);
+        $user->shops()->attach($shop->id, ['is_primary' => true]);
+
+        return $user;
+    }
+
+    public function test_freeze_and_unfreeze_subscription_endpoints(): void
+    {
+        [$tenant, $shop] = $this->makeTenantAndShop('Gym Freeze');
+        $tenant->update(['industry' => 'gym', 'status' => 'active']);
+        $user = $this->makeGymManagerUser($tenant, $shop);
+
+        $plan = GymPlan::create(['name' => 'Monthly', 'billing_cycle' => 'monthly', 'price' => 2000, 'is_active' => true]);
+        $member = GymMember::create(['name' => 'Freeze Member', 'phone' => '0722000010']);
+        $endDate = today()->addDays(30);
+        $sub = GymSubscription::create([
+            'member_id' => $member->id,
+            'plan_id' => $plan->id,
+            'status' => 'active',
+            'start_date' => today(),
+            'end_date' => $endDate,
+        ]);
+
+        $freezeStart = today()->toDateString();
+        $freezeEnd = today()->addDays(7)->toDateString();
+
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->post(route('tenant.gym.subscriptions.freeze', $sub), [
+                'freeze_start' => $freezeStart,
+                'freeze_end' => $freezeEnd,
+            ])
+            ->assertRedirect();
+
+        $sub->refresh();
+        $this->assertEquals('frozen', $sub->status);
+        $this->assertEquals($endDate->copy()->addDays(7)->toDateString(), $sub->end_date->toDateString());
+
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->post(route('tenant.gym.subscriptions.unfreeze', $sub))
+            ->assertRedirect();
+
+        $sub->refresh();
+        $this->assertEquals('active', $sub->status);
+        $this->assertNull($sub->freeze_start);
+        $this->assertNull($sub->freeze_end);
+        $this->assertEquals($endDate->toDateString(), $sub->end_date->toDateString());
+    }
+
+    public function test_renew_subscription_with_cash_and_mpesa_stk_push(): void
+    {
+        [$tenant, $shop] = $this->makeTenantAndShop('Gym Renew');
+        $tenant->update(['industry' => 'gym', 'status' => 'active']);
+        $user = $this->makeGymManagerUser($tenant, $shop);
+
+        $plan = GymPlan::create([
+            'name' => '10 Sessions',
+            'billing_cycle' => 'monthly',
+            'price' => 3000,
+            'session_credits' => 10,
+            'is_active' => true,
+        ]);
+        $member = GymMember::create(['name' => 'Renew Member', 'phone' => '0722000020']);
+        $sub = GymSubscription::create([
+            'member_id' => $member->id,
+            'plan_id' => $plan->id,
+            'status' => 'expired',
+            'start_date' => today()->subMonth(),
+            'end_date' => today()->subDay(),
+            'session_credits_remaining' => 0,
+        ]);
+
+        // 1. Cash renewal
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->post(route('tenant.gym.subscriptions.renew', $sub), [
+                'method' => 'cash',
+                'amount' => 3000,
+                'reference' => 'CASH-001',
+            ])
+            ->assertRedirect();
+
+        $sub->refresh();
+        $this->assertEquals('active', $sub->status);
+        $this->assertEquals(10, $sub->session_credits_remaining);
+        $this->assertEquals(today()->addMonth()->toDateString(), $sub->end_date->toDateString());
+
+        // 2. M-Pesa STK Push initiation + confirmed renewal
+        $mockStk = Mockery::mock(MpesaStkPushService::class);
+        $mockStk->shouldReceive('initiate')
+            ->once()
+            ->andReturn([
+                'status' => 'initiated',
+                'transaction_id' => 999,
+                'credential_id' => 1,
+                'resolved_via' => 'tenant',
+                'shortcode' => '174379',
+                'checkout_request_id' => 'ws_CO_123',
+                'merchant_request_id' => 'mr_123',
+                'customer_message' => 'Success. Request accepted for processing',
+            ]);
+        $this->app->instance(MpesaStkPushService::class, $mockStk);
+
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->postJson(route('tenant.gym.subscriptions.mpesa.stk-push', $sub), [
+                'phone_number' => '0722000020',
+                'amount' => 3000,
+            ])
+            ->assertStatus(202)
+            ->assertJson([
+                'success' => true,
+                'transaction_id' => 999,
+            ]);
+
+        $cred = MpesaCredential::create([
+            'owner_type' => 'tenant',
+            'tenant_id' => $tenant->id,
+            'environment' => 'sandbox',
+            'shortcode' => '174379',
+            'consumer_key' => 'enc_k',
+            'consumer_secret' => 'enc_s',
+            'passkey' => 'enc_p',
+            'callback_token_hash' => hash('sha256', 'tok'),
+            'callback_url' => 'https://example.test/mpesa/callback',
+            'is_active' => true,
+        ]);
+
+        $tx = MpesaTransaction::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'mpesa_credential_id' => $cred->id,
+            'operation_type' => 'gym_subscription_renew',
+            'operation_fingerprint' => hash('sha256', 'test-fp'),
+            'account_reference' => 'GYMREN-'.$sub->id,
+            'phone_hash' => hash('sha256', '254722000020'),
+            'amount' => '3000.00',
+            'status' => 'confirmed',
+            'provider_receipt' => 'UAB123XYZ',
+            'confirmed_at' => now(),
+        ]);
+
+        $previousEnd = $sub->end_date->copy();
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->post(route('tenant.gym.subscriptions.renew', $sub), [
+                'method' => 'mpesa',
+                'amount' => 3000,
+                'mpesa_phone' => '0722000020',
+                'mpesa_transaction_id' => $tx->id,
+            ])
+            ->assertRedirect();
+
+        $sub->refresh();
+        $tx->refresh();
+        $this->assertEquals($previousEnd->addMonth()->toDateString(), $sub->end_date->toDateString());
+        $this->assertNotNull($tx->operation_completed_at);
+        $this->assertDatabaseHas('gym_payments', [
+            'subscription_id' => $sub->id,
+            'method' => 'mpesa',
+            'reference' => 'UAB123XYZ',
+        ]);
+        TenantContext::setTenant($tenant);
+        $payment = \App\Models\GymPayment::where('subscription_id', $sub->id)->where('method', 'mpesa')->latest('id')->first();
+        $this->assertSame('0722000020', $payment->payment_meta['mpesa_phone'] ?? null);
+        $this->assertSame($tx->id, $payment->payment_meta['mpesa_transaction_id'] ?? null);
     }
 }

@@ -7,7 +7,7 @@
     <div>
         <div style="display: flex; align-items: center; gap: 10px;">
             <h1>{{ $dpa->request_number }}</h1>
-            <span class="badge" style="background: #EAEEF3; color: {{ $dpa->status === 'completed' ? '#16A34A' : ($dpa->status === 'rejected' ? '#DC2626' : '#2563EB') }}; padding: 4px 8px; border-radius: 4px;">
+            <span class="badge" style="background: transparent; color: {{ $dpa->status === 'completed' ? '#16A34A' : ($dpa->status === 'rejected' ? '#DC2626' : '#2563EB') }}; padding: 4px 8px; border-radius: 4px; box-shadow: var(--shadow-sm);">
                 {{ strtoupper($dpa->status) }}
             </span>
         </div>
@@ -63,12 +63,12 @@
 
             @if($dpa->resolution_summary)
                 <h3 style="font-size: 15px; margin-top: 20px; color: var(--clr-green);">Resolution Summary</h3>
-                <div style="background: #EAEEF3; border: 1px solid #CBD5E1; border-radius: 6px; padding: 12px; white-space: pre-wrap;">{{ $dpa->resolution_summary }}</div>
+                <div style="background: transparent; border-radius: 6px; padding: 12px; white-space: pre-wrap; box-shadow: var(--shadow-sm);">{{ $dpa->resolution_summary }}</div>
             @endif
 
             @if($dpa->rejection_reason)
                 <h3 style="font-size: 15px; margin-top: 20px; color: var(--clr-red);">Rejection Justification</h3>
-                <div style="background: #EAEEF3; border: 1px solid #DC2626; border-radius: 6px; padding: 12px; white-space: pre-wrap;">{{ $dpa->rejection_reason }}</div>
+                <div style="background: transparent; border-radius: 6px; padding: 12px; white-space: pre-wrap; box-shadow: var(--shadow-sm);">{{ $dpa->rejection_reason }}</div>
             @endif
         </div>
     </div>

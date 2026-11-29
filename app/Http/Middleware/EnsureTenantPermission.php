@@ -26,10 +26,12 @@ class EnsureTenantPermission
             return $next($request);
         }
 
-        if (! $user->hasPermission($permission)) {
-            abort(Response::HTTP_FORBIDDEN, 'Insufficient permissions to access this resource.');
+        foreach (explode('|', $permission) as $perm) {
+            if ($user->hasPermission(trim($perm))) {
+                return $next($request);
+            }
         }
 
-        return $next($request);
+        abort(Response::HTTP_FORBIDDEN, 'Insufficient permissions to access this resource.');
     }
 }

@@ -21,7 +21,7 @@
     <h2 style="font-size:16px;margin:18px 0 8px;">Permissions by operational area</h2>
     <p class="muted" style="font-size:13px;">A role can combine responsibilities. Users receive the union of the permissions on their assigned roles.</p>
     @foreach($permissions as $group => $items)
-        <fieldset style="border:1px solid #e2e8f0;border-radius:8px;padding:14px;margin:14px 0;">
+        <fieldset style="border-radius:8px;padding:14px;margin:14px 0; box-shadow: var(--shadow-sm);">
             <legend style="font-weight:600;padding:0 6px;">{{ $group }}</legend>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;">
                 @foreach($items as $permission)

@@ -88,6 +88,19 @@ class MpesaCredentialController extends Controller
             $ownerId = $branchId;
         }
 
+        $isActive = $request->boolean('is_active', true);
+        $isDefault = $request->boolean('is_default');
+        if ($isActive && ! $isDefault) {
+            $isDefault = ! MpesaCredential::withoutGlobalScopes()
+                ->where('tenant_id', $tenant->id)
+                ->where('owner_type', $validated['owner_type'])
+                ->where('owner_id', $ownerId)
+                ->where('environment', $validated['environment'])
+                ->where('is_active', true)
+                ->where('is_default', true)
+                ->exists();
+        }
+
         $credential = MpesaCredential::create([
             'owner_type' => $validated['owner_type'],
             'owner_id' => $ownerId,
@@ -101,8 +114,8 @@ class MpesaCredentialController extends Controller
             'initiator_name' => ! empty($validated['initiator_name']) ? $this->encryption->encrypt($validated['initiator_name']) : null,
             'security_credential' => ! empty($validated['security_credential']) ? $this->encryption->encrypt($validated['security_credential']) : null,
             'callback_url' => url('/api/mpesa/callback'), // Legacy base URL; STK uses the generated tokenized route.
-            'is_active' => $request->boolean('is_active', true),
-            'is_default' => $request->boolean('is_default', false),
+            'is_active' => $isActive,
+            'is_default' => $isDefault,
             'created_by' => auth()->id(),
             'updated_by' => auth()->id(),
         ]);

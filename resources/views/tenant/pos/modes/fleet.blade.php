@@ -11,7 +11,7 @@
             <span class="badge badge-info">Station: {{ $openShift->shop->name }}</span>
         </div>
 
-        <form method="POST" action="{{ route('tenant.pos.fleet.dispatch') }}" style="display: flex; flex-direction: column; gap: 16px; flex-grow: 1;">
+        <form method="POST" action="{{ route('tenant.pos.fleet.dispatch') }}" data-mpesa-purpose="fleet_dispatch" style="display: flex; flex-direction: column; gap: 16px; flex-grow: 1;">
             @csrf
 
             {{-- Vehicle Selection --}}
@@ -31,7 +31,7 @@
             </div>
 
             {{-- Customer KYC --}}
-            <div style="padding: 14px; background: var(--bg-surface-secondary, #f8fafc); border-radius: 8px; border: 1px solid var(--border-color, #e2e8f0);">
+            <div style="padding: 14px; background: transparent; border-radius: 8px; box-shadow: var(--shadow-sm);">
                 <strong style="font-size: 0.85rem; color: #334155; display: block; margin-bottom: 10px;">
                     <i class="bi bi-person-badge"></i> HIRER / DRIVER KYC INFORMATION
                 </strong>
@@ -70,7 +70,7 @@
             </div>
 
             {{-- Rates, Deposit & Tender --}}
-            <div style="padding: 16px; background: var(--bg-surface-secondary, #f1f5f9); border-radius: 8px; border: 1px solid #cbd5e1; margin-top: auto;">
+            <div style="padding: 16px; background: transparent; border-radius: 8px; margin-top: auto; box-shadow: var(--shadow-sm);">
                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
                     <div>
                         <label class="form-label" style="font-size: 0.825rem; font-weight: 700;">Agreed Daily Rate (KES) *</label>
@@ -107,7 +107,7 @@
 
         <div style="overflow-y: auto; flex-grow: 1; display: flex; flex-direction: column; gap: 8px;">
             @forelse($recentBookings as $b)
-                <div style="padding: 10px; background: var(--bg-surface-secondary, #f8fafc); border: 1px solid var(--border-color, #e2e8f0); border-radius: 6px; font-size: 0.8rem;">
+                <div style="padding: 10px; background: transparent; border-radius: 6px; font-size: 0.8rem; box-shadow: var(--shadow-sm);">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
                         <strong style="color: #4338ca;">{{ $b->vehicle?->plate }}</strong>
                         <span class="badge badge-info" style="font-size: 0.7rem;">{{ ucfirst($b->status) }}</span>

@@ -10,27 +10,27 @@
             <p class="muted">Industry: {{ ucfirst(str_replace('_', ' ', $tenant->industry)) }} · Registered: {{ $tenant->created_at->format('M d, Y H:i') }}</p>
         </div>
         <div>
-            <span style="padding: 6px 12px; border-radius: 4px; font-weight: 600; background: var(--clr-grey-tint); {{ $tenant->status === 'active' ? 'color: var(--clr-green);' : ($tenant->status === 'suspended' ? 'color: var(--clr-red);' : 'color: var(--clr-muted);') }}">
+            <span style="padding: 6px 12px; border-radius: 4px; font-weight: 600; background: transparent; {{ $tenant->status === 'active' ? 'color: var(--clr-green);' : ($tenant->status === 'suspended' ? 'color: var(--clr-red);' : 'color: var(--clr-muted);') }}; box-shadow: var(--shadow-sm);">
                 Status: {{ ucfirst($tenant->status) }}
             </span>
         </div>
     </div>
 
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-top: 18px;">
-        <div style="border: 1px solid #dce5df; padding: 14px; border-radius: 6px;">
+        <div style="padding: 14px; border-radius: 6px; box-shadow: var(--shadow-sm);">
             <div class="muted" style="font-size: 13px;">Owner Contact</div>
             <strong>{{ $tenant->owner_name }}</strong>
             <div>{{ $tenant->owner_email }}</div>
         </div>
-        <div style="border: 1px solid #dce5df; padding: 14px; border-radius: 6px;">
+        <div style="padding: 14px; border-radius: 6px; box-shadow: var(--shadow-sm);">
             <div class="muted" style="font-size: 13px;">KRA PIN</div>
             <strong>{{ $tenant->kra_pin ?? 'Not Registered' }}</strong>
         </div>
-        <div style="border: 1px solid #dce5df; padding: 14px; border-radius: 6px;">
+        <div style="padding: 14px; border-radius: 6px; box-shadow: var(--shadow-sm);">
             <div class="muted" style="font-size: 13px;">Branch Count</div>
             <strong>{{ $tenant->shops->count() }} Shops</strong> ({{ $tenant->shops->flatMap->registers->count() }} Registers)
         </div>
-        <div style="border: 1px solid #dce5df; padding: 14px; border-radius: 6px;">
+        <div style="padding: 14px; border-radius: 6px; box-shadow: var(--shadow-sm);">
             <div class="muted" style="font-size: 13px;">Domains</div>
             @foreach($tenant->domains as $d)
                 <div><code>{{ $d->domain }}</code></div>
@@ -111,20 +111,20 @@
 
     @if($subscription)
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 16px;">
-            <div style="border: 1px solid #dce5df; padding: 12px; border-radius: 6px;">
+            <div style="padding: 12px; border-radius: 6px; box-shadow: var(--shadow-sm);">
                 <div class="muted" style="font-size: 12px;">Current Plan</div>
                 <strong>{{ $subscription->plan->name }}</strong> (<code>{{ $subscription->plan->code }}</code>)
             </div>
-            <div style="border: 1px solid #dce5df; padding: 12px; border-radius: 6px;">
+            <div style="padding: 12px; border-radius: 6px; box-shadow: var(--shadow-sm);">
                 <div class="muted" style="font-size: 12px;">Billing Cycle</div>
                 <strong>{{ ucfirst($subscription->billing_cycle) }}</strong>
                 ({{ $subscription->plan->currency }} {{ number_format((float) ($subscription->billing_cycle === 'annual' ? $subscription->plan->annual_price : $subscription->plan->monthly_price), 2) }})
             </div>
-            <div style="border: 1px solid #dce5df; padding: 12px; border-radius: 6px;">
+            <div style="padding: 12px; border-radius: 6px; box-shadow: var(--shadow-sm);">
                 <div class="muted" style="font-size: 12px;">Renews At</div>
                 <strong>{{ $subscription->renews_at ? $subscription->renews_at->format('M d, Y') : '—' }}</strong>
             </div>
-            <div style="border: 1px solid #dce5df; padding: 12px; border-radius: 6px;">
+            <div style="padding: 12px; border-radius: 6px; box-shadow: var(--shadow-sm);">
                 <div class="muted" style="font-size: 12px;">Quotas</div>
                 <small class="muted">
                     Shops: <strong>{{ $subscription->plan->max_shops }}</strong> |
@@ -224,7 +224,7 @@
             </div>
         </form>
 
-        <div id="tenant-bp-preview" style="display: none; background: var(--color-neutral-50); border: 1px solid var(--color-neutral-200); border-radius: 6px; padding: 10px 14px; margin-top: 12px; font-size: 12.5px;">
+        <div id="tenant-bp-preview" style="display: none; background: var(--color-neutral-50); border-radius: 6px; padding: 10px 14px; margin-top: 12px; font-size: 12.5px; box-shadow: var(--shadow-sm);">
             <div style="font-weight: 600; margin-bottom: 4px; color: var(--color-ink-950);">Installation Preview:</div>
             <div id="tenant-bp-will-enable" style="color: var(--clr-green-hover); margin-bottom: 2px;"></div>
             <div id="tenant-bp-already-enabled" style="color: var(--color-neutral-600);"></div>

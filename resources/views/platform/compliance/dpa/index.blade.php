@@ -46,7 +46,7 @@
 <section class="panel" style="max-width: none; overflow-x: auto;">
     <table cellpadding="10" cellspacing="0" border="1" style="width: 100%; border-collapse: collapse;">
         <thead>
-            <tr style="background: var(--clr-grey-tint);">
+            <tr>
                 <th>Request #</th>
                 <th>Subject Name</th>
                 <th>Subject Email</th>
@@ -70,7 +70,7 @@
                     <td><code>{{ $req->request_type }}</code></td>
                     <td><small>{{ $req->legal_basis }}</small></td>
                     <td>
-                        <span class="badge" style="background: #EAEEF3; color: {{ $req->status === 'completed' ? '#16A34A' : ($req->status === 'rejected' ? '#DC2626' : '#2563EB') }}; padding: 3px 8px; border-radius: 4px;">
+                        <span class="badge" style="background: transparent; color: {{ $req->status === 'completed' ? '#16A34A' : ($req->status === 'rejected' ? '#DC2626' : '#2563EB') }}; padding: 3px 8px; border-radius: 4px; box-shadow: var(--shadow-sm);">
                             {{ strtoupper($req->status) }}
                         </span>
                     </td>

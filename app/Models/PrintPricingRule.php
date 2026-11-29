@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToTenant;
+use Illuminate\Database\Eloquent\Model;
+
+class PrintPricingRule extends Model
+{
+    use BelongsToTenant;
+
+    protected $fillable = [
+        'tenant_id',
+        'item_type',
+        'pricing_model',
+        'base_rate',
+        'min_charge',
+        'spec_modifiers',
+        'finishing_rates',
+        'tier_breaks',
+        'rush_multiplier',
+        'rush_threshold_hours',
+        'active',
+        'effective_from',
+        'effective_to',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'base_rate' => 'integer',
+            'min_charge' => 'integer',
+            'spec_modifiers' => 'array',
+            'finishing_rates' => 'array',
+            'tier_breaks' => 'array',
+            'rush_multiplier' => 'integer',
+            'rush_threshold_hours' => 'integer',
+            'active' => 'boolean',
+            'effective_from' => 'date',
+            'effective_to' => 'date',
+        ];
+    }
+}

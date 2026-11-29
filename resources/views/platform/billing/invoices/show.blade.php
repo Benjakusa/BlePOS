@@ -25,7 +25,7 @@
 @endif
 
 @if ($errors->any())
-    <div class="notice" style="border-color: #DC2626; background: #EAEEF3; color: var(--clr-red);" role="alert">
+    <div class="notice" style="background: transparent; color: var(--clr-red); box-shadow: var(--shadow-sm);" role="alert">
         <strong>Please check the errors:</strong>
         <ul style="margin: 8px 0 0; padding-left: 20px;">
             @foreach ($errors->all() as $error)
@@ -109,7 +109,7 @@
                             <td style="text-align: right; padding: 8px;">
                                 @if($payment->status === 'pending' && $payment->payment_method === 'bank_transfer' && auth('platform')->user()->hasPermission('platform.billing.subscriptions.manage'))
                                     <button type="button" class="btn secondary" style="padding: 4px 8px; font-size: 12px;" data-open-dialog="bank-reconcile-{{ $payment->id }}">Reconcile</button>
-                                    <dialog id="bank-reconcile-{{ $payment->id }}" style="position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(460px, calc(100% - 32px)); max-height: calc(100vh - 32px); overflow: auto; margin: 0; border: 1px solid var(--clr-border); border-radius: 14px; padding: 24px; color: var(--clr-text); background: var(--clr-surface); box-shadow: var(--shadow-lg);">
+                                    <dialog id="bank-reconcile-{{ $payment->id }}" style="position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(460px, calc(100% - 32px)); max-height: calc(100vh - 32px); overflow: auto; margin: 0; border: none; border-radius: 14px; padding: 24px; color: var(--clr-text); background: var(--clr-surface); box-shadow: var(--shadow-lg);">
                                         <form method="POST" action="{{ route('platform.invoices.payment.reconcile', [$invoice, $payment]) }}">
                                             @csrf
                                             <input type="hidden" name="payment_id" value="{{ $payment->id }}">
@@ -178,19 +178,28 @@
             @endif
         </div>
 
-        <div class="panel" style="margin-bottom: 20px; background: var(--clr-grey-tint); border-color: var(--clr-grey-tint);">
+        <div class="panel" style="margin-bottom: 20px; background: transparent; box-shadow: var(--shadow-sm);">
             <h3 style="color: var(--clr-muted);">eTIMS Fiscalisation</h3>
             <p style="font-size: 13px; color: #78350f;">
                 Kenyan statutory compliance requirement (Annex A, 8.7).
             </p>
-            <p><strong>Status:</strong> <span class="badge" style="background: var(--clr-grey-tint); color: var(--clr-muted);">BLOCKED-ON-CERTIFICATION</span></p>
+            <p><strong>Status:</strong> <span class="badge" style="background: transparent; color: var(--clr-muted); box-shadow: var(--shadow-sm);">BLOCKED-ON-CERTIFICATION</span></p>
             <p style="font-size: 12px; color: #78350f; margin-bottom: 0;">
-                Platform invoice fiscalisation under BlePOS platform PIN is held until regulatory sandbox certification completes.
+                Platform invoice fiscalisation under SangoPOS platform PIN is held until regulatory sandbox certification completes.
             </p>
         </div>
 
         @if($invoice->amount_due > 0 && !in_array($invoice->status, ['voided', 'cancelled'], true) && auth('platform')->user()->hasPermission('platform.billing.subscriptions.manage'))
             <div class="panel">
+                <h3>Send M-Pesa STK Push</h3>
+                <p class="muted" style="font-size: 12px;">Send a request for the full outstanding balance. The invoice is settled only after the provider confirms payment.</p>
+                <form method="POST" action="{{ route('platform.invoices.payment.stk', $invoice) }}" class="form" style="margin-top: 12px; display: flex; flex-direction: column; gap: 12px;">
+                    @csrf
+                    <x-input type="tel" name="phone_number" label="Customer M-Pesa Phone" :value="old('phone_number', $invoice->tenant->owner_phone)" placeholder="0712345678" required />
+                    <button type="submit">Send STK for {{ $invoice->currency }} {{ number_format((float) $invoice->amount_due, 2) }}</button>
+                </form>
+
+                <hr style="margin: 18px 0; border: 0; border-top: 1px solid var(--clr-border);">
                 <h3>Record Payment</h3>
                 <form method="POST" action="{{ route('platform.invoices.payment', $invoice) }}" class="form" style="margin-top: 12px; display: flex; flex-direction: column; gap: 12px;">
                     @csrf

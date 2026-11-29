@@ -17,12 +17,12 @@
             <option value="production" @selected(old('environment', $credential->environment) === 'production')>Production</option>
         </x-input>
         <x-input name="shortcode" label="Shortcode" value="{{ old('shortcode', $credential->shortcode) }}" required />
-        <x-input type="password" name="passkey" label="Passkey ({{ $credential->maskedPasskey() }})" helper="Leave blank to keep existing." />
-        <x-input type="password" name="consumer_key" label="Consumer Key ({{ $credential->maskedConsumerKey() }})" helper="Leave blank to keep existing." />
-        <x-input type="password" name="consumer_secret" label="Consumer Secret ({{ $credential->maskedConsumerSecret() }})" helper="Leave blank to keep existing." />
-        <x-input name="initiator_name" label="Initiator Name (optional)" />
-        <x-input type="textarea" name="security_credential" label="Security Credential (optional)" rows="2" />
-        <p class="muted">BlePOS generates a private callback endpoint for this credential.</p>
+        <x-input type="password" name="passkey" label="Passkey (Encrypted)" autocomplete="new-password" spellcheck="false" helper="Encrypted and never displayed. Leave blank to keep existing." />
+        <x-input type="password" name="consumer_key" label="Consumer Key (Encrypted)" autocomplete="new-password" spellcheck="false" helper="Encrypted and never displayed. Leave blank to keep existing." />
+        <x-input type="password" name="consumer_secret" label="Consumer Secret (Encrypted)" autocomplete="new-password" spellcheck="false" helper="Encrypted and never displayed. Leave blank to keep existing." />
+        <x-input type="password" name="initiator_name" label="Initiator Name (optional — {{ $credential->initiator_name ? 'Encrypted' : 'Not set' }})" autocomplete="new-password" spellcheck="false" helper="Leave blank to keep existing encrypted value." />
+        <x-input type="password" name="security_credential" label="Security Credential (optional — {{ $credential->security_credential ? 'Encrypted' : 'Not set' }})" autocomplete="new-password" spellcheck="false" helper="Leave blank to keep existing encrypted value." />
+        <p class="muted">SangoPOS generates a private callback endpoint for this credential.</p>
         <x-input type="toggle" name="is_active" label="Active" value="1" :checked="old('is_active', $credential->is_active)" />
         <x-input type="toggle" name="is_default" label="Default for Environment" value="1" :checked="old('is_default', $credential->is_default)" />
         <div style="display: flex; gap: 10px;">

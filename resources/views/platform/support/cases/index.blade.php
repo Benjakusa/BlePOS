@@ -66,7 +66,7 @@
                     <td style="padding: 10px 8px;">{{ $case->subject }}</td>
                     <td style="text-align: center; padding: 10px 8px;"><span class="badge">{{ strtoupper($case->category) }}</span></td>
                     <td style="text-align: center; padding: 10px 8px;">
-                        <span class="badge" style="background: {{ $case->priority === 'urgent' ? '#EAEEF3' : ($case->priority === 'high' ? 'var(--clr-grey-tint)' : '#f1f5f9') }}; color: {{ $case->priority === 'urgent' ? 'var(--clr-red)' : ($case->priority === 'high' ? 'var(--clr-muted)' : '#334155') }};">
+                        <span class="badge" style="background: transparent; color: {{ $case->priority === 'urgent' ? 'var(--clr-red)' : ($case->priority === 'high' ? 'var(--clr-muted)' : '#334155') }}; box-shadow: var(--shadow-sm);">
                             {{ strtoupper($case->priority) }}
                         </span>
                     </td>

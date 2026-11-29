@@ -8,9 +8,11 @@ use App\Models\PlatformPayment;
 use App\Models\Tenant;
 use App\Services\PlatformAuditRecorder;
 use App\Services\PlatformBillingService;
+use App\Services\MpesaStkPushService;
 use App\Services\WorkspaceNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class PlatformInvoiceController extends Controller
@@ -156,6 +158,81 @@ class PlatformInvoiceController extends Controller
 
         return redirect()->route('platform.invoices.show', $invoice)
             ->with('notice', "Payment of {$invoice->currency} {$payment->amount} recorded ({$payment->payment_reference}).");
+    }
+
+    public function initiateMpesaStkPush(
+        Request $request,
+        PlatformInvoice $invoice,
+        MpesaStkPushService $stkPush
+    ): RedirectResponse {
+        $actor = $request->user('platform');
+        abort_unless($actor?->hasPermission('platform.billing.subscriptions.manage'), 403);
+
+        $validated = $request->validate([
+            'phone_number' => ['required', 'string', 'min:9', 'max:20'],
+        ]);
+
+        $payment = DB::transaction(function () use ($invoice): PlatformPayment {
+            $lockedInvoice = PlatformInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
+            abort_if($lockedInvoice->isPaid() || in_array($lockedInvoice->status, ['voided', 'cancelled'], true), 422, 'This invoice cannot accept a payment.');
+            abort_if(bccomp((string) $lockedInvoice->amount_due, '0.00', 2) <= 0, 422, 'This invoice has no balance due.');
+            abort_if(
+                $lockedInvoice->payments()
+                    ->where('payment_method', 'mpesa')
+                    ->where('status', 'pending')
+                    ->exists(),
+                409,
+                'An M-Pesa payment is already pending for this invoice.'
+            );
+
+            return $this->billing->createPaymentAttempt(
+                invoice: $lockedInvoice,
+                amount: (string) $lockedInvoice->amount_due,
+                paymentMethod: 'mpesa',
+                notes: 'STK Push initiated by platform billing staff; settlement awaits provider callback.',
+            );
+        });
+
+        try {
+            $result = $stkPush->initiate(
+                tenantId: null,
+                branchId: null,
+                phoneNumber: $validated['phone_number'],
+                amount: (float) $payment->amount,
+                accountReference: $invoice->invoice_number,
+                description: 'Invoice payment',
+                paymentAttempt: $payment,
+            );
+
+            if ($result['status'] !== 'initiated') {
+                $payment->forceFill(['status' => 'failed'])->save();
+
+                return back()->withErrors(['mpesa' => $result['customer_message']]);
+            }
+
+            $payment->forceFill(['gateway_reference' => $result['checkout_request_id']])->save();
+        } catch (\Throwable $exception) {
+            $payment->forceFill(['status' => 'failed'])->save();
+
+            return back()->withErrors(['mpesa' => 'M-Pesa STK Push failed: '.$exception->getMessage()]);
+        }
+
+        $this->audit->record(
+            actorId: $actor->id,
+            action: 'platform.payment.stk.initiated',
+            targetType: PlatformPayment::class,
+            targetId: (string) $payment->id,
+            details: [
+                'invoice_id' => $invoice->id,
+                'invoice_number' => $invoice->invoice_number,
+                'payment_reference' => $payment->payment_reference,
+                'amount' => $payment->amount,
+                'checkout_request_id' => $result['checkout_request_id'],
+            ],
+        );
+
+        return redirect()->route('platform.invoices.show', $invoice)
+            ->with('notice', "M-Pesa STK prompt sent for {$invoice->currency} {$payment->amount} ({$payment->payment_reference}). Awaiting confirmation on the phone.");
     }
 
     public function reconcilePendingPayment(Request $request, PlatformInvoice $invoice, PlatformPayment $payment): RedirectResponse

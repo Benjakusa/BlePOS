@@ -79,6 +79,37 @@ class PlatformStepUpTest extends TestCase
         $this->assertDatabaseMissing('platform_roles', ['name' => 'Step Up Expiry Probe']);
     }
 
+    public function test_step_up_redirects_back_to_intended_with_old_input_after_confirmation(): void
+    {
+        $this->travelTo('1970-01-01 00:00:59');
+        [$administrator, $sessionId] = $this->makeAdministrator();
+        $intendedUrl = route('platform.roles.index');
+
+        // Admin submits without step-up from roles index
+        $this->actingAs($administrator, 'platform')
+            ->from($intendedUrl)
+            ->withSession(['platform_mfa_verified_at' => now()->timestamp, 'platform_step_up_at' => null])
+            ->withCookie(config('session.platform.cookie'), $sessionId)
+            ->post(route('platform.roles.store'), [
+                'name' => 'Attempted Role',
+                'description' => 'Draft role before identity challenge',
+            ])
+            ->assertRedirect(route('platform.step-up'));
+
+        // Admin confirms identity
+        $confirmResponse = $this->actingAs($administrator, 'platform')
+            ->withSession(['platform_mfa_verified_at' => now()->timestamp])
+            ->withCookie(config('session.platform.cookie'), $sessionId)
+            ->post(route('platform.step-up.store'), [
+                'password' => 'Test-password-123!',
+                'code' => '287082',
+            ]);
+
+        $confirmResponse->assertRedirect($intendedUrl);
+        $confirmResponse->assertSessionHas('_old_input.name', 'Attempted Role');
+        $this->assertNotNull(session('platform_step_up_at'));
+    }
+
     /** @return array{PlatformUser, string} */
     private function makeAdministrator(): array
     {

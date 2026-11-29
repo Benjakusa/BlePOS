@@ -30,7 +30,7 @@
                 @csrf
                 <input type="hidden" name="action_type" value="checkin">
 
-                <div class="card" style="padding: 16px; background: var(--bg-surface-secondary, #f8fafc); border: 1px solid var(--border-color, #e2e8f0);">
+                <div class="card" style="padding: 16px; background: transparent; box-shadow: var(--shadow-sm);">
                     <label class="form-label" style="font-size: 0.85rem; font-weight: 600;">Select Member (or Search by Phone/Name) *</label>
                     <select name="member_id" class="form-control" required style="font-size: 0.95rem; margin-bottom: 12px;">
                         <option value="">-- Choose Member --</option>
@@ -48,7 +48,7 @@
 
         {{-- Form 2: Walk-In Day Pass --}}
         <div id="gym_section_daypass" style="display: none; flex-direction: column; gap: 16px;">
-            <form method="POST" action="{{ route('tenant.pos.gym.action') }}">
+            <form method="POST" action="{{ route('tenant.pos.gym.action') }}" data-mpesa-purpose="gym_day_pass">
                 @csrf
                 <input type="hidden" name="action_type" value="day_pass">
 
@@ -63,7 +63,7 @@
                     </div>
                 </div>
 
-                <div style="padding: 16px; background: var(--bg-surface-secondary, #f1f5f9); border-radius: 8px; border: 1px solid #cbd5e1;">
+                <div style="padding: 16px; background: transparent; border-radius: 8px; box-shadow: var(--shadow-sm);">
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: center;">
                         <div>
                             <label class="form-label" style="font-size: 0.85rem; font-weight: 700;">Day Pass Fee (KES) *</label>
@@ -89,7 +89,7 @@
 
         {{-- Form 3: Sell Membership Plan --}}
         <div id="gym_section_plan" style="display: none; flex-direction: column; gap: 16px;">
-            <form method="POST" action="{{ route('tenant.pos.gym.action') }}">
+            <form method="POST" action="{{ route('tenant.pos.gym.action') }}" data-mpesa-purpose="gym_plan_sale">
                 @csrf
                 <input type="hidden" name="action_type" value="plan_sale">
 
@@ -116,7 +116,7 @@
                     </div>
                 </div>
 
-                <div style="padding: 16px; background: var(--bg-surface-secondary, #f1f5f9); border-radius: 8px; border: 1px solid #cbd5e1;">
+                <div style="padding: 16px; background: transparent; border-radius: 8px; box-shadow: var(--shadow-sm);">
                     <div>
                         <label class="form-label" style="font-size: 0.85rem; font-weight: 700;">Payment Tender Method *</label>
                         <select name="payment_method" class="form-control" required style="font-size: 0.95rem; font-weight: 600;">
@@ -144,7 +144,7 @@
 
         <div style="overflow-y: auto; flex-grow: 1; display: flex; flex-direction: column; gap: 8px;">
             @forelse($recentCheckins as $chk)
-                <div style="padding: 10px; background: var(--bg-surface-secondary, #f8fafc); border: 1px solid var(--border-color, #e2e8f0); border-radius: 6px; font-size: 0.8rem;">
+                <div style="padding: 10px; background: transparent; border-radius: 6px; font-size: 0.8rem; box-shadow: var(--shadow-sm);">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
                         <strong>{{ $chk->member?->name ?? 'Guest' }}</strong>
                         <span class="muted" style="font-size: 0.75rem;">{{ $chk->checked_in_at?->format('H:i') }}</span>

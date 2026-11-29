@@ -202,7 +202,7 @@ class TenantAnalyticsAndExportTest extends TestCase
 
         $response->assertOk();
         $this->assertStringContainsString('text/csv', (string) $response->headers->get('Content-Type'));
-        $this->assertStringContainsString('blepos-sales-', (string) $response->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('sangopos-sales-', (string) $response->headers->get('Content-Disposition'));
 
         $content = $response->getContent();
         // Check formula character sanitized by prepending single quote

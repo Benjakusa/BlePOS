@@ -42,6 +42,7 @@ use App\Http\Controllers\Tenant\Accounting\JournalEntryController;
 use App\Http\Controllers\Tenant\Agrovet\AgrovetController;
 use App\Http\Controllers\Tenant\Auth\TenantAuthController;
 use App\Http\Controllers\Tenant\Auth\TenantMfaController;
+use App\Http\Controllers\Tenant\Auth\TenantStepUpController;
 use App\Http\Controllers\Tenant\TenantInvitationController;
 use App\Http\Controllers\Tenant\CashierShiftController;
 use App\Http\Controllers\Tenant\CategoryController;
@@ -178,6 +179,8 @@ Route::prefix('platform-console')->name('platform.')->middleware(['platform.head
                 ->middleware('platform.permission:platform.billing.view')->name('invoices.show');
             Route::post('/invoices/{invoice}/payments', [PlatformInvoiceController::class, 'recordPayment'])
                 ->middleware(['platform.permission:platform.billing.subscriptions.manage', 'platform.step-up'])->name('invoices.payment');
+            Route::post('/invoices/{invoice}/payments/mpesa-stk', [PlatformInvoiceController::class, 'initiateMpesaStkPush'])
+                ->middleware(['platform.permission:platform.billing.subscriptions.manage', 'platform.step-up', 'throttle:mpesa-stk'])->name('invoices.payment.stk');
             Route::post('/invoices/{invoice}/payments/{payment}/reconcile', [PlatformInvoiceController::class, 'reconcilePendingPayment'])
                 ->middleware(['platform.permission:platform.billing.subscriptions.manage', 'platform.step-up'])->name('invoices.payment.reconcile');
             Route::post('/invoices/{invoice}/payments/{payment}/refund', [PlatformInvoiceController::class, 'recordRefund'])
@@ -468,27 +471,33 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
     Route::prefix('analytics')->name('analytics.')->middleware('tenant.permission:reports.sales.view')->group(function (): void {
         Route::get('/', [TenantAnalyticsController::class, 'index'])->name('index');
         Route::get('/export', [TenantAnalyticsController::class, 'exportCenter'])->name('export-center');
-        Route::post('/export', [TenantAnalyticsController::class, 'export'])->name('export');
+        Route::post('/export', [TenantAnalyticsController::class, 'export'])->middleware('tenant.step-up')->name('export');
     });
 
     // Staff & Team Management (Owner & Staff Manager)
     Route::resource('users', TenantUserController::class)
-        ->middleware('tenant.permission:users.manage')
+        ->middleware(['tenant.permission:users.manage', 'tenant.step-up'])
         ->except(['show', 'destroy']);
 
     Route::resource('roles', TenantRoleController::class)
-        ->middleware('tenant.permission:users.manage')
+        ->middleware(['tenant.permission:users.manage', 'tenant.step-up'])
         ->except(['show']);
+
+    // Tenant Step-Up Identity Confirmation
+    Route::get('/security/step-up', [TenantStepUpController::class, 'create'])->name('step-up');
+    Route::post('/security/step-up', [TenantStepUpController::class, 'store'])->middleware('throttle:tenant-step-up')->name('step-up.store');
 
     // Catalog - Categories
     Route::resource('categories', CategoryController::class)
         ->middleware('tenant.permission:catalog.categories.manage')
+        ->middlewareFor('destroy', 'tenant.step-up')
         ->except(['show']);
 
     // Catalog - Products
     Route::get('/products/lookup', [ProductController::class, 'lookup'])->name('products.lookup');
     Route::resource('products', ProductController::class)
-        ->middleware('tenant.permission:catalog.products.manage');
+        ->middleware('tenant.permission:catalog.products.manage')
+        ->middlewareFor('destroy', 'tenant.step-up');
 
     Route::middleware('module.enabled:mod-pharmacy')->prefix('pharmacy')->name('pharmacy.')->group(function (): void {
         Route::get('/', [PharmacyController::class, 'index'])->middleware('tenant.permission:inventory.view')->name('index');
@@ -503,10 +512,11 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
     Route::get('/pos/checkout', [PosController::class, 'checkout'])->middleware('tenant.permission:pos.sale.create')->name('pos.checkout');
     Route::post('/pos/process', [PosController::class, 'processSale'])->middleware('tenant.permission:pos.sale.create')->name('pos.process');
     Route::post('/pos/mpesa/stk-push', [PosController::class, 'initiateMpesaStkPush'])->middleware(['tenant.permission:pos.sale.create', 'throttle:mpesa-stk'])->name('pos.mpesa.stk-push');
+    Route::post('/pos/mpesa/module-stk-push', [PosController::class, 'initiateModuleMpesaStkPush'])->middleware(['tenant.permission:pos.sale.create', 'throttle:mpesa-stk'])->name('pos.mpesa.module-stk-push');
     Route::get('/pos/mpesa/transactions/{transaction}/status', [PosController::class, 'mpesaStkStatus'])->middleware('tenant.permission:pos.sale.create')->name('pos.mpesa.status');
     Route::get('/pos/receipt/{sale}', [PosController::class, 'receipt'])->middleware('tenant.permission:pos.sales.view')->name('pos.receipt');
     Route::get('/pos/sales', [PosController::class, 'sales'])->middleware('tenant.permission:pos.sales.view')->name('pos.sales');
-    Route::post('/pos/sales/{sale}/void', [PosController::class, 'voidSale'])->middleware('tenant.permission:pos.sale.void')->name('pos.void');
+    Route::post('/pos/sales/{sale}/void', [PosController::class, 'voidSale'])->middleware(['tenant.permission:pos.sale.void', 'tenant.step-up'])->name('pos.void');
 
     // Industry-Specific POS Terminal Operations
     Route::post('/pos/parcels/intake', [PosController::class, 'processParcelIntake'])->middleware(['tenant.permission:pos.sale.create', 'module.enabled:parcel-delivery'])->name('pos.parcels.intake');
@@ -552,23 +562,23 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
         Route::get('/tables', [TableController::class, 'index'])->middleware('tenant.permission:pos.sale.create')->name('tables.index');
         Route::post('/tables', [TableController::class, 'store'])->middleware('tenant.permission:users.manage')->name('tables.store');
         Route::patch('/tables/{table}/status', [TableController::class, 'updateStatus'])->middleware('tenant.permission:pos.sale.create')->name('tables.status');
-        Route::delete('/tables/{table}', [TableController::class, 'destroy'])->middleware('tenant.permission:users.manage')->name('tables.destroy');
+        Route::delete('/tables/{table}', [TableController::class, 'destroy'])->middleware(['tenant.permission:users.manage', 'tenant.step-up'])->name('tables.destroy');
     });
 
     // M-Pesa Credential Vault
     Route::middleware('tenant.permission:users.manage')->group(function (): void {
         Route::get('/mpesa', [MpesaCredentialController::class, 'index'])->name('mpesa.index');
         Route::get('/mpesa/create', [MpesaCredentialController::class, 'create'])->name('mpesa.create');
-        Route::post('/mpesa', [MpesaCredentialController::class, 'store'])->name('mpesa.store');
+        Route::post('/mpesa', [MpesaCredentialController::class, 'store'])->middleware('tenant.step-up')->name('mpesa.store');
         Route::get('/mpesa/{mpesaCredential}/edit', [MpesaCredentialController::class, 'edit'])->name('mpesa.edit');
-        Route::put('/mpesa/{mpesaCredential}', [MpesaCredentialController::class, 'update'])->name('mpesa.update');
-        Route::delete('/mpesa/{mpesaCredential}', [MpesaCredentialController::class, 'destroy'])->name('mpesa.destroy');
+        Route::put('/mpesa/{mpesaCredential}', [MpesaCredentialController::class, 'update'])->middleware('tenant.step-up')->name('mpesa.update');
+        Route::delete('/mpesa/{mpesaCredential}', [MpesaCredentialController::class, 'destroy'])->middleware('tenant.step-up')->name('mpesa.destroy');
         Route::post('/mpesa/{mpesaCredential}/test', [MpesaCredentialController::class, 'testConnection'])->name('mpesa.test')->middleware('throttle:5,1');
 
         // Self-service Subscription & Billing
         Route::get('/subscription', [TenantSubscriptionController::class, 'index'])->name('subscription.index');
         Route::get('/subscription/invoices/{invoice}', [TenantSubscriptionController::class, 'showInvoice'])->name('subscription.invoices.show');
-        Route::post('/subscription/pay', [TenantSubscriptionController::class, 'pay'])->name('subscription.pay');
+        Route::post('/subscription/pay', [TenantSubscriptionController::class, 'pay'])->middleware('tenant.step-up')->name('subscription.pay');
     });
 
     // Gym & Fitness Studio
@@ -588,8 +598,12 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
             Route::get('/subscriptions', [GymController::class, 'subscriptions'])->name('subscriptions');
             Route::get('/subscriptions/create', [GymController::class, 'createSubscription'])->name('subscriptions.create');
             Route::post('/subscriptions', [GymController::class, 'storeSubscription'])->name('subscriptions.store');
+            Route::post('/subscriptions/mpesa-stk-push', [GymController::class, 'initiateCreateMpesaStkPush'])->middleware('throttle:mpesa-stk')->name('subscriptions.create.mpesa.stk-push');
             Route::post('/subscriptions/{subscription}/freeze', [GymController::class, 'freezeSubscription'])->name('subscriptions.freeze');
+            Route::post('/subscriptions/{subscription}/unfreeze', [GymController::class, 'unfreezeSubscription'])->name('subscriptions.unfreeze');
             Route::post('/subscriptions/{subscription}/renew', [GymController::class, 'renewSubscription'])->name('subscriptions.renew');
+            Route::post('/subscriptions/{subscription}/mpesa-stk-push', [GymController::class, 'initiateRenewalMpesaStkPush'])->middleware('throttle:mpesa-stk')->name('subscriptions.mpesa.stk-push');
+            Route::get('/subscriptions/mpesa/transactions/{transaction}/status', [GymController::class, 'renewalMpesaStkStatus'])->name('subscriptions.mpesa.status');
         });
         Route::middleware('tenant.permission:gym.checkin.manage')->group(function (): void {
             Route::get('/checkin', [GymController::class, 'checkin'])->name('checkin');
@@ -611,18 +625,40 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
 
     // Printing & Branding
     Route::middleware('module.enabled:printing')->prefix('printing')->name('printing.')->group(function (): void {
-        Route::get('/', [PrintingController::class, 'index'])->middleware('tenant.permission:printing.view')->name('index');
-        Route::middleware('tenant.permission:print.job.create')->group(function (): void {
-            Route::get('/jobs', [PrintingController::class, 'jobs'])->name('jobs');
+        Route::get('/', [PrintingController::class, 'index'])->middleware('tenant.permission:printing.view|print.view')->name('index');
+        Route::get('/jobs', [PrintingController::class, 'jobs'])->middleware('tenant.permission:printing.view|print.view')->name('jobs');
+        Route::get('/reports', [PrintingController::class, 'reports'])->middleware('tenant.permission:printing.view|print.view')->name('reports');
+
+        Route::middleware('tenant.permission:print.create|print.job.create')->group(function (): void {
             Route::get('/jobs/create', [PrintingController::class, 'createJob'])->name('jobs.create');
             Route::post('/jobs', [PrintingController::class, 'storeJob'])->name('jobs.store');
+            Route::post('/jobs/quote', [PrintingController::class, 'quotePreview'])->name('jobs.quote.preview');
         });
-        Route::middleware('tenant.permission:print.quote.manage')->group(function (): void {
-            Route::post('/jobs/{job}/quote', [PrintingController::class, 'storeQuote'])->name('jobs.quote');
-            Route::post('/jobs/{job}/accept-quote', [PrintingController::class, 'acceptQuote'])->name('jobs.accept-quote');
+
+        Route::get('/jobs/{job}', [PrintingController::class, 'showJob'])->middleware('tenant.permission:printing.view|print.view')->name('jobs.show');
+        Route::post('/jobs/{job}/approve', [PrintingController::class, 'approveJob'])->middleware('tenant.permission:print.approve|print.job.approve')->name('jobs.approve');
+        Route::post('/jobs/{job}/start', [PrintingController::class, 'startJob'])->middleware('tenant.permission:print.production')->name('jobs.start');
+        Route::post('/jobs/{job}/finishing', [PrintingController::class, 'finishingJob'])->middleware('tenant.permission:print.production')->name('jobs.finishing');
+        Route::post('/jobs/{job}/ready', [PrintingController::class, 'readyJob'])->middleware('tenant.permission:print.production')->name('jobs.ready');
+        Route::post('/jobs/{job}/hold', [PrintingController::class, 'holdJob'])->middleware('tenant.permission:print.production')->name('jobs.hold');
+        Route::post('/jobs/{job}/resume', [PrintingController::class, 'resumeJob'])->middleware('tenant.permission:print.production')->name('jobs.resume');
+        Route::post('/jobs/{job}/rework', [PrintingController::class, 'reworkJob'])->middleware('tenant.permission:print.production')->name('jobs.rework');
+        Route::post('/jobs/{job}/collect', [PrintingController::class, 'collectJob'])->middleware('tenant.permission:print.complete')->name('jobs.collect');
+        Route::post('/jobs/{job}/complete', [PrintingController::class, 'completeJob'])->middleware('tenant.permission:print.complete')->name('jobs.complete');
+        Route::post('/jobs/{job}/cancel', [PrintingController::class, 'cancelJob'])->middleware('tenant.permission:print.cancel')->name('jobs.cancel');
+        Route::post('/jobs/{job}/payments', [PrintingController::class, 'recordJobPayment'])->middleware('tenant.permission:print.payment.record|print.approve')->name('jobs.payments.store');
+        Route::post('/jobs/{job}/items/{item}/override-price', [PrintingController::class, 'overrideItemPrice'])->middleware('tenant.permission:print.override_price')->name('jobs.items.override-price');
+
+        Route::middleware('tenant.permission:print.manage_clients|print.create')->group(function (): void {
+            Route::get('/clients', [PrintingController::class, 'clients'])->name('clients');
+            Route::post('/clients', [PrintingController::class, 'storeClient'])->name('clients.store');
         });
-        Route::post('/jobs/{job}/deposit', [PrintingController::class, 'recordDeposit'])->middleware('tenant.permission:print.payment.record')->name('jobs.deposit');
-        Route::post('/jobs/{job}/advance', [PrintingController::class, 'advanceStatus'])->middleware('tenant.permission:print.job.approve')->name('jobs.advance');
+
+        Route::middleware('tenant.permission:print.manage_pricing')->group(function (): void {
+            Route::get('/pricing-rules', [PrintingController::class, 'pricingRules'])->name('pricing-rules');
+            Route::post('/pricing-rules', [PrintingController::class, 'storePricingRule'])->name('pricing-rules.store');
+        });
+
         Route::middleware('tenant.permission:print.material.manage')->group(function (): void {
             Route::get('/materials', [PrintingController::class, 'materials'])->name('materials');
             Route::get('/materials/create', [PrintingController::class, 'createMaterial'])->name('materials.create');

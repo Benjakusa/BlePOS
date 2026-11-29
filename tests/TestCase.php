@@ -29,6 +29,7 @@ abstract class TestCase extends BaseTestCase
             $this->withSession([
                 Auth::guard('web')->getName() => $user->getAuthIdentifier(),
                 'tenant_mfa_verified_at' => now()->timestamp,
+                'tenant_step_up_at' => now()->timestamp,
                 'active_shop_id' => $activeShopId,
             ]);
         }

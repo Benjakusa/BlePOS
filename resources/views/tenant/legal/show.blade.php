@@ -27,7 +27,7 @@
 
 <div class="card p-5" style="line-height: 1.7; font-size: 14px; color: var(--clr-text);">
     @if($doc->changelog)
-        <div style="background: var(--clr-bg); border: 1px solid var(--clr-border); border-radius: 6px; padding: 12px; margin-bottom: 20px; font-size: 13px;">
+        <div style="background: var(--clr-bg); border-radius: 6px; padding: 12px; margin-bottom: 20px; font-size: 13px; box-shadow: var(--shadow-sm);">
             <strong>Changelog:</strong> {{ $doc->changelog }}
         </div>
     @endif

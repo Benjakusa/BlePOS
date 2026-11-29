@@ -18,7 +18,7 @@
 </header>
 
 @if($currentOpenShift)
-    <div class="panel" style="background: #EAEEF3; border: 1px solid #CBD5E1; margin-bottom: 24px;">
+    <div class="panel" style="background: transparent; margin-bottom: 24px; box-shadow: var(--shadow-sm);">
         <div style="display: flex; justify-content: space-between; align-items: center;">
             <div>
                 <span class="badge badge-success">Your Open Shift</span>

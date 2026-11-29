@@ -48,7 +48,7 @@
 
         @if($product->imageUrl())
             <div style="display: flex; align-items: center; gap: 12px;">
-                <img src="{{ $product->imageUrl() }}" alt="{{ $product->name }}" style="width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid #e2e8f0;">
+                <img src="{{ $product->imageUrl() }}" alt="{{ $product->name }}" style="width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: none; box-shadow: var(--shadow-sm);">
                 <span class="muted" style="font-size: 12px;">Current product image</span>
             </div>
         @endif

@@ -48,7 +48,7 @@ class ResolveTenantContext
             if ($tenantDomain) {
                 $tenant = Tenant::withoutGlobalScopes()->find($tenantDomain->tenant_id);
             } else {
-                // Check subdomain e.g. acme.blepos.co.ke
+                // Check subdomain e.g. acme.sangopos.co.ke
                 $parts = explode('.', $host);
                 if (count($parts) >= 3) {
                     $subdomain = $parts[0];
