@@ -16,14 +16,14 @@ class TenantStepUpController extends Controller
         $user = $request->user();
 
         return view('tenant.auth.step-up', [
-            'hasTotp' => (bool) ($user?->totp_secret && $user?->mfa_confirmed_at),
+            'hasTotp' => (bool) ($user->totp_secret && $user->mfa_confirmed_at),
         ]);
     }
 
     public function store(Request $request, PlatformTotp $totp): RedirectResponse
     {
         $user = $request->user();
-        $requiresTotp = (bool) ($user?->totp_secret && $user?->mfa_confirmed_at);
+        $requiresTotp = (bool) ($user->totp_secret && $user->mfa_confirmed_at);
 
         $validated = $request->validate([
             'password' => ['required', 'string'],
