@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f172a,100:1e3a5f&height=180&section=header&text=BlePOS&fontSize=72&fontColor=ffffff&animation=fadeIn&fontAlignY=40&desc=Multi-Tenant%20Point-of-Sale%20%26%20Business%20Management%20Platform&descAlignY=62&descColor=94a3b8" />
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f172a,100:1e3a5f&height=200&section=header&text=SangoPOS&fontSize=72&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=by%20Lakenode%20Technologies%20%7C%20Multi-Tenant%20Point-of-Sale%20%26%20Business%20Platform&descAlignY=60&descColor=94a3b8" />
 
 <br/>
 
@@ -14,7 +14,7 @@
 <br/>
 
 > **Enterprise-grade, multi-tenant SaaS POS built for Kenya and East Africa.**
-> One platform. Nine industries. Total operator control.
+> Crafted by **Lakenode Technologies** &mdash; One platform. Nine industries. Total operator control.
 
 </div>
 
@@ -22,15 +22,15 @@
 
 ## Overview
 
-**BlePOS** is a production-grade multi-tenant SaaS platform that combines a full point-of-sale engine with industry-specific business management workflows. A central **Platform Control Plane** provisions and governs fully isolated tenant environments — each with its own users, data, subscription plan, and activated modules — while tenants operate with zero cross-tenant data exposure.
+**SangoPOS** is a production-grade multi-tenant SaaS platform that combines a full point-of-sale engine with industry-specific business management workflows. A central **Platform Control Plane** provisions and governs fully isolated tenant environments — each with its own users, data, subscription plan, and activated modules — while tenants operate with zero cross-tenant data exposure.
 
-The platform integrates natively with **Safaricom M-Pesa (Daraja)** for mobile-first payments and implements a **KRA eTIMS** fiscal compliance layer, making BlePOS the definitive business operating system for Kenyan and East African enterprises.
+The platform integrates natively with **Safaricom M-Pesa (Daraja)** for mobile-first payments and implements a **KRA eTIMS** fiscal compliance layer, making SangoPOS the definitive business operating system for Kenyan and East African enterprises.
 
 ---
 
 ## Platform Architecture
 
-BlePOS operates across two distinct, fully isolated layers:
+SangoPOS operates across two distinct, fully isolated layers:
 
 **![Platform](https://img.shields.io/badge/Platform_Control_Plane-/platform--console-0f172a?style=flat-square) &nbsp;** Operated by the platform super-administrator. Governs tenant provisioning, subscription billing, module entitlements, compliance, security hardening, and infrastructure monitoring. Protected by a dedicated authentication guard, separate session cookie, mandatory TOTP MFA, step-up authentication, and two-person approval workflows.
 
@@ -90,7 +90,7 @@ BlePOS operates across two distinct, fully isolated layers:
 
 ## Industry Modules
 
-BlePOS ships **nine production-ready industry verticals**. Tenants activate only what their business needs — provisioned automatically from industry templates at tenant creation.
+SangoPOS ships **nine production-ready industry verticals**. Tenants activate only what their business needs — provisioned automatically from industry templates at tenant creation.
 
 ---
 
@@ -211,7 +211,7 @@ Parcel lifecycle tracking for courier and logistics operators.
 
 ## Role-Based Dashboards
 
-Every user role in BlePOS sees a purpose-built dashboard scoped strictly to their permissions and assigned shop. No cross-tenant or cross-role data leakage is architecturally possible.
+Every user role in SangoPOS sees a purpose-built dashboard scoped strictly to their permissions and assigned shop. No cross-tenant or cross-role data leakage is architecturally possible.
 
 ### Platform Super-Administrator
 
@@ -316,8 +316,8 @@ Every user role in BlePOS sees a purpose-built dashboard scoped strictly to thei
 
 ```bash
 # 1. Clone and install PHP dependencies
-git clone https://github.com/Benjakusa/BlePOS.git
-cd BlePOS
+git clone https://github.com/Benjakusa/SangoPOS.git
+cd SangoPOS
 composer install
 
 # 2. Configure the environment
@@ -330,7 +330,7 @@ php artisan migrate --seed
 # 4. Create the Platform Super Administrator
 php artisan platform:create-superadmin \
   --name="Admin User" \
-  --email="admin@blepos.co.ke"
+  --email="admin@sangoPOS.co.ke"
 
 # 5. Build frontend assets
 npm install && npm run build
@@ -372,15 +372,15 @@ php artisan platform:audit-verify
 
 ## License
 
-Copyright &copy; 2024–2026 BlePOS. All rights reserved.
+Copyright &copy; 2024–2026 Lakenode Technologies. All rights reserved.
 
-This software is **proprietary and confidential**. Unauthorised copying, distribution, modification, or use of this software, in whole or in part, without the express written permission of the copyright holder is strictly prohibited.
+**SangoPOS** is proprietary software developed and owned by **Lakenode Technologies**. Unauthorised copying, distribution, modification, or use of this software, in whole or in part, without the express written permission of Lakenode Technologies is strictly prohibited.
 
 ---
 
 <div align="center">
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f172a,100:1e3a5f&height=100&section=footer" />
 
-Built with Laravel &mdash; for Kenya and East Africa
+Built by **Lakenode Technologies** &mdash; for Kenya and East Africa
 
 </div>
