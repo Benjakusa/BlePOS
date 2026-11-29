@@ -24,8 +24,17 @@
  pointer-events: none;
  animation: lake-bg-dim 400ms ease-out forwards;
 }
-.lake-svg, .lake-wordmark { position: relative; z-index: 1; }
-.lake-skip { z-index: 2; }
+.lake-svg { position: relative; z-index: 1; }
+.lake-footer {
+ position: absolute;
+ right: 16px;
+ bottom: max(18px, env(safe-area-inset-bottom));
+ left: 16px;
+ color: var(--clr-muted, #64748b);
+ font-size: 12px;
+ letter-spacing: .04em;
+ text-align: center;
+}
 .lake-svg {
  display: block;
  width: clamp(180px, 33vw, 330px);
@@ -68,25 +77,6 @@
  opacity: 0;
  animation: lake-ripple 400ms ease-out 8.4s forwards;
 }
-.lake-wordmark {
- opacity: 0;
- transform: translateY(6px);
- animation: lake-wordmark-in 800ms ease-out 8.8s forwards;
-}
-.lake-skip {
- position: fixed;
- right: max(16px, env(safe-area-inset-right));
- bottom: max(16px, env(safe-area-inset-bottom));
- min-height: 40px;
- padding: 8px 14px;
- border: 1px solid var(--clr-border, #cbd5e1);
- border-radius: 999px;
- background: var(--clr-surface, #fff);
- color: var(--clr-text, #0f172a);
- font: inherit;
- cursor: pointer;
-}
-.lake-skip:focus-visible { outline: 3px solid var(--lake-water-dark); outline-offset: 3px; }
 .auth-page.login-intro .ath-form-side {
  visibility: hidden;
  opacity: 0;
@@ -108,7 +98,6 @@
  0% { r: 0; opacity: .75; }
  100% { r: 100px; opacity: 0; }
 }
-@keyframes lake-wordmark-in { to { opacity: 1; transform: translateY(0); } }
 @keyframes lake-form-fallback { to { visibility: visible; opacity: 1; } }
 @keyframes lake-loader-exit { to { visibility: hidden; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {

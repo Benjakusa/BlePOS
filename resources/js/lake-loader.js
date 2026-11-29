@@ -25,7 +25,6 @@ document.addEventListener('DOMContentLoaded', () => {
         window.clearTimeout(timer);
         finish();
     };
-    loader.querySelector('.lake-skip')?.addEventListener('click', skip, { once: true });
     document.addEventListener('keydown', skip, { once: true });
     window.addEventListener('pointerdown', skip, { once: true, passive: true });
     window.addEventListener('scroll', skip, { once: true, passive: true });
