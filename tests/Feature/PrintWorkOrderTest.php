@@ -2,13 +2,13 @@
 
 namespace Tests\Feature;
 
-use App\Http\Controllers\MpesaCallbackController;
 use App\Models\Client;
 use App\Models\InventoryStock;
 use App\Models\MpesaCredential;
 use App\Models\MpesaTransaction;
 use App\Models\PrintJob;
 use App\Models\PrintJobPayment;
+use App\Models\PrintMaterial;
 use App\Models\PrintPricingRule;
 use App\Models\Product;
 use App\Models\Shop;
@@ -25,7 +25,6 @@ use App\Services\Printing\PrintPricingService;
 use App\Services\ShopContext;
 use App\Services\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Request;
 use Mockery;
 use Tests\TestCase;
 
@@ -393,25 +392,37 @@ class PrintWorkOrderTest extends TestCase
         [$tenant, $shop, $user] = $this->createPrintingTenantUser([
             'print.view', 'print.create', 'print.manage_pricing', 'print.material.manage',
         ]);
+        $tenant->update(['owner_email' => $user->email]);
 
         // Configure tenant-specific banner rate + graphic design fee
         $this->actingAs($user)
             ->withSession(['active_shop_id' => $shop->id])
             ->get(route('tenant.printing.pricing-rules'))
-            ->assertOk();
+            ->assertOk()
+            ->assertSee('mounting')
+            ->assertSee('diary')
+            ->assertSee('book');
 
         $this->actingAs($user)
-            ->withSession(['active_shop_id' => $shop->id])
+            ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
             ->post(route('tenant.printing.pricing-rules.store'), [
                 'item_type' => 'banner',
                 'pricing_model' => 'per_sqm',
                 'base_rate_kes' => 1200,
                 'min_charge_kes' => 500,
                 'design_fee_kes' => 750,
+                'mounting_rate_kes' => 350,
                 'effective_from' => today()->toDateString(),
                 'active' => true,
             ])
             ->assertRedirect();
+
+        $savedBannerRule = PrintPricingRule::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->where('item_type', 'banner')
+            ->firstOrFail();
+        $this->assertSame(14000, $savedBannerRule->spec_modifiers['material']['mesh']);
+        $this->assertSame(35000, $savedBannerRule->finishing_rates['mounting']);
 
         // Quote preview with design_needed: 2x1m * 1200 + 750 = 3150.00
         $this->actingAs($user)
@@ -426,6 +437,23 @@ class PrintWorkOrderTest extends TestCase
             ])
             ->assertOk()
             ->assertJson(['quoted_total_kes' => '3150.00']);
+
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->postJson(route('tenant.printing.jobs.quote.preview'), [
+                'items' => [[
+                    'item_type' => 'banner',
+                    'description' => 'Mounted banner',
+                    'quantity' => 1,
+                    'specs' => [
+                        'width_cm' => 200,
+                        'height_cm' => 100,
+                        'finishing' => ['mounting'],
+                    ],
+                ]],
+            ])
+            ->assertOk()
+            ->assertJson(['quoted_total_kes' => '2750.00']);
 
         // Per-client custom design fee override: 2x1m * 1200 + 1500 = 3900.00
         $this->actingAs($user)
@@ -443,7 +471,7 @@ class PrintWorkOrderTest extends TestCase
             ->assertJson(['quoted_total_kes' => '3900.00']);
 
         // Configure & update tenant material price
-        $mat = \App\Models\PrintMaterial::create([
+        $mat = PrintMaterial::create([
             'tenant_id' => $tenant->id,
             'shop_id' => $shop->id,
             'name' => 'Flex Banner Roll',
@@ -455,7 +483,16 @@ class PrintWorkOrderTest extends TestCase
 
         $this->actingAs($user)
             ->withSession(['active_shop_id' => $shop->id])
+            ->get(route('tenant.printing.materials'))
+            ->assertOk()
+            ->assertSee('Cotton T-shirt blank')
+            ->assertSee('A5 blank notebook')
+            ->assertSee('A5 blank diary');
+
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
             ->post(route('tenant.printing.materials.update', $mat), [
+                'name' => 'Flex Banner Roll Updated',
                 'unit' => 'sqm',
                 'quantity_on_hand' => 60,
                 'reorder_level' => 15,
@@ -464,5 +501,79 @@ class PrintWorkOrderTest extends TestCase
             ->assertRedirect();
 
         $this->assertEquals(420.00, (float) $mat->fresh()->cost_per_unit);
+        $this->assertSame('Flex Banner Roll Updated', $mat->fresh()->name);
+    }
+
+    public function test_only_tenant_owner_can_change_or_delete_rate_and_material_configuration(): void
+    {
+        [$tenant, $shop, $staff] = $this->createPrintingTenantUser([
+            'print.manage_pricing', 'print.material.manage',
+        ]);
+        $rule = PrintPricingRule::where('item_type', 'banner')->firstOrFail();
+        $material = PrintMaterial::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'name' => 'Staff Protected Stock',
+            'unit' => 'piece',
+            'quantity_on_hand' => 1,
+            'reorder_level' => 0,
+            'cost_per_unit' => 100,
+        ]);
+
+        $this->actingAs($staff)
+            ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
+            ->post(route('tenant.printing.pricing-rules.store'), [
+                'item_type' => 'banner',
+                'pricing_model' => 'per_sqm',
+                'base_rate_kes' => 1200,
+                'effective_from' => today()->toDateString(),
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($staff)
+            ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
+            ->delete(route('tenant.printing.pricing-rules.destroy', $rule))
+            ->assertForbidden();
+
+        $this->actingAs($staff)
+            ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
+            ->delete(route('tenant.printing.materials.destroy', $material))
+            ->assertForbidden();
+
+        $this->assertFalse($rule->fresh()->trashed());
+        $this->assertFalse($material->fresh()->trashed());
+    }
+
+    public function test_tenant_owner_can_delete_material_and_rate_without_defaults_reappearing(): void
+    {
+        [$tenant, $shop, $owner] = $this->createPrintingTenantUser([
+            'print.manage_pricing', 'print.material.manage',
+        ]);
+        $tenant->update(['owner_email' => $owner->email]);
+        $rule = PrintPricingRule::where('item_type', 'mounting')->firstOrFail();
+        $material = PrintMaterial::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'name' => 'Owner Delete Test Material',
+            'unit' => 'piece',
+            'quantity_on_hand' => 0,
+            'reorder_level' => 0,
+            'cost_per_unit' => 0,
+        ]);
+
+        $this->actingAs($owner)
+            ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
+            ->delete(route('tenant.printing.pricing-rules.destroy', $rule))
+            ->assertRedirect();
+        $this->actingAs($owner)
+            ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
+            ->delete(route('tenant.printing.materials.destroy', $material))
+            ->assertRedirect();
+
+        $this->assertSoftDeleted('print_pricing_rules', ['id' => $rule->id]);
+        $this->assertSoftDeleted('print_materials', ['id' => $material->id]);
+        $this->actingAs($owner)->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
+            ->get(route('tenant.printing.pricing-rules'))->assertOk();
+        $this->assertSoftDeleted('print_pricing_rules', ['id' => $rule->id]);
     }
 }

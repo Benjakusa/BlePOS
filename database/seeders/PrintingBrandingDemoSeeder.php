@@ -21,6 +21,7 @@ use App\Models\TenantRole;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\ModuleService;
+use App\Services\Printing\PrintMaterialCatalogue;
 use App\Services\ShopContext;
 use App\Services\TenantContext;
 use App\Services\TenantRoleTemplateService;
@@ -172,6 +173,7 @@ class PrintingBrandingDemoSeeder extends Seeder
             }
 
             $this->seedCatalog($tenant, $shop);
+            app(PrintMaterialCatalogue::class)->seedForShop($tenant->id, $shop->id);
             $this->seedMaterialsAndJobs($tenant, $shop);
         } finally {
             TenantContext::clear();

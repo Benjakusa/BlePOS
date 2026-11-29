@@ -31,6 +31,7 @@ class PrintPricingService
         $rule = PrintPricingRule::withoutGlobalScopes()
             ->where('tenant_id', $tenantId)
             ->where('item_type', $itemType)
+            ->whereNull('deleted_at')
             ->where('active', true)
             ->whereDate('effective_from', '<=', $today)
             ->where(function ($q) use ($today): void {
@@ -204,7 +205,7 @@ class PrintPricingService
                 'base_rate' => 85000, // KES 850 / sqm
                 'min_charge' => 50000, // KES 500 min
                 'spec_modifiers' => ['material' => ['vinyl' => 10000, 'mesh' => 14000, 'canvas' => 16000]],
-                'finishing_rates' => ['eyelets' => 5000, 'hem_per_m' => 10000, 'pole_pockets' => 15000],
+                'finishing_rates' => ['eyelets' => 5000, 'hem_per_m' => 10000, 'pole_pockets' => 15000, 'mounting' => 35000],
             ],
             [
                 'item_type' => 'tshirt',
@@ -243,6 +244,7 @@ class PrintPricingService
                 'pricing_model' => 'per_sqm',
                 'base_rate' => 95000,
                 'min_charge' => 35000,
+                'finishing_rates' => ['mounting' => 35000],
             ],
             [
                 'item_type' => 'mug',
@@ -250,6 +252,31 @@ class PrintPricingService
                 'base_rate' => 55000,
                 'min_charge' => 55000,
                 'spec_modifiers' => ['wrap' => ['partial' => 10000, 'full' => 12000]],
+            ],
+            [
+                'item_type' => 'printing',
+                'pricing_model' => 'per_sqm',
+                'base_rate' => 65000, // KES 650 / sqm
+                'min_charge' => 40000,
+                'finishing_rates' => ['mounting' => 35000],
+            ],
+            [
+                'item_type' => 'mounting',
+                'pricing_model' => 'per_sqm',
+                'base_rate' => 35000, // KES 350 / sqm
+                'min_charge' => 30000,
+            ],
+            [
+                'item_type' => 'book',
+                'pricing_model' => 'per_unit',
+                'base_rate' => 65000, // KES 650 / book
+                'min_charge' => 65000,
+            ],
+            [
+                'item_type' => 'diary',
+                'pricing_model' => 'per_unit',
+                'base_rate' => 80000, // KES 800 / diary
+                'min_charge' => 80000,
             ],
             [
                 'item_type' => 'other',
@@ -260,7 +287,7 @@ class PrintPricingService
         ];
 
         foreach ($defaults as $def) {
-            $exists = PrintPricingRule::withoutGlobalScopes()
+            $exists = PrintPricingRule::withoutGlobalScopes()->withTrashed()
                 ->where('tenant_id', $tenantId)
                 ->where('item_type', $def['item_type'])
                 ->exists();

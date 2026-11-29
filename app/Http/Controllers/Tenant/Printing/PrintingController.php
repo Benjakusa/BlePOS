@@ -18,6 +18,7 @@ use App\Services\Printing\Exceptions\PricingRuleNotFoundException;
 use App\Services\Printing\Exceptions\PrintJobTransitionException;
 use App\Services\Printing\PrintJobPaymentService;
 use App\Services\Printing\PrintJobService;
+use App\Services\Printing\PrintMaterialCatalogue;
 use App\Services\Printing\PrintPricingService;
 use App\Services\Printing\PrintReportingService;
 use App\Services\ShopContext;
@@ -26,6 +27,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class PrintingController extends Controller
@@ -466,7 +468,7 @@ class PrintingController extends Controller
     }
 
     // Pricing Rules Rate Card
-    public function pricingRules(): View
+    public function pricingRules(Request $request): View
     {
         $tenantId = TenantContext::getTenant()->id;
         $this->pricing->seedDefaultRulesForTenant($tenantId);
@@ -474,17 +476,33 @@ class PrintingController extends Controller
         return view('tenant.printing.pricing-rules', [
             'rules' => PrintPricingRule::orderBy('item_type')->orderByDesc('effective_from')->get(),
             'itemTypes' => PrintJobItem::ITEM_TYPES,
+            'isOwner' => $request->user()?->isTenantOwner() ?? false,
         ]);
     }
 
     public function storePricingRule(StorePricingRuleRequest $r): RedirectResponse
     {
+        $this->assertTenantOwner($r);
         $tenantId = TenantContext::getTenant()->id;
         $data = $r->validated();
 
-        $specModifiers = ! empty($data['spec_modifiers_json']) ? json_decode($data['spec_modifiers_json'], true) : null;
-        $finishingRates = ! empty($data['finishing_rates_json']) ? json_decode($data['finishing_rates_json'], true) : null;
-        $tierBreaks = ! empty($data['tier_breaks_json']) ? json_decode($data['tier_breaks_json'], true) : null;
+        $existing = PrintPricingRule::withTrashed()->where('tenant_id', $tenantId)
+            ->where('item_type', $data['item_type'])
+            ->whereDate('effective_from', $data['effective_from'])
+            ->first();
+
+        $specModifiers = ! empty($data['spec_modifiers_json']) ? json_decode($data['spec_modifiers_json'], true) : $existing?->spec_modifiers;
+        $finishingRates = ! empty($data['finishing_rates_json']) ? json_decode($data['finishing_rates_json'], true) : $existing?->finishing_rates;
+        $tierBreaks = ! empty($data['tier_breaks_json']) ? json_decode($data['tier_breaks_json'], true) : $existing?->tier_breaks;
+        if (isset($data['mounting_rate_kes'])) {
+            $finishingRates = is_array($finishingRates) ? $finishingRates : [];
+            $mountingRate = (int) round(((float) $data['mounting_rate_kes']) * 100);
+            if ($mountingRate > 0) {
+                $finishingRates['mounting'] = $mountingRate;
+            } else {
+                unset($finishingRates['mounting']);
+            }
+        }
 
         $attributes = [
             'pricing_model' => $data['pricing_model'],
@@ -500,12 +518,10 @@ class PrintingController extends Controller
             'effective_to' => $data['effective_to'] ?? null,
         ];
 
-        $existing = PrintPricingRule::where('tenant_id', $tenantId)
-            ->where('item_type', $data['item_type'])
-            ->whereDate('effective_from', $data['effective_from'])
-            ->first();
-
         if ($existing) {
+            if ($existing->trashed()) {
+                $existing->restore();
+            }
             $existing->update($attributes);
         } else {
             PrintPricingRule::create($attributes + [
@@ -516,6 +532,15 @@ class PrintingController extends Controller
         }
 
         return back()->with('success', 'Pricing rule saved.');
+    }
+
+    public function deletePricingRule(Request $request, PrintPricingRule $rule): RedirectResponse
+    {
+        $this->assertTenantOwner($request);
+        abort_unless((int) $rule->tenant_id === (int) TenantContext::getTenant()->id, 404);
+        $rule->delete();
+
+        return back()->with('success', 'Rate configuration deleted.');
     }
 
     // Reports
@@ -536,20 +561,35 @@ class PrintingController extends Controller
     }
 
     // Legacy Print Materials inventory views
-    public function materials(): View
+    public function materials(Request $request, PrintMaterialCatalogue $catalogue): View
     {
-        return view('tenant.printing.materials', ['materials' => PrintMaterial::paginate(20)]);
+        $tenantId = (int) TenantContext::getTenant()->id;
+        $shopId = ShopContext::getShopId();
+        if ($shopId !== null) {
+            $catalogue->seedForShop($tenantId, (int) $shopId);
+        }
+
+        return view('tenant.printing.materials', [
+            'materials' => PrintMaterial::paginate(20),
+            'isOwner' => $request->user()?->isTenantOwner() ?? false,
+        ]);
     }
 
-    public function createMaterial(): View
+    public function createMaterial(Request $request): View
     {
+        $this->assertTenantOwner($request);
+
         return view('tenant.printing.materials-create');
     }
 
     public function storeMaterial(Request $r): RedirectResponse
     {
+        $this->assertTenantOwner($r);
         $data = $r->validate([
-            'name' => 'required|string|max:255',
+            'name' => ['required', 'string', 'max:255', Rule::unique('print_materials', 'name')->where(fn ($query) => $query
+                ->where('tenant_id', TenantContext::getTenant()->id)
+                ->where('shop_id', ShopContext::getShopId())
+                ->whereNull('deleted_at'))],
             'unit' => 'required|string|max:50',
             'quantity_on_hand' => 'required|numeric|min:0',
             'reorder_level' => 'required|numeric|min:0',
@@ -562,8 +602,13 @@ class PrintingController extends Controller
 
     public function updateMaterial(Request $r, PrintMaterial $material): RedirectResponse
     {
+        $this->assertTenantOwner($r);
         abort_unless((int) $material->tenant_id === (int) TenantContext::getTenant()->id, 404);
         $data = $r->validate([
+            'name' => ['required', 'string', 'max:255', Rule::unique('print_materials', 'name')->where(fn ($query) => $query
+                ->where('tenant_id', $material->tenant_id)
+                ->where('shop_id', $material->shop_id)
+                ->whereNull('deleted_at')->where('id', '!=', $material->id))],
             'unit' => 'required|string|max:50',
             'quantity_on_hand' => 'required|numeric|min:0',
             'reorder_level' => 'required|numeric|min:0',
@@ -574,9 +619,23 @@ class PrintingController extends Controller
         return back()->with('success', "Material '{$material->name}' updated.");
     }
 
+    public function deleteMaterial(Request $request, PrintMaterial $material): RedirectResponse
+    {
+        $this->assertTenantOwner($request);
+        abort_unless((int) $material->tenant_id === (int) TenantContext::getTenant()->id, 404);
+        $material->delete();
+
+        return back()->with('success', "Material '{$material->name}' deleted.");
+    }
+
     private function authorizeTenantJob(PrintJob $job): void
     {
         abort_unless((int) $job->tenant_id === (int) TenantContext::getTenant()->id, 404);
+    }
+
+    private function assertTenantOwner(Request $request): void
+    {
+        abort_unless($request->user()?->isTenantOwner(), 403, 'Only the tenant owner can change printing rates and material configurations.');
     }
 
     private function runTransition(callable $fn, string $successMessage): RedirectResponse

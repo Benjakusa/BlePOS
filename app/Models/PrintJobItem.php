@@ -18,6 +18,10 @@ class PrintJobItem extends Model
         'sticker',
         'poster',
         'mug',
+        'printing',
+        'mounting',
+        'book',
+        'diary',
         'other',
     ];
 

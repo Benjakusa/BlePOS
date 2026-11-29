@@ -658,14 +658,16 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
 
         Route::middleware('tenant.permission:print.manage_pricing')->group(function (): void {
             Route::get('/pricing-rules', [PrintingController::class, 'pricingRules'])->name('pricing-rules');
-            Route::post('/pricing-rules', [PrintingController::class, 'storePricingRule'])->name('pricing-rules.store');
+            Route::post('/pricing-rules', [PrintingController::class, 'storePricingRule'])->middleware('tenant.step-up')->name('pricing-rules.store');
+            Route::delete('/pricing-rules/{rule}', [PrintingController::class, 'deletePricingRule'])->middleware('tenant.step-up')->name('pricing-rules.destroy');
         });
 
         Route::middleware('tenant.permission:print.material.manage')->group(function (): void {
             Route::get('/materials', [PrintingController::class, 'materials'])->name('materials');
             Route::get('/materials/create', [PrintingController::class, 'createMaterial'])->name('materials.create');
-            Route::post('/materials', [PrintingController::class, 'storeMaterial'])->name('materials.store');
-            Route::post('/materials/{material}', [PrintingController::class, 'updateMaterial'])->name('materials.update');
+            Route::post('/materials', [PrintingController::class, 'storeMaterial'])->middleware('tenant.step-up')->name('materials.store');
+            Route::post('/materials/{material}', [PrintingController::class, 'updateMaterial'])->middleware('tenant.step-up')->name('materials.update');
+            Route::delete('/materials/{material}', [PrintingController::class, 'deleteMaterial'])->middleware('tenant.step-up')->name('materials.destroy');
         });
     });
 
