@@ -96,23 +96,35 @@
         <h2 style="font-size: 16px; font-weight: 700; margin: 0 0 12px 0; color: var(--clr-muted);">
             Collected &amp; Completed ({{ $completedJobs->count() }})
         </h2>
-        <div style="display: flex; flex-wrap: wrap; gap: 14px;">
-            @foreach($completedJobs as $job)
-                <div class="card" style="flex: 1 1 310px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 16px;">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
-                        <div>
-                            <div style="font-weight: 700; font-size: 15px;">{{ $job->job_number ?? '#'.$job->id }} — {{ $job->title }}</div>
-                            <div style="font-size: 12.5px; color: var(--clr-muted);">{{ $job->client?->name ?? $job->customer_name }}</div>
-                        </div>
-                        <span class="badge badge-success">{{ ucwords(str_replace('_', ' ', $job->status)) }}</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px;">
-                        <span>Paid: <strong>KES {{ number_format(($job->deposit_paid + $job->final_paid) / 100, 2) }}</strong></span>
-                        <span style="color: var(--clr-muted);">{{ ($job->completed_at ?? $job->collected_at)?->format('Y-m-d H:i') ?? '—' }}</span>
-                        <a href="{{ route('tenant.printing.jobs.show', $job) }}" class="btn btn-sm btn-secondary">View</a>
-                    </div>
-                </div>
-            @endforeach
+        <div class="card">
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Job #</th>
+                            <th>Title</th>
+                            <th>Client</th>
+                            <th>Status</th>
+                            <th>Paid</th>
+                            <th>Collected / Completed</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($completedJobs as $job)
+                            <tr>
+                                <td><strong>{{ $job->job_number ?? '#'.$job->id }}</strong></td>
+                                <td>{{ $job->title }}</td>
+                                <td>{{ $job->client?->name ?? $job->customer_name }}</td>
+                                <td><span class="badge badge-success">{{ ucwords(str_replace('_', ' ', $job->status)) }}</span></td>
+                                <td>KES {{ number_format(($job->deposit_paid + $job->final_paid) / 100, 2) }}</td>
+                                <td>{{ ($job->completed_at ?? $job->collected_at)?->format('Y-m-d H:i') ?? '—' }}</td>
+                                <td><a href="{{ route('tenant.printing.jobs.show', $job) }}" class="btn btn-sm btn-secondary">View</a></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 @endif
