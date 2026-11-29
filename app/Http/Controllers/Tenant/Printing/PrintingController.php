@@ -56,28 +56,42 @@ class PrintingController extends Controller
 
     public function jobs(Request $r): View
     {
-        $query = PrintJob::with(['client', 'jobPayments'])->latest();
+        $baseQuery = PrintJob::with(['client', 'jobPayments'])->latest();
 
-        if ($r->filled('status')) {
-            $query->where('status', $r->string('status'));
-        }
         if ($r->filled('client_id')) {
-            $query->where('client_id', (int) $r->input('client_id'));
+            $baseQuery->where('client_id', (int) $r->input('client_id'));
         }
         if ($r->filled('date_from')) {
-            $query->whereDate('created_at', '>=', $r->input('date_from'));
+            $baseQuery->whereDate('created_at', '>=', $r->input('date_from'));
         }
         if ($r->filled('date_to')) {
-            $query->whereDate('created_at', '<=', $r->input('date_to'));
+            $baseQuery->whereDate('created_at', '<=', $r->input('date_to'));
         }
         if ($r->boolean('overdue')) {
-            $query->whereNotIn('status', [PrintJob::STATUS_COMPLETED, PrintJob::STATUS_CANCELLED, PrintJob::STATUS_COLLECTED])
+            $baseQuery->whereNotIn('status', [PrintJob::STATUS_COMPLETED, PrintJob::STATUS_CANCELLED, PrintJob::STATUS_COLLECTED])
                 ->whereNotNull('deadline_at')
                 ->where('deadline_at', '<', now());
         }
 
+        if ($r->filled('status')) {
+            $jobs = (clone $baseQuery)->where('status', $r->string('status'))->paginate(20)->withQueryString();
+            $completedJobs = collect();
+        } else {
+            $jobs = (clone $baseQuery)
+                ->whereNotIn('status', [PrintJob::STATUS_COLLECTED, PrintJob::STATUS_COMPLETED])
+                ->paginate(20)
+                ->withQueryString();
+            $completedJobs = (clone $baseQuery)
+                ->whereIn('status', [PrintJob::STATUS_COLLECTED, PrintJob::STATUS_COMPLETED])
+                ->orderByDesc('collected_at')
+                ->orderByDesc('completed_at')
+                ->limit(30)
+                ->get();
+        }
+
         return view('tenant.printing.jobs', [
-            'jobs' => $query->paginate(20)->withQueryString(),
+            'jobs' => $jobs,
+            'completedJobs' => $completedJobs,
             'clients' => Client::orderBy('name')->get(),
             'statuses' => PrintJob::STATUSES,
         ]);
