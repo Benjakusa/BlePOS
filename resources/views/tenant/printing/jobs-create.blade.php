@@ -125,6 +125,13 @@ function addPrintItem() {
             <label style="font-size:12px;">Qty</label>
             <input type="number" name="items[${idx}][quantity]" value="1" min="1" required onchange="previewServerQuote()" style="width:100%;padding:8px;border-radius:8px;">
         </div>
+        <div style="flex:1 1 170px;">
+            <label style="font-size:12px;">Artwork / Design</label>
+            <select name="items[${idx}][artwork_status]" onchange="previewServerQuote()" style="width:100%;padding:8px;border-radius:8px;">
+                <option value="client_provided">Client Provided (No Design Fee)</option>
+                <option value="design_needed">Design Needed (+ Graphic Design Fee)</option>
+            </select>
+        </div>
         <div id="specs-wrap-${idx}" style="flex:1 1 100%;display:flex;flex-wrap:wrap;gap:12px;">
             ${specFieldsFor('banner', idx)}
         </div>

@@ -110,6 +110,39 @@ class PrintPricingServiceTest extends TestCase
         $this->assertSame(1000, $q->unitPrice);
     }
 
+    public function test_graphic_design_fee_included_when_design_needed(): void
+    {
+        $tenant = Tenant::factory()->create();
+
+        PrintPricingRule::create([
+            'tenant_id' => $tenant->id,
+            'item_type' => 'banner',
+            'pricing_model' => 'per_sqm',
+            'base_rate' => 100000,
+            'min_charge' => 0,
+            'design_fee' => 50000, // KES 500
+            'active' => true,
+            'effective_from' => today()->toDateString(),
+        ]);
+
+        // 2x1m = 200000 + 50000 design fee = 250000
+        $withDesign = $this->service->quote($tenant->id, 'banner', [
+            'width_cm' => 200,
+            'height_cm' => 100,
+            'sides' => 'single',
+        ], 1, false, null, 'design_needed');
+
+        $this->assertSame(250000, $withDesign->lineTotal);
+
+        $noDesign = $this->service->quote($tenant->id, 'banner', [
+            'width_cm' => 200,
+            'height_cm' => 100,
+            'sides' => 'single',
+        ], 1, false, null, 'client_provided');
+
+        $this->assertSame(200000, $noDesign->lineTotal);
+    }
+
     public function test_missing_pricing_rule_throws(): void
     {
         $tenant = Tenant::factory()->create();

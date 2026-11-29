@@ -387,4 +387,62 @@ class PrintWorkOrderTest extends TestCase
             ->assertStatus(202)
             ->assertJson(['success' => true, 'transaction_id' => $tx->id]);
     }
+
+    public function test_tenant_can_configure_printing_design_and_material_prices(): void
+    {
+        [$tenant, $shop, $user] = $this->createPrintingTenantUser([
+            'print.view', 'print.create', 'print.manage_pricing', 'print.material.manage',
+        ]);
+
+        // Configure tenant-specific banner rate + graphic design fee
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->post(route('tenant.printing.pricing-rules.store'), [
+                'item_type' => 'banner',
+                'pricing_model' => 'per_sqm',
+                'base_rate_kes' => 1200,
+                'min_charge_kes' => 500,
+                'design_fee_kes' => 750,
+                'effective_from' => today()->toDateString(),
+                'active' => true,
+            ])
+            ->assertRedirect();
+
+        // Quote preview with design_needed: 2x1m * 1200 + 750 = 3150.00
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->postJson(route('tenant.printing.jobs.quote.preview'), [
+                'items' => [[
+                    'item_type' => 'banner',
+                    'quantity' => 1,
+                    'artwork_status' => 'design_needed',
+                    'specs' => ['width_cm' => 200, 'height_cm' => 100, 'sides' => 'single'],
+                ]],
+            ])
+            ->assertOk()
+            ->assertJson(['quoted_total_kes' => '3150.00']);
+
+        // Configure & update tenant material price
+        $mat = \App\Models\PrintMaterial::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'name' => 'Flex Banner Roll',
+            'unit' => 'sqm',
+            'quantity_on_hand' => 50,
+            'reorder_level' => 10,
+            'cost_per_unit' => 300,
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->post(route('tenant.printing.materials.update', $mat), [
+                'unit' => 'sqm',
+                'quantity_on_hand' => 60,
+                'reorder_level' => 15,
+                'cost_per_unit' => 420,
+            ])
+            ->assertRedirect();
+
+        $this->assertEquals(420.00, (float) $mat->fresh()->cost_per_unit);
+    }
 }

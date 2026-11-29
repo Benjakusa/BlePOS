@@ -665,6 +665,7 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
             Route::get('/materials', [PrintingController::class, 'materials'])->name('materials');
             Route::get('/materials/create', [PrintingController::class, 'createMaterial'])->name('materials.create');
             Route::post('/materials', [PrintingController::class, 'storeMaterial'])->name('materials.store');
+            Route::post('/materials/{material}', [PrintingController::class, 'updateMaterial'])->name('materials.update');
         });
     });
 

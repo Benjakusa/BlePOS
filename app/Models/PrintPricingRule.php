@@ -15,6 +15,7 @@ class PrintPricingRule extends Model
         'pricing_model',
         'base_rate',
         'min_charge',
+        'design_fee',
         'spec_modifiers',
         'finishing_rates',
         'tier_breaks',
@@ -30,6 +31,7 @@ class PrintPricingRule extends Model
         return [
             'base_rate' => 'integer',
             'min_charge' => 'integer',
+            'design_fee' => 'integer',
             'spec_modifiers' => 'array',
             'finishing_rates' => 'array',
             'tier_breaks' => 'array',

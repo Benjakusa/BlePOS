@@ -112,7 +112,8 @@ class PrintingController extends Controller
                     $item['specs'] ?? [],
                     (int) $item['quantity'],
                     $rush,
-                    $deadline
+                    $deadline,
+                    (string) ($item['artwork_status'] ?? 'client_provided')
                 );
                 $quotedItems[$idx] = $quote->toArray();
                 $totalMinor += $quote->lineTotal;
@@ -458,25 +459,34 @@ class PrintingController extends Controller
         $finishingRates = ! empty($data['finishing_rates_json']) ? json_decode($data['finishing_rates_json'], true) : null;
         $tierBreaks = ! empty($data['tier_breaks_json']) ? json_decode($data['tier_breaks_json'], true) : null;
 
-        PrintPricingRule::updateOrCreate(
-            [
+        $attributes = [
+            'pricing_model' => $data['pricing_model'],
+            'base_rate' => (int) round(((float) $data['base_rate_kes']) * 100),
+            'min_charge' => (int) round(((float) ($data['min_charge_kes'] ?? 0)) * 100),
+            'design_fee' => (int) round(((float) ($data['design_fee_kes'] ?? 0)) * 100),
+            'spec_modifiers' => is_array($specModifiers) ? $specModifiers : null,
+            'finishing_rates' => is_array($finishingRates) ? $finishingRates : null,
+            'tier_breaks' => is_array($tierBreaks) ? $tierBreaks : null,
+            'rush_multiplier' => (int) ($data['rush_multiplier'] ?? 12500),
+            'rush_threshold_hours' => (int) ($data['rush_threshold_hours'] ?? 48),
+            'active' => (bool) ($data['active'] ?? true),
+            'effective_to' => $data['effective_to'] ?? null,
+        ];
+
+        $existing = PrintPricingRule::where('tenant_id', $tenantId)
+            ->where('item_type', $data['item_type'])
+            ->whereDate('effective_from', $data['effective_from'])
+            ->first();
+
+        if ($existing) {
+            $existing->update($attributes);
+        } else {
+            PrintPricingRule::create($attributes + [
                 'tenant_id' => $tenantId,
                 'item_type' => $data['item_type'],
                 'effective_from' => $data['effective_from'],
-            ],
-            [
-                'pricing_model' => $data['pricing_model'],
-                'base_rate' => (int) round(((float) $data['base_rate_kes']) * 100),
-                'min_charge' => (int) round(((float) ($data['min_charge_kes'] ?? 0)) * 100),
-                'spec_modifiers' => is_array($specModifiers) ? $specModifiers : null,
-                'finishing_rates' => is_array($finishingRates) ? $finishingRates : null,
-                'tier_breaks' => is_array($tierBreaks) ? $tierBreaks : null,
-                'rush_multiplier' => (int) ($data['rush_multiplier'] ?? 12500),
-                'rush_threshold_hours' => (int) ($data['rush_threshold_hours'] ?? 48),
-                'active' => (bool) ($data['active'] ?? true),
-                'effective_to' => $data['effective_to'] ?? null,
-            ]
-        );
+            ]);
+        }
 
         return back()->with('success', 'Pricing rule saved.');
     }
@@ -521,6 +531,20 @@ class PrintingController extends Controller
         PrintMaterial::create($data);
 
         return redirect()->route('tenant.printing.materials')->with('success', 'Material added.');
+    }
+
+    public function updateMaterial(Request $r, PrintMaterial $material): RedirectResponse
+    {
+        abort_unless((int) $material->tenant_id === (int) TenantContext::getTenant()->id, 404);
+        $data = $r->validate([
+            'unit' => 'required|string|max:50',
+            'quantity_on_hand' => 'required|numeric|min:0',
+            'reorder_level' => 'required|numeric|min:0',
+            'cost_per_unit' => 'required|numeric|min:0',
+        ]);
+        $material->update($data);
+
+        return back()->with('success', "Material '{$material->name}' updated.");
     }
 
     private function authorizeTenantJob(PrintJob $job): void

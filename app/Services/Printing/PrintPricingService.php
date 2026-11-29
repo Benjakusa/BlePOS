@@ -20,6 +20,7 @@ class PrintPricingService
         int $quantity,
         bool $rush = false,
         ?CarbonInterface $deadlineAt = null,
+        string $artworkStatus = 'client_provided',
     ): Quote {
         if ($quantity < 1) {
             throw new \InvalidArgumentException('Quantity must be at least 1.');
@@ -147,6 +148,18 @@ class PrintPricingService
             ];
         }
 
+        // 4b. Add graphic design charge when artwork needs design
+        $needsDesign = $artworkStatus === 'design_needed' || ! empty($specs['design_needed']);
+        if ($needsDesign && (int) $rule->design_fee > 0) {
+            $designFee = (int) $rule->design_fee;
+            $running += $designFee;
+            $steps[] = [
+                'label' => 'Graphic design charge',
+                'amount' => $designFee,
+                'note' => sprintf('Design fee %d minor', $designFee),
+            ];
+        }
+
         // 5. Apply rush multiplier when rush=true and deadline within threshold
         if ($rush && $deadlineAt !== null) {
             $hoursUntilDeadline = now()->diffInHours($deadlineAt, false);
@@ -260,6 +273,7 @@ class PrintPricingService
                 'pricing_model' => $def['pricing_model'],
                 'base_rate' => $def['base_rate'],
                 'min_charge' => $def['min_charge'],
+                'design_fee' => $def['design_fee'] ?? 50000, // KES 500 default graphic design fee
                 'spec_modifiers' => $def['spec_modifiers'] ?? null,
                 'finishing_rates' => $def['finishing_rates'] ?? null,
                 'tier_breaks' => $def['tier_breaks'] ?? null,

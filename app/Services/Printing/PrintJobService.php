@@ -569,7 +569,9 @@ class PrintJobService
             $specs = is_array($item['specs'] ?? null) ? $item['specs'] : [];
             $quantity = max(1, (int) ($item['quantity'] ?? 1));
 
-            $quote = $this->pricing->quote($job->tenant_id, $itemType, $specs, $quantity, $rush, $deadlineAt);
+            $artworkStatus = (string) ($item['artwork_status'] ?? 'client_provided');
+
+            $quote = $this->pricing->quote($job->tenant_id, $itemType, $specs, $quantity, $rush, $deadlineAt, $artworkStatus);
 
             PrintJobItem::withoutGlobalScopes()->create([
                 'print_job_id' => $job->id,
