@@ -20,12 +20,5 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
     }
 
-    const timer = window.setTimeout(finish, 10000);
-    const skip = () => {
-        window.clearTimeout(timer);
-        finish();
-    };
-    document.addEventListener('keydown', skip, { once: true });
-    window.addEventListener('pointerdown', skip, { once: true, passive: true });
-    window.addEventListener('scroll', skip, { once: true, passive: true });
+    window.setTimeout(finish, 10000);
 });

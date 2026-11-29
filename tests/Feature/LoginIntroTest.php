@@ -82,6 +82,8 @@ class LoginIntroTest extends TestCase
         $this->assertStringNotContainsString('lake-wordmark', $partial);
         $this->assertStringNotContainsString('Skip intro', $partial);
         $this->assertStringNotContainsString('SangoPOS', $partial);
+        $this->assertStringNotContainsString('lake-skip', $css);
+        $this->assertStringNotContainsString('const skip', $js);
         $this->assertStringContainsString('width: clamp(180px, 33vw, 330px)', $css);
         $this->assertStringContainsString('animation: lake-fill 8s 400ms', $css);
         $this->assertLessThanOrEqual(8192, strlen($partial) + strlen($css));
