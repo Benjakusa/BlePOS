@@ -44,11 +44,11 @@
 .lake-feeder {
  stroke-dasharray: 1;
  stroke-dashoffset: 1;
- animation: lake-feeder-flow 600ms ease-out forwards;
+ animation: lake-feeder-flow 500ms 400ms ease-out forwards;
 }
-.lake-feeder-two { animation-delay: 100ms; }
-.lake-feeder-three { animation-delay: 200ms; }
-.lake-feeder-four { animation-delay: 300ms; }
+.lake-feeder-two { animation-delay: 500ms; }
+.lake-feeder-three { animation-delay: 600ms; }
+.lake-feeder-four { animation-delay: 700ms; }
 .lake-water {
  transform-box: fill-box;
  transform-origin: center bottom;
