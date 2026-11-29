@@ -88,9 +88,17 @@ class PrintingController extends Controller
         $tenantId = TenantContext::getTenant()->id;
         $this->pricing->seedDefaultRulesForTenant($tenantId);
 
+        $designFeesByType = PrintPricingRule::where('active', true)
+            ->orderByDesc('effective_from')
+            ->get()
+            ->unique('item_type')
+            ->mapWithKeys(fn ($r) => [$r->item_type => round(($r->design_fee ?? 0) / 100, 2)])
+            ->all();
+
         return view('tenant.printing.jobs-create', [
             'clients' => Client::orderBy('name')->get(),
             'itemTypes' => PrintJobItem::ITEM_TYPES,
+            'designFeesByType' => $designFeesByType,
         ]);
     }
 
@@ -106,6 +114,10 @@ class PrintingController extends Controller
 
         try {
             foreach ($data['items'] as $idx => $item) {
+                $customDesignMinor = isset($item['design_fee_kes']) && $item['design_fee_kes'] !== ''
+                    ? (int) round(((float) $item['design_fee_kes']) * 100)
+                    : null;
+
                 $quote = $this->pricing->quote(
                     $tenantId,
                     $item['item_type'],
@@ -113,7 +125,8 @@ class PrintingController extends Controller
                     (int) $item['quantity'],
                     $rush,
                     $deadline,
-                    (string) ($item['artwork_status'] ?? 'client_provided')
+                    (string) ($item['artwork_status'] ?? 'client_provided'),
+                    $customDesignMinor
                 );
                 $quotedItems[$idx] = $quote->toArray();
                 $totalMinor += $quote->lineTotal;

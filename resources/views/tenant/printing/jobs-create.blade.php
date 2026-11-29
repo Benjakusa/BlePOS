@@ -67,6 +67,7 @@
 
 <script>
 const quoteUrl = @json(route('tenant.printing.jobs.quote.preview'));
+const designFeesByType = @json($designFeesByType ?? []);
 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || @json(csrf_token());
 let itemIndex = 0;
 
@@ -127,10 +128,14 @@ function addPrintItem() {
         </div>
         <div style="flex:1 1 170px;">
             <label style="font-size:12px;">Artwork / Design</label>
-            <select name="items[${idx}][artwork_status]" onchange="previewServerQuote()" style="width:100%;padding:8px;border-radius:8px;">
+            <select name="items[${idx}][artwork_status]" onchange="toggleItemDesignFee(${idx}, this.value)" style="width:100%;padding:8px;border-radius:8px;">
                 <option value="client_provided">Client Provided (No Design Fee)</option>
                 <option value="design_needed">Design Needed (+ Graphic Design Fee)</option>
             </select>
+        </div>
+        <div id="design-fee-wrap-${idx}" style="flex:1 1 140px;display:none;">
+            <label style="font-size:12px;">Design Fee (KES)</label>
+            <input type="number" id="design-fee-input-${idx}" name="items[${idx}][design_fee_kes]" value="${designFeesByType['banner'] ?? 500}" min="0" step="0.01" onchange="previewServerQuote()" style="width:100%;padding:8px;border-radius:8px;">
         </div>
         <div id="specs-wrap-${idx}" style="flex:1 1 100%;display:flex;flex-wrap:wrap;gap:12px;">
             ${specFieldsFor('banner', idx)}
@@ -143,6 +148,16 @@ function addPrintItem() {
 function updateItemSpecs(idx, type) {
     const wrap = document.getElementById('specs-wrap-' + idx);
     if (wrap) wrap.innerHTML = specFieldsFor(type, idx);
+    const feeInput = document.getElementById('design-fee-input-' + idx);
+    if (feeInput && designFeesByType[type] !== undefined) {
+        feeInput.value = designFeesByType[type];
+    }
+    previewServerQuote();
+}
+
+function toggleItemDesignFee(idx, status) {
+    const wrap = document.getElementById('design-fee-wrap-' + idx);
+    if (wrap) wrap.style.display = status === 'design_needed' ? 'block' : 'none';
     previewServerQuote();
 }
 

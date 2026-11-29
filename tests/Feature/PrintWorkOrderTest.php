@@ -397,6 +397,11 @@ class PrintWorkOrderTest extends TestCase
         // Configure tenant-specific banner rate + graphic design fee
         $this->actingAs($user)
             ->withSession(['active_shop_id' => $shop->id])
+            ->get(route('tenant.printing.pricing-rules'))
+            ->assertOk();
+
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
             ->post(route('tenant.printing.pricing-rules.store'), [
                 'item_type' => 'banner',
                 'pricing_model' => 'per_sqm',
@@ -421,6 +426,21 @@ class PrintWorkOrderTest extends TestCase
             ])
             ->assertOk()
             ->assertJson(['quoted_total_kes' => '3150.00']);
+
+        // Per-client custom design fee override: 2x1m * 1200 + 1500 = 3900.00
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->postJson(route('tenant.printing.jobs.quote.preview'), [
+                'items' => [[
+                    'item_type' => 'banner',
+                    'quantity' => 1,
+                    'artwork_status' => 'design_needed',
+                    'design_fee_kes' => 1500,
+                    'specs' => ['width_cm' => 200, 'height_cm' => 100, 'sides' => 'single'],
+                ]],
+            ])
+            ->assertOk()
+            ->assertJson(['quoted_total_kes' => '3900.00']);
 
         // Configure & update tenant material price
         $mat = \App\Models\PrintMaterial::create([

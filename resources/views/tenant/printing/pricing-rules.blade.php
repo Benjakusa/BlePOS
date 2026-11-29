@@ -61,16 +61,19 @@
             <div>Graphic Design Fee: <strong>KES {{ number_format(($r->design_fee ?? 0) / 100, 2) }}</strong></div>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
                 <span style="font-size: 12px; color: var(--clr-muted);">Rush: {{ number_format($r->rush_multiplier / 10000, 2) }}x (&le; {{ $r->rush_threshold_hours }}h)</span>
-                <button type="button" class="btn btn-sm btn-secondary" onclick='loadRuleIntoForm(@json([
-                    "item_type" => $r->item_type,
-                    "pricing_model" => $r->pricing_model,
-                    "base_rate_kes" => round($r->base_rate / 100, 2),
-                    "min_charge_kes" => round($r->min_charge / 100, 2),
-                    "design_fee_kes" => round(($r->design_fee ?? 0) / 100, 2),
-                    "rush_multiplier" => $r->rush_multiplier,
-                    "rush_threshold_hours" => $r->rush_threshold_hours,
-                    "effective_from" => $r->effective_from?->toDateString() ?? date("Y-m-d"),
-                ]))'>Edit</button>
+                @php
+                    $rulePayload = json_encode([
+                        'item_type' => $r->item_type,
+                        'pricing_model' => $r->pricing_model,
+                        'base_rate_kes' => round($r->base_rate / 100, 2),
+                        'min_charge_kes' => round($r->min_charge / 100, 2),
+                        'design_fee_kes' => round(($r->design_fee ?? 0) / 100, 2),
+                        'rush_multiplier' => $r->rush_multiplier,
+                        'rush_threshold_hours' => $r->rush_threshold_hours,
+                        'effective_from' => $r->effective_from?->toDateString() ?? date('Y-m-d'),
+                    ]);
+                @endphp
+                <button type="button" class="btn btn-sm btn-secondary" data-rule="{{ $rulePayload }}" onclick="loadRuleIntoForm(JSON.parse(this.dataset.rule))">Edit</button>
             </div>
         </div>
     @endforeach

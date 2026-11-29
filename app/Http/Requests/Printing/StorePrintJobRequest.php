@@ -31,6 +31,7 @@ class StorePrintJobRequest extends FormRequest
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'items.*.specs' => ['nullable', 'array'],
             'items.*.artwork_status' => ['nullable', 'string', Rule::in(['client_provided', 'design_needed', 'design_done', 'approved'])],
+            'items.*.design_fee_kes' => ['nullable', 'numeric', 'min:0'],
             // Server-side price enforcement: reject any client-supplied prices
             'items.*.unit_price' => ['prohibited'],
             'items.*.line_total' => ['prohibited'],

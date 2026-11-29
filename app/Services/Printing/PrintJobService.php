@@ -570,8 +570,11 @@ class PrintJobService
             $quantity = max(1, (int) ($item['quantity'] ?? 1));
 
             $artworkStatus = (string) ($item['artwork_status'] ?? 'client_provided');
+            $customDesignMinor = isset($item['design_fee_kes']) && $item['design_fee_kes'] !== ''
+                ? (int) round(((float) $item['design_fee_kes']) * 100)
+                : null;
 
-            $quote = $this->pricing->quote($job->tenant_id, $itemType, $specs, $quantity, $rush, $deadlineAt, $artworkStatus);
+            $quote = $this->pricing->quote($job->tenant_id, $itemType, $specs, $quantity, $rush, $deadlineAt, $artworkStatus, $customDesignMinor);
 
             PrintJobItem::withoutGlobalScopes()->create([
                 'print_job_id' => $job->id,

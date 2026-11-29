@@ -21,6 +21,7 @@ class PrintPricingService
         bool $rush = false,
         ?CarbonInterface $deadlineAt = null,
         string $artworkStatus = 'client_provided',
+        ?int $customDesignFeeMinor = null,
     ): Quote {
         if ($quantity < 1) {
             throw new \InvalidArgumentException('Quantity must be at least 1.');
@@ -148,10 +149,10 @@ class PrintPricingService
             ];
         }
 
-        // 4b. Add graphic design charge when artwork needs design
+        // 4b. Add graphic design charge when artwork needs design (per-client custom fee or product default)
         $needsDesign = $artworkStatus === 'design_needed' || ! empty($specs['design_needed']);
-        if ($needsDesign && (int) $rule->design_fee > 0) {
-            $designFee = (int) $rule->design_fee;
+        $designFee = $customDesignFeeMinor !== null ? max(0, $customDesignFeeMinor) : (int) $rule->design_fee;
+        if ($needsDesign && $designFee > 0) {
             $running += $designFee;
             $steps[] = [
                 'label' => 'Graphic design charge',
