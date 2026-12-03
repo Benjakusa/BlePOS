@@ -1,0 +1,1 @@
+<section class="page-title"><div class="pattern-layer-one" style="background-image:url('{{ asset('sangopos-template/assets/images/background/pattern-16.png') }}')"></div><div class="auto-container"><h2>{{ $pageTitle }}</h2><ul class="page-breadcrumb"><li><a href="{{ route('home') }}">Home</a></li><li>{{ $pageTitle }}</li></ul></div></section>

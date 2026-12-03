@@ -43,10 +43,9 @@ use App\Http\Controllers\Tenant\Agrovet\AgrovetController;
 use App\Http\Controllers\Tenant\Auth\TenantAuthController;
 use App\Http\Controllers\Tenant\Auth\TenantMfaController;
 use App\Http\Controllers\Tenant\Auth\TenantStepUpController;
-use App\Http\Controllers\Tenant\TenantInvitationController;
 use App\Http\Controllers\Tenant\CashierShiftController;
-use App\Http\Controllers\Tenant\CategoryController;
 use App\Http\Controllers\Tenant\CatalogueController;
+use App\Http\Controllers\Tenant\CategoryController;
 use App\Http\Controllers\Tenant\Fleet\FleetController;
 use App\Http\Controllers\Tenant\Garage\GarageController;
 use App\Http\Controllers\Tenant\Gym\GymController;
@@ -62,16 +61,35 @@ use App\Http\Controllers\Tenant\TenantActivityController;
 use App\Http\Controllers\Tenant\TenantAnalyticsController;
 use App\Http\Controllers\Tenant\TenantAnnouncementController;
 use App\Http\Controllers\Tenant\TenantDashboardController;
+use App\Http\Controllers\Tenant\TenantInvitationController;
 use App\Http\Controllers\Tenant\TenantLegalDocumentController;
 use App\Http\Controllers\Tenant\TenantRoleController;
 use App\Http\Controllers\Tenant\TenantSubscriptionController;
 use App\Http\Controllers\Tenant\TenantSupportCaseController;
 use App\Http\Controllers\Tenant\TenantUserController;
+use App\Http\Middleware\StartBleposSession;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
-Route::redirect('/', '/platform-console/login');
+// The public landing page is stateless; it must not load/save an old tenant
+// session before tenant context can be resolved.
+Route::view('/', 'welcome')
+    ->withoutMiddleware([StartBleposSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])
+    ->name('home');
 
+Route::prefix('')->name('public.')->group(function (): void {
+    Route::view('/about', 'public-site.about')
+        ->withoutMiddleware([StartBleposSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])
+        ->name('about');
+    Route::view('/solutions', 'public-site.solutions')
+        ->withoutMiddleware([StartBleposSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])
+        ->name('solutions');
+    Route::view('/contact', 'public-site.contact')
+        ->withoutMiddleware([StartBleposSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])
+        ->name('contact');
+});
 
 Route::post('/api/mpesa/callback/{token}', [MpesaCallbackController::class, 'handle'])
     ->middleware('throttle:mpesa-callback')

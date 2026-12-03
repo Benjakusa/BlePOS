@@ -1,0 +1,126 @@
+/* SangoPOS public site refinements. */
+.sangopos-brand-logo { width: 47px; height: 47px; object-fit: contain; }
+.sango-logo-lockup { display: inline-flex !important; align-items: center; gap: 9px; }
+.sango-logo-lockup img { flex: 0 0 auto; width: 47px !important; height: 47px !important; object-fit: contain; }
+.sango-logo-lockup span { color: #0f2345; font: 800 20px/1.1 Montserrat, sans-serif; letter-spacing: -.45px; white-space: nowrap; }
+.main-header .btn-box .theme-btn, .sticky-header .theme-btn { white-space: nowrap; }
+.main-footer .logo-widget .logo img { width: 47px !important; height: 47px !important; object-fit: contain; }
+.main-footer .logo-widget .sango-logo-lockup span { color: #fff; }
+.sidebar-info-contents .content-inner .logo .sango-logo-lockup span { color: #fff; }
+.sango-content-list { margin: 22px 0 0; padding: 0; list-style: none; }
+.sango-content-list li { position: relative; margin: 0 0 12px; padding-left: 28px; color: #555; line-height: 1.7; }
+.sango-content-list li::before { position: absolute; top: 1px; left: 0; color: #0ea5e9; content: "\f00c"; font: normal normal normal 14px/1 FontAwesome; }
+.sango-screen-shot { display: block; width: 100%; height: auto; border: 1px solid rgba(15, 35, 69, .12); border-radius: 5px; background: #fff; box-shadow: 0 14px 34px rgba(15, 35, 69, .16); }
+.sango-dashboard-shot img { width: 100%; max-height: 430px; object-fit: cover; object-position: top left; }
+.banner-section .slide { background-position: center 24%; background-size: cover; }
+.banner-section-two .image img { max-height: 420px; object-fit: cover; object-position: top left; }
+.about-section-two .image-column .inner-column .image img { width: 100%; max-height: 470px; object-fit: cover; object-position: top left; }
+.case-block .inner-box .image img.sango-screen-shot,
+.news-block-three .inner-box .image img.sango-screen-shot { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; }
+.case-block .inner-box .image img.sango-screen-shot { border: 0; border-radius: 0; box-shadow: none; }
+.news-block-three .inner-box .image { background: #fff; }
+.news-block-three .inner-box .image img.sango-screen-shot { border: 0; border-radius: 0; box-shadow: none; }
+.sango-contact-links a { display: block; margin: 14px 0; color: #0f2345; font-weight: 700; }
+.sango-contact-links .icon { margin-right: 10px; color: #0ea5e9; }
+.sango-start-link { margin-left: 10px; }
+.sango-mobile-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 18px 24px 30px; }
+.sango-hardware-section { padding: 72px 0; }
+.sango-hardware-card { height: 100%; margin-bottom: 24px; overflow: hidden; border-radius: 5px; background: #fff; box-shadow: 0 12px 30px rgba(15, 35, 69, .12); }
+.sango-hardware-card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.sango-hardware-card h4 { margin: 0; padding: 20px 22px; color: #0f2345; font-size: 18px; }
+
+@media (max-width: 1023px) {
+  .main-header .header-upper .auto-container { padding-right: 22px; padding-left: 22px; }
+  .main-header .header-upper .outer-box .btn-box { display: none; }
+  .main-header .nav-outer { min-height: 58px; }
+  .main-header .outer-box { right: 58px; left: auto; width: auto; }
+  .main-header .outer-box .nav-btn { margin: 10px 0 0; }
+  .main-header .nav-outer .mobile-nav-toggler { position: absolute; top: 9px; right: 20px; margin: 0; padding: 8px; }
+  .main-header .header-upper .logo-box { width: auto; padding: 0; text-align: left; }
+  .main-header .header-upper .logo-box .logo { padding: 4px 0; }
+  .mobile-menu .menu-box { overflow-y: auto; }
+  .mobile-menu .menu-box .menu-outer a { white-space: normal; }
+  .mobile-menu .menu-box .nav-logo img { max-width: 170px; max-height: 62px; object-fit: contain; }
+  .sango-mobile-actions .theme-btn { margin: 0; }
+}
+
+@media (max-width: 767px) {
+  html, body, .page-wrapper { max-width: 100%; overflow-x: hidden; }
+  .auto-container { width: 100%; padding-right: 22px; padding-left: 22px; }
+  .header-top .auto-container { padding-right: 20px; padding-left: 20px; }
+  .main-header .header-upper .auto-container { padding-right: 18px; padding-left: 18px; }
+  .main-header .header-upper .logo-box .logo img { width: 150px; height: 52px; }
+  .main-header .header-upper .logo-box .logo .sangopos-brand-logo { width: 42px; height: 42px; }
+  .main-header .header-upper .logo-box .logo .sango-logo-lockup span { font-size: 18px; }
+  .main-header .header-upper .logo-box { width: auto; }
+  .main-header .nav-outer { position: absolute; top: 50%; right: 16px; width: auto; min-height: 0; padding: 0; transform: translateY(-50%); }
+  .main-header .nav-outer .mobile-nav-toggler { top: 0; right: 0; padding: 8px; }
+  .main-header .nav-outer .mobile-nav-toggler .icon { font-size: 23px; }
+  .main-header .outer-box { display: none; }
+  .main-header .header-upper .auto-container { min-height: 72px; display: flex; align-items: center; }
+  .main-header .header-top .info-list li { margin-right: 10px; font-size: 10px; }
+  .main-header .header-top .top-right { display: none; }
+  .page-title { padding: 76px 0 70px; }
+  .page-title h2 { font-size: clamp(25px, 7vw, 34px); overflow-wrap: anywhere; }
+  .banner-section .slide { padding: 135px 0 105px; background-position: center top; }
+  .banner-section .content-column .inner-column { padding: 0; }
+  .banner-section .content-column h1,
+  .banner-section-two .content-column h1 { font-size: clamp(29px, 8.3vw, 40px); line-height: 1.2; overflow-wrap: anywhere; }
+  .banner-section .content-column .text { max-width: 100%; line-height: 1.75; }
+  .banner-section .btns-box .theme-btn { margin: 6px 8px 4px 0; }
+  .banner-section-two .content-column .inner-column { padding-top: 34px; }
+  .banner-section-two .image-column .image { display: block !important; }
+  .banner-section-two .image-column .image img { width: 100%; max-height: 310px; object-fit: cover; }
+  .about-section, .services-section-two, .pricing-section, .faq-page-section,
+  .cases-section, .technology-section, .contact-info-section,
+  .experiance-section, .services-page-section { padding-top: 64px; padding-bottom: 56px; }
+  .about-section-two { padding: 60px 0; }
+  .about-section-two .image-column .inner-column .image img { max-height: 330px; }
+  .sec-title { margin-bottom: 28px; }
+  .sec-title h2 { font-size: clamp(24px, 6.8vw, 32px); line-height: 1.22; overflow-wrap: anywhere; }
+  .feature-block-two .inner-box { padding: 32px 24px; }
+  .feature-block-two .inner-box .number { font-size: 43px; }
+  .feature-block-two .inner-box h4 { font-size: 23px; line-height: 1.3; }
+  .service-block, .service-block-two, .service-block-three,
+  .news-block-three, .case-block, .technology-block { margin-bottom: 22px; }
+  .experiance-tabs .tab-btns .tab-btn { max-width: 50%; padding: 12px 9px; font-size: 11px; }
+  .service-block-three .inner-box { padding: 26px 23px; }
+  .service-block-three .inner-box h4 { font-size: 22px; overflow-wrap: anywhere; }
+  .service-block-three .inner-box .service-number { font-size: 48px; }
+  .call-to-action-section { padding: 52px 0; }
+  .call-to-action-section h2 { font-size: clamp(23px, 6.6vw, 31px); line-height: 1.25; overflow-wrap: anywhere; }
+  .call-to-action-section .button-column .inner-column { padding-top: 18px; text-align: left; }
+  .main-footer { padding-top: 58px; }
+  .main-footer .widgets-section { padding-bottom: 32px; }
+  .main-footer .footer-column { margin-bottom: 28px; }
+  .main-footer .footer-bottom .column { text-align: left; }
+  .sango-content-list li { padding-left: 23px; }
+  .sango-screen-shot { border-radius: 4px; }
+  .sango-hardware-section { padding: 56px 0 38px; }
+  .sango-hardware-card h4 { padding: 16px 18px; }
+  .case-block .inner-box .image img.sango-screen-shot,
+  .news-block-three .inner-box .image img.sango-screen-shot { aspect-ratio: 4 / 3; }
+  .contact-info-section .info-column { margin-bottom: 24px; }
+  .sango-mobile-actions { padding-right: 22px; padding-left: 22px; }
+}
+
+@media (max-width: 479px) {
+  .auto-container { padding-right: 18px; padding-left: 18px; }
+  .header-top .auto-container { padding-right: 15px; padding-left: 15px; }
+  .main-header .header-top .info-list li a { font-size: 9px; }
+  .main-header .header-upper .logo-box .logo img { width: 136px; height: 48px; }
+  .main-header .header-upper .logo-box .logo .sangopos-brand-logo { width: 38px; height: 38px; }
+  .main-header .header-upper .logo-box .logo .sango-logo-lockup span { font-size: 16px; }
+  .main-header .nav-outer { right: 12px; }
+  .banner-section .slide { padding-top: 118px; padding-bottom: 82px; }
+  .banner-section .content-column h1,
+  .banner-section-two .content-column h1 { font-size: 29px; }
+  .banner-section .content-column .title { font-size: 19px; }
+  .experiance-tabs .tab-btns .tab-btn { max-width: 100%; width: 50%; min-height: 54px; }
+  .main-footer .footer-bottom .copyright { font-size: 11px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:focus-within { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

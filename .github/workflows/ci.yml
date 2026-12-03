@@ -73,6 +73,7 @@ jobs:
       - run: touch database/database.sqlite
         if: matrix.db_connection == 'sqlite'
       - run: php artisan migrate:fresh --seed --force
+      - run: npm run build
       - name: Check application liveness and readiness
         run: |
           php artisan serve --host=127.0.0.1 --port=8000 > /tmp/blepos-health-check.log 2>&1 &
@@ -89,7 +90,6 @@ jobs:
       - run: php artisan test --compact --coverage --min=1
       - run: php scripts/progress-check --verify-count
       - run: vendor/bin/pint --test
-      - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: php artisan db:seed --class=RestaurantTenantSeeder --force
       - run: php artisan db:seed --class=BrowserAcceptanceSeeder --force
