@@ -7,7 +7,7 @@ Product screenshots shown on the public site are captures of the running SangoPO
 ## Navigation and actions
 
 - **Sign in** links to the existing tenant login at `/tenant/login`.
-- **Get Started** links to Contact. New tenant provisioning continues through the existing platform administrator workflow; the public site does not add self-registration or a contact submission backend.
+- **Get Started** links to Contact. Prospective customers can request onboarding by emailing `info@lakenodetech.com`, messaging WhatsApp at `+254 722 839 617`, or submitting the contact form. Form submissions are emailed to the configured public contact address, and replies go to the prospective customer's email address.
 - Platform administrators continue to use `/platform-console/login`.
 
 The configured public company contact details are:
@@ -15,7 +15,8 @@ The configured public company contact details are:
 ```dotenv
 PUBLIC_CONTACT_EMAIL=info@lakenodetech.com
 PUBLIC_CONTACT_PHONE="0722 839 617"
+PUBLIC_CONTACT_WHATSAPP=254722839617
 PUBLIC_CONTACT_LOCATION="Nairobi, Kenya"
 ```
 
-Keep these values in the deployment environment so the public header, footer and contact page can display them.
+Keep these values in the deployment environment so the public header, footer and contact page can display them. Configure Laravel's mail transport (`MAIL_MAILER`, SMTP host, credentials and sender address) for delivery; the default `log` mailer writes messages to the application log instead of sending them.

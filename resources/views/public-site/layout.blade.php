@@ -17,6 +17,7 @@
     @stack('head')
 </head>
 <body class="hidden-bar-wrapper">
+@php($whatsappNumber = preg_replace('/\D+/', '', (string) config('public_site.whatsapp')))
 <div class="page-wrapper">
     <header class="main-header header-style-one">
         <div class="header-top">
@@ -74,6 +75,7 @@
                 <div class="footer-column col-lg-6 col-md-6 col-sm-12"><div class="footer-widget contact-widget"><h5>Contact Us</h5><ul>
                     @if(config('public_site.location'))<li><span class="icon flaticon-placeholder-2"></span><strong>Address</strong>{{ config('public_site.location') }}</li>@endif
                     @if(config('public_site.phone'))<li><span class="icon flaticon-phone-call"></span><strong>Phone</strong><a href="tel:{{ preg_replace('/[^+\d]/', '', config('public_site.phone')) }}">{{ config('public_site.phone') }}</a></li>@endif
+                    @if($whatsappNumber)<li><span class="icon fa fa-whatsapp"></span><strong>Onboarding</strong><a href="https://wa.me/{{ $whatsappNumber }}?text={{ rawurlencode('Hello, I would like to learn about SangoPOS onboarding.') }}" target="_blank" rel="noopener noreferrer">Message us on WhatsApp</a></li>@endif
                     @if(config('public_site.email'))<li><span class="icon flaticon-email-1"></span><strong>E-Mail</strong><a href="mailto:{{ config('public_site.email') }}">{{ config('public_site.email') }}</a></li>@endif
                 </ul></div></div>
                 <div class="footer-column col-lg-6 col-md-6 col-sm-12"><div class="footer-widget contact-widget"><h5>Explore SangoPOS</h5><ul class="footer-nav"><li><a href="{{ route('public.about') }}">About</a></li><li><a href="{{ route('public.solutions') }}">Solutions</a></li><li><a href="{{ route('public.contact') }}">Get Started</a></li><li><a href="{{ route('tenant.login') }}">Sign in</a></li></ul></div></div>
