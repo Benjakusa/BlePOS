@@ -7,9 +7,9 @@
         <div class="pattern-layer-two" style="background-image:url('{{ asset('sangopos-template/assets/images/main-slider/pattern-5.png') }}')"></div>
         <div class="pattern-layer-three" style="background-image:url('{{ asset('sangopos-template/assets/images/main-slider/pattern-6.png') }}')"></div>
         <div class="main-slider-carousel owl-carousel owl-theme">
-            @foreach(range(1, 3) as $slide)
+            @foreach([['pos1.jpg', 'Retail checkout POS equipment'], ['pos2.jpg', 'POS equipment at a produce counter']] as [$aboutImage, $aboutAlt])
                 <div class="slide"><div class="auto-container"><div class="row clearfix">
-                    <div class="image-column col-lg-6 col-md-12 col-sm-12"><div class="inner-column"><div class="image"><img class="sango-screen-shot" src="{{ asset('Assets/SangoPOS/dashboard.png') }}" alt="SangoPOS dashboard screenshot" loading="lazy"></div></div></div>
+                    <div class="image-column col-lg-6 col-md-12 col-sm-12"><div class="inner-column"><div class="image"><img class="sango-about-photo" src="{{ asset('Assets/'.$aboutImage) }}" alt="{{ $aboutAlt }}" loading="lazy"></div></div></div>
                     <div class="content-column col-lg-6 col-md-12 col-sm-12"><div class="inner-column"><h1>SangoPOS Business Systems</h1><div class="text">SangoPOS brings sales, inventory, payments, customers and business workflows together in one connected place.</div><div class="title">Business operations, in sync.</div><div class="play-box"><a href="{{ route('public.contact') }}" class="theme-btn btn-style-one"><span class="txt">Get Started</span></a></div></div></div>
                 </div></div></div>
             @endforeach
