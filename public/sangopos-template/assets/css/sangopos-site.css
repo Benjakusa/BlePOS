@@ -4,6 +4,9 @@
 .sango-logo-lockup img { flex: 0 0 auto; width: 47px !important; height: 47px !important; object-fit: contain; }
 .sango-logo-lockup span { color: #0f2345; font: 800 20px/1.1 Montserrat, sans-serif; letter-spacing: -.45px; white-space: nowrap; }
 .main-header .btn-box .theme-btn, .sticky-header .theme-btn { white-space: nowrap; }
+.main-header .header-top .sango-signin-link { display: inline-flex; align-items: center; gap: 7px; color: #fff; font-size: 13px; font-weight: 700; }
+.main-header .header-top .sango-signin-link .fa { font-size: 16px; }
+.main-header .header-top .sango-signin-link:hover { color: #7dd3fc; }
 .main-footer .logo-widget .logo img { width: 47px !important; height: 47px !important; object-fit: contain; }
 .main-footer .logo-widget .sango-logo-lockup span { color: #fff; }
 .sidebar-info-contents .content-inner .logo .sango-logo-lockup span { color: #fff; }
@@ -74,7 +77,11 @@
   .main-header .outer-box { display: none; }
   .main-header .header-upper .auto-container { min-height: 72px; display: flex; align-items: center; }
   .main-header .header-top .info-list li { margin-right: 10px; font-size: 10px; }
-  .main-header .header-top .top-right { display: none; }
+  .main-header .header-top .auto-container > .clearfix { display: flex; align-items: center; justify-content: space-between; }
+  .main-header .header-top .top-left, .main-header .header-top .top-right { float: none; }
+  .main-header .header-top .top-right { display: block; width: auto; text-align: right; }
+  .main-header .header-top .top-right .social-box li { margin-left: 0; }
+  .main-header .header-top .sango-signin-link { font-size: 12px; }
   .page-title { padding: 76px 0 70px; }
   .page-title h2 { font-size: clamp(25px, 7vw, 34px); overflow-wrap: anywhere; }
   .banner-section .slide { padding: 135px 0 105px; background-position: center top; }
@@ -135,6 +142,10 @@
   .banner-section .content-column .title { font-size: 19px; }
   .experiance-tabs .tab-btns .tab-btn { max-width: 100%; width: 50%; min-height: 54px; }
   .main-footer .footer-bottom .copyright { font-size: 11px; }
+}
+
+@media (max-width: 599px) {
+  .main-header .header-top .auto-container > .clearfix { justify-content: flex-end; }
 }
 
 @media (prefers-reduced-motion: reduce) {
