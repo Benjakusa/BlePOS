@@ -17,7 +17,8 @@
 .sango-content-list li { position: relative; margin: 0 0 12px; padding-left: 28px; color: #555; line-height: 1.7; }
 .sango-content-list li::before { position: absolute; top: 1px; left: 0; color: #0ea5e9; content: "\f00c"; font: normal normal normal 14px/1 FontAwesome; }
 .sango-screen-shot { display: block; width: 100%; height: auto; border: 1px solid rgba(15, 35, 69, .12); border-radius: 5px; background: #fff; box-shadow: 0 14px 34px rgba(15, 35, 69, .16); }
-.sango-dashboard-shot img { width: 100%; max-height: 430px; object-fit: cover; object-position: top left; }
+.about-section > .auto-container { padding-right: 34px; padding-left: 34px; }
+.sango-about-pos-image img { display: block; width: 100%; max-height: 430px; object-fit: cover; object-position: center; }
 .banner-section .slide { background-position: center 24%; background-size: cover; }
 .banner-section .content-column { width: 100%; max-width: 960px; margin: 0 auto; text-align: center; }
 .banner-section .content-column h1 { max-width: 900px; margin-right: auto; margin-left: auto; }
@@ -156,6 +157,7 @@
 
 @media (max-width: 479px) {
   .auto-container { padding-right: 18px; padding-left: 18px; }
+  .about-section > .auto-container { padding-right: 30px; padding-left: 30px; }
   .header-top .auto-container { padding-right: 15px; padding-left: 15px; }
   .main-header .header-top .info-list li a { font-size: 9px; }
   .main-header .header-upper .logo-box .logo img { width: 136px; height: 48px; }
