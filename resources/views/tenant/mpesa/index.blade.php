@@ -128,7 +128,7 @@
 async function testMpesaConnection(id, url) {
     const box = document.getElementById('test-result-' + id);
     box.style.display = 'block';
-    box.style.background = '#f1f5f9';
+    box.style.background = '#f4f4f5';
     box.style.color = '#334155';
     box.textContent = 'Testing OAuth connection...';
 

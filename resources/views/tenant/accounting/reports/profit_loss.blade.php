@@ -54,7 +54,7 @@
             @empty
                 <tr><td colspan="3" class="muted">No revenue recorded in this period.</td></tr>
             @endforelse
-            <tr style="font-weight: 750; border-top: 1px solid #cbd5e1;">
+            <tr style="font-weight: 750; border-top: 1px solid #d4d4d8;">
                 <td colspan="2">Total Operating Revenue</td>
                 <td style="text-align: right; font-family: Helvetica, Arial, sans-serif;">KES {{ number_format((float) $report['total_revenue'], 2) }}</td>
             </tr>
@@ -73,11 +73,11 @@
             @empty
                 <tr><td colspan="3" class="muted">No COGS recorded in this period.</td></tr>
             @endforelse
-            <tr style="font-weight: 750; border-top: 1px solid #cbd5e1;">
+            <tr style="font-weight: 750; border-top: 1px solid #d4d4d8;">
                 <td colspan="2">Total Cost of Goods Sold</td>
                 <td style="text-align: right; font-family: Helvetica, Arial, sans-serif;">KES {{ number_format((float) $report['total_cogs'], 2) }}</td>
             </tr>
-            <tr style="font-weight: 800; border-top: 2px solid #86efac; color: var(--clr-green);">
+            <tr style="font-weight: 800; border-top: 2px solid #16a34a; color: var(--clr-green);">
                 <td colspan="2">Gross Profit (Revenue - COGS)</td>
                 <td style="text-align: right; font-family: Helvetica, Arial, sans-serif;">KES {{ number_format((float) $report['gross_profit'], 2) }}</td>
             </tr>
@@ -96,7 +96,7 @@
             @empty
                 <tr><td colspan="3" class="muted">No operating expenses recorded in this period.</td></tr>
             @endforelse
-            <tr style="font-weight: 750; border-top: 1px solid #cbd5e1;">
+            <tr style="font-weight: 750; border-top: 1px solid #d4d4d8;">
                 <td colspan="2">Total Operating Expenses</td>
                 <td style="text-align: right; font-family: Helvetica, Arial, sans-serif;">KES {{ number_format((float) $report['total_expenses'], 2) }}</td>
             </tr>

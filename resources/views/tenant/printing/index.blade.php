@@ -45,6 +45,6 @@
     <a href="{{ route('tenant.printing.clients') }}" class="btn btn-secondary">Clients</a>
     <a href="{{ route('tenant.printing.pricing-rules') }}" class="btn btn-secondary">Rate Card</a>
     <a href="{{ route('tenant.printing.reports') }}" class="btn btn-secondary">Reports &amp; Job Board</a>
-    <a href="{{ route('tenant.printing.materials') }}" class="btn btn-secondary">Materials ({{ $lowStockMaterials }} low)</a>
+    <a href="{{ route('tenant.inventory.index') }}" class="btn btn-secondary">Inventory &amp; Materials ({{ $lowStockMaterials }} low)</a>
 </div>
 @endsection

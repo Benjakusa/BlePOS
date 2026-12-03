@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Account;
 use App\Models\CashierShift;
 use App\Models\Category;
+use App\Models\CatalogItem;
 use App\Models\Expense;
 use App\Models\InventoryStock;
 use App\Models\JournalEntry;
@@ -249,6 +250,7 @@ class TenantAccountingAndGeneralLedgerTest extends TestCase
             'tax_type' => 'inclusive',
             'track_stock' => true,
         ]);
+        CatalogItem::create(['tenant_id' => $this->tenantA->id, 'product_id' => $product->id, 'selling_price' => 500, 'tax_rate' => 16, 'tax_type' => 'inclusive', 'is_active' => true]);
 
         InventoryStock::create([
             'tenant_id' => $this->tenantA->id,
@@ -338,6 +340,7 @@ class TenantAccountingAndGeneralLedgerTest extends TestCase
             'tax_type' => 'inclusive',
             'track_stock' => true,
         ]);
+        CatalogItem::create(['tenant_id' => $this->tenantA->id, 'product_id' => $product->id, 'selling_price' => 300, 'tax_rate' => 16, 'tax_type' => 'inclusive', 'is_active' => true]);
 
         InventoryStock::create([
             'tenant_id' => $this->tenantA->id,

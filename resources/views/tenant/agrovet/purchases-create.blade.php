@@ -1,6 +1,7 @@
 @extends('tenant.layout')
 @section('title', 'Receive Agrovet Stock')
 @section('content')
+<div class="industry-dashboard industry-agrovet">
 <div class="card p-4">
     <h2>Receive Stock / Batch</h2>
     <form method="POST" action="{{ route('tenant.agrovet.purchases.store') }}">
@@ -9,7 +10,8 @@
             <label class="form-label">Product</label>
             <select name="product_id" class="form-control" required>
                 @foreach($products as $p)
-                <option value="{{ $p->id }}">{{ $p->name }} ({{ $p->unit_base }})</option>
+                @php($stock = $p->inventoryProduct?->stocks->firstWhere('shop_id', $p->shop_id))
+                <option value="{{ $p->id }}">{{ $p->name }} · {{ number_format((float) ($stock?->quantity ?? 0), 3) }} {{ $p->unit_base }} on hand</option>
                 @endforeach
             </select>
         </div>
@@ -31,5 +33,6 @@
         </div>
         <button type="submit" class="btn btn-primary">Save Stock</button>
     </form>
+</div>
 </div>
 @endsection

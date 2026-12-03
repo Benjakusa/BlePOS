@@ -10,6 +10,12 @@
             <p class="muted" style="margin-top: 2px;">Quantities on hand by product catalog item and shop location</p>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            @if(auth()->user()->hasPermission('inventory.receive'))
+            <a href="{{ route('tenant.inventory.products.create') }}" class="btn btn-primary">
+                <i class="bi bi-plus-lg"></i>
+                <span>Register Inventory Product</span>
+            </a>
+            @endif
             <a href="{{ route('tenant.inventory.receive') }}" class="btn btn-primary">
                 <i class="bi bi-box-arrow-in-down"></i>
                 <span>Receive Stock</span>
@@ -73,7 +79,7 @@
                         @endphp
                         <tr>
                             <td title="{{ $stock->product->name }}">
-                                <a href="{{ route('tenant.products.show', $stock->product) }}" class="text-blue">
+                                <a href="{{ route('tenant.inventory.products.edit', $stock->product) }}" class="text-blue">
                                     <strong>{{ $stock->product->name }}</strong>
                                 </a>
                             </td>
@@ -125,5 +131,37 @@
     <div style="margin-top: 20px;">
         {{ $stocks->links() }}
     </div>
+</div>
+
+<div class="card" style="margin-top:22px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px">
+        <div><h2 class="section-title" style="font-size:18px">Inventory Products</h2><p class="muted">Register and manage product records here. Add selected products to Catalogue when ready for POS.</p></div>
+        <span class="badge badge-info">{{ $cataloguedCount }} in Catalogue · {{ $uncataloguedCount }} not catalogued</span>
+    </div>
+    <form method="GET" action="{{ route('tenant.inventory.index') }}" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:16px">
+        <div style="flex:1;min-width:220px"><x-input type="search" name="q" label="Find Inventory products" :value="request('q')" /></div>
+        <div style="min-width:170px"><x-input type="select" name="catalog_status" label="Catalogue status" :selected="request('catalog_status')"><option value="">All products</option><option value="uncatalogued">Not catalogued</option><option value="catalogued">In Catalogue</option></x-input></div>
+        <button class="btn btn-secondary" type="submit">Filter</button>
+    </form>
+    <div class="table-container"><div class="table-scroll"><table>
+        <thead><tr><th>Product</th><th>SKU</th><th>Category</th><th>Cost</th><th>Sale setup</th><th>Catalogue</th><th>Actions</th></tr></thead>
+        <tbody>
+        @forelse($products as $product)
+            <tr>
+                <td><strong>{{ $product->name }}</strong> <small class="muted">({{ $product->unit_of_measure }})</small></td>
+                <td>{{ $product->sku }}</td><td>{{ $product->category?->name ?? '—' }}</td>
+                <td>KES {{ number_format((float)$product->cost_price, 2) }}</td>
+                <td>{{ $product->catalogItem ? 'KES '.number_format((float)$product->catalogItem->selling_price, 2) : 'Not configured' }}</td>
+                <td>@if($product->catalogItem?->is_active && $product->is_active)<span class="badge badge-success">Available in POS</span>@elseif($product->catalogItem)<span class="badge badge-secondary">Removed / inactive</span>@else<span class="badge badge-warning">Not added</span>@endif</td>
+                <td style="white-space:nowrap"><a class="btn btn-secondary" href="{{ route('tenant.inventory.products.edit', $product) }}">Edit Inventory</a>
+                    @if(!$product->catalogItem && auth()->user()->hasPermission('catalog.products.manage'))<a class="btn btn-ghost" href="{{ route('tenant.products.create', ['product_id' => $product->id]) }}">Add to Catalogue</a>@endif
+                </td>
+            </tr>
+        @empty
+            <tr><td colspan="7" class="muted" style="text-align:center;padding:24px">No products registered in Inventory yet.</td></tr>
+        @endforelse
+        </tbody>
+    </table></div></div>
+    <div style="margin-top:16px">{{ $products->links() }}</div>
 </div>
 @endsection

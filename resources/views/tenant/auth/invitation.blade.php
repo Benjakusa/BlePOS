@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Set up your SangoPOS account</title>
     <style>
-        body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f3f7f5; color: #17251e; font: 16px system-ui, sans-serif; }
+        body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f4f4f5; color: #17251e; font: 16px system-ui, sans-serif; }
         main { width: min(420px, calc(100% - 32px)); padding: 32px; border-radius: 16px; background: #fff; box-shadow: 0 16px 50px #163d2618; }
         label { display: block; margin: 16px 0 6px; font-weight: 600; }
         input { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #cad5ce; border-radius: 8px; }

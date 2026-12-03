@@ -9,9 +9,12 @@ use App\Models\GaragePart;
 use App\Models\GaragePartConsumption;
 use App\Models\GaragePayment;
 use App\Models\GarageVehicle;
+use App\Models\InventoryStock;
+use App\Models\Product;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Services\ShopContext;
+use App\Services\InventoryService;
 use App\Services\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -87,10 +90,16 @@ class GarageModuleTest extends TestCase
     {
         $this->setupTenantAndShop();
         $job = $this->makeJobWithVehicle();
+        $tenant = TenantContext::getTenant();
+        $shop = ShopContext::getShop();
+        $product = Product::create(['tenant_id' => $tenant->id, 'name' => 'Oil Filter', 'sku' => 'OF-001', 'unit_of_measure' => 'piece', 'cost_price' => 500, 'selling_price' => 700, 'track_stock' => true]);
+        InventoryStock::create(['tenant_id' => $tenant->id, 'shop_id' => $shop->id, 'product_id' => $product->id, 'quantity' => 10]);
         $part = GaragePart::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'inventory_product_id' => $product->id,
             'name' => 'Oil Filter',
             'sku' => 'OF-001',
-            'quantity_on_hand' => 10,
             'reorder_level' => 2,
             'cost_price' => 500,
             'selling_price' => 700,
@@ -101,8 +110,8 @@ class GarageModuleTest extends TestCase
             'quantity_used' => 2,
             'consumed_at' => now(),
         ]);
-        $part->decrement('quantity_on_hand', 2);
-        $this->assertEquals(8, (int) $part->fresh()->quantity_on_hand);
+        app(InventoryService::class)->adjustStock($product, $shop, -2, 'internal_use', null, 'Consumed for garage job');
+        $this->assertEquals(8, app(InventoryService::class)->getStock($product, $shop));
     }
 
     public function test_partial_payments_accumulate(): void
@@ -189,10 +198,12 @@ class GarageModuleTest extends TestCase
 
         TenantContext::setTenant($t);
         ShopContext::setShop($sA);
-        $p1 = GaragePart::create(['name' => 'BranchA Part', 'quantity_on_hand' => 5, 'reorder_level' => 1, 'cost_price' => 100, 'selling_price' => 150]);
+        $productA = Product::create(['tenant_id' => $t->id, 'name' => 'BranchA Part', 'sku' => 'BR-A', 'cost_price' => 100, 'selling_price' => 150, 'track_stock' => true]);
+        $p1 = GaragePart::create(['tenant_id' => $t->id, 'shop_id' => $sA->id, 'inventory_product_id' => $productA->id, 'name' => 'BranchA Part', 'reorder_level' => 1, 'cost_price' => 100, 'selling_price' => 150]);
 
         ShopContext::setShop($sB);
-        $p2 = GaragePart::create(['name' => 'BranchB Part', 'quantity_on_hand' => 3, 'reorder_level' => 1, 'cost_price' => 200, 'selling_price' => 300]);
+        $productB = Product::create(['tenant_id' => $t->id, 'name' => 'BranchB Part', 'sku' => 'BR-B', 'cost_price' => 200, 'selling_price' => 300, 'track_stock' => true]);
+        $p2 = GaragePart::create(['tenant_id' => $t->id, 'shop_id' => $sB->id, 'inventory_product_id' => $productB->id, 'name' => 'BranchB Part', 'reorder_level' => 1, 'cost_price' => 200, 'selling_price' => 300]);
 
         ShopContext::setShop($sA);
         $ids = GaragePart::pluck('id')->toArray();

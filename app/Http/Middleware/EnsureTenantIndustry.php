@@ -12,10 +12,12 @@ class EnsureTenantIndustry
     /**
      * @param  Closure(Request): (Response)  $next
      */
-    public function handle(Request $request, Closure $next, string $industries): Response
+    public function handle(Request $request, Closure $next, string ...$industries): Response
     {
         $tenant = TenantContext::getTenant();
-        $allowed = explode(',', $industries);
+        $allowed = collect($industries)
+            ->flatMap(fn (string $industry): array => explode(',', $industry))
+            ->all();
 
         abort_unless($tenant && in_array($tenant->industry, $allowed, true), Response::HTTP_NOT_FOUND);
 

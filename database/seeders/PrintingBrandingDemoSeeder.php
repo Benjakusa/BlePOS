@@ -8,10 +8,10 @@ use App\Models\InventoryStock;
 use App\Models\Plan;
 use App\Models\PrintJob;
 use App\Models\PrintJobItem;
-use App\Models\PrintMaterial;
 use App\Models\PrintPayment;
 use App\Models\PrintQuote;
 use App\Models\Product;
+use App\Models\CatalogItem;
 use App\Models\Register;
 use App\Models\Shop;
 use App\Models\Subscription;
@@ -21,7 +21,6 @@ use App\Models\TenantRole;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\ModuleService;
-use App\Services\Printing\PrintMaterialCatalogue;
 use App\Services\ShopContext;
 use App\Services\TenantContext;
 use App\Services\TenantRoleTemplateService;
@@ -173,7 +172,6 @@ class PrintingBrandingDemoSeeder extends Seeder
             }
 
             $this->seedCatalog($tenant, $shop);
-            app(PrintMaterialCatalogue::class)->seedForShop($tenant->id, $shop->id);
             $this->seedMaterialsAndJobs($tenant, $shop);
         } finally {
             TenantContext::clear();
@@ -220,6 +218,10 @@ class PrintingBrandingDemoSeeder extends Seeder
                     'is_active' => true,
                 ],
             );
+            CatalogItem::withoutGlobalScopes()->updateOrCreate(
+                ['tenant_id' => $tenant->id, 'product_id' => $product->id],
+                ['category_id' => $categoryModels[$item['category']]->id, 'selling_price' => $item['price'], 'tax_rate' => 16, 'tax_type' => 'inclusive', 'is_active' => true],
+            );
             InventoryStock::query()->updateOrCreate(
                 ['tenant_id' => $tenant->id, 'shop_id' => $shop->id, 'product_id' => $product->id],
                 ['quantity' => $item['stock'], 'reserved_quantity' => 0],
@@ -229,23 +231,6 @@ class PrintingBrandingDemoSeeder extends Seeder
 
     private function seedMaterialsAndJobs(Tenant $tenant, Shop $shop): void
     {
-        foreach ([
-            ['name' => 'Matte self-adhesive vinyl', 'unit' => 'metre', 'quantity' => 180, 'reorder' => 25, 'cost' => 420],
-            ['name' => '3 mm PVC foam board', 'unit' => 'sheet', 'quantity' => 45, 'reorder' => 8, 'cost' => 1450],
-            ['name' => 'A3 300 gsm art card', 'unit' => 'sheet', 'quantity' => 600, 'reorder' => 100, 'cost' => 22],
-            ['name' => 'Eco-solvent ink set', 'unit' => 'litre', 'quantity' => 12, 'reorder' => 3, 'cost' => 6900],
-        ] as $material) {
-            PrintMaterial::query()->updateOrCreate(
-                ['tenant_id' => $tenant->id, 'shop_id' => $shop->id, 'name' => $material['name']],
-                [
-                    'unit' => $material['unit'],
-                    'quantity_on_hand' => $material['quantity'],
-                    'reorder_level' => $material['reorder'],
-                    'cost_per_unit' => $material['cost'],
-                ],
-            );
-        }
-
         $jobs = [
             [
                 'title' => 'Northstar Coffee - Brand Launch Kit',

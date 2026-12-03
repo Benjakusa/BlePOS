@@ -72,7 +72,7 @@
         <h2 class="section-title">Tracking history</h2>
         <ol style="list-style:none;padding:0;margin:18px 0 0;">
             @forelse($parcel->events as $event)
-                <li style="position:relative;padding:0 0 18px 24px;border-left:2px solid var(--clr-border, #d7dee7);margin-left:6px;">
+                <li style="position:relative;padding:0 0 18px 24px;border-left:2px solid var(--clr-border, #d4d4d8);margin-left:6px;">
                     <span style="position:absolute;left:-7px;top:3px;width:12px;height:12px;border-radius:50%;background:var(--clr-blue, #2563eb);"></span>
                     <strong>{{ ucfirst(str_replace('_', ' ', $event->event_type)) }}</strong>
                     <div class="muted">{{ $event->office?->name ?? 'Office' }} · {{ $event->actor?->name ?? 'Staff' }}</div>

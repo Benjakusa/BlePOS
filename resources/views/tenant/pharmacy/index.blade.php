@@ -4,9 +4,10 @@
 <div class="page-header"><h1>Pharmacy Operations</h1><p class="muted">Batch stock, expiry control, prescriptions, and dispensing history.</p></div>
 @if(session('status'))<div class="alert alert-success">{{ session('status') }}</div>@endif
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-    @if(auth()->user()->hasPermission('inventory.receive'))<section class="panel"><h2>Record medicine batch</h2><form method="post" action="{{ route('tenant.pharmacy.batches.store') }}">@csrf
+    @if(auth()->user()->hasPermission('inventory.receive'))<section class="panel"><h2>Record medicine batch</h2><p class="muted">For a new delivery, choose “New receipt” so Inventory increases once. If stock was already received through Inventory, link its actual batch without adding the quantity again.</p><form method="post" action="{{ route('tenant.pharmacy.batches.store') }}">@csrf
         <label>Shop<select name="shop_id" required>@foreach($shops as $shop)<option value="{{ $shop->id }}">{{ $shop->name }}</option>@endforeach</select></label>
         <label>Product<select name="product_id" required>@foreach($products as $product)<option value="{{ $product->id }}">{{ $product->name }}</option>@endforeach</select></label>
+        <label>Stock action<select name="stock_mode" required><option value="new_receipt">New receipt (add batch quantity to Inventory)</option><option value="existing_inventory">Existing Inventory stock (link batch without adding stock)</option></select></label>
         <label>Batch number<input name="batch_number" required></label><label>Expiry date<input type="date" name="expiry_date" required></label>
         <label>Manufactured date<input type="date" name="manufacturing_date"></label><label>Supplier<input name="supplier_name"></label>
         <label>Quantity<input type="number" step="0.0001" min="0.0001" name="initial_quantity" required></label><label>Unit cost<input type="number" step="0.01" min="0" name="unit_cost"></label><button>Record batch</button>

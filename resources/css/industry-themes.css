@@ -1,0 +1,316 @@
+/* Tenant industry palettes. Each group contains the four approved base colours. */
+:root[data-industry] {
+  --clr-bg: #f4f4f5;
+  --clr-surface: #FFFFFF;
+  --clr-text: #15191F;
+  --clr-muted: #626B78;
+  --industry-primary-hover: color-mix(in srgb, var(--industry-primary) 84%, #000000);
+  --industry-secondary-hover: color-mix(in srgb, var(--industry-secondary) 84%, #000000);
+  --industry-focus-ring: var(--industry-primary);
+  --industry-chart-1: var(--industry-primary);
+  --industry-chart-2: var(--industry-secondary);
+  --industry-chart-3: var(--industry-supporting);
+  --industry-chart-4: var(--industry-highlight);
+  --industry-chart-colors: var(--industry-chart-1), var(--industry-chart-2), var(--industry-chart-3), var(--industry-chart-4);
+  --clr-green: var(--industry-primary);
+  --clr-green-hover: var(--industry-primary-hover);
+  --clr-green-active: var(--industry-primary-hover);
+  --clr-blue: var(--industry-secondary);
+  --clr-blue-hover: var(--industry-secondary-hover);
+}
+:root[data-industry][data-theme="dark"] {
+  --clr-bg: #101419;
+  --clr-surface: #1B222B;
+  --clr-text: #FFFFFF;
+  --clr-muted: #AAB3BE;
+  --clr-grey-tint: #252D37;
+  --clr-header-tint: #252D37;
+  --clr-sidebar-bg: #171D25;
+  --clr-border: #38414C;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-industry]:not([data-theme="light"]) {
+    --clr-bg: #101419;
+    --clr-surface: #1B222B;
+    --clr-text: #FFFFFF;
+    --clr-muted: #AAB3BE;
+    --clr-grey-tint: #252D37;
+    --clr-header-tint: #252D37;
+    --clr-sidebar-bg: #171D25;
+    --clr-border: #38414C;
+  }
+}
+
+:root[data-industry="agrovet"] {
+  --industry-primary: #8CC900;
+  --industry-secondary: #E3A000;
+  --industry-supporting: #176B3A;
+  --industry-highlight: #B94D00;
+  --industry-primary-foreground: #15191F;
+  --industry-secondary-foreground: #15191F;
+}
+:root[data-industry="auto-garage"] {
+  --industry-primary: #FF5A1F;
+  --industry-secondary: #273746;
+  --industry-supporting: #00A6C8;
+  --industry-highlight: #D6A600;
+  --industry-primary-foreground: #15191F;
+  --industry-secondary-foreground: #FFFFFF;
+}
+:root[data-industry="car-hire-fleet"] {
+  --industry-primary: #00A8E8;
+  --industry-secondary: #183A63;
+  --industry-supporting: #F28C00;
+  --industry-highlight: #63B82E;
+  --industry-primary-foreground: #15191F;
+  --industry-secondary-foreground: #FFFFFF;
+}
+:root[data-industry="fuel-station"] {
+  --industry-primary: #F00028;
+  --industry-secondary: #0047AB;
+  --industry-supporting: #FFB000;
+  --industry-highlight: #00A66C;
+  --industry-primary-foreground: #FFFFFF;
+  --industry-secondary-foreground: #FFFFFF;
+}
+:root[data-industry="general_retail"] {
+  --industry-primary: #E85D04;
+  --industry-secondary: #5B8C00;
+  --industry-supporting: #007C91;
+  --industry-highlight: #F4B400;
+  --industry-primary-foreground: #15191F;
+  --industry-secondary-foreground: #15191F;
+}
+:root[data-industry="gym-fitness"] {
+  --industry-primary: #D50000;
+  --industry-secondary: #00BFA5;
+  --industry-supporting: #FF9100;
+  --industry-highlight: #4B73FF;
+  --industry-primary-foreground: #FFFFFF;
+  --industry-secondary-foreground: #15191F;
+}
+:root[data-industry="hotel"] {
+  --industry-primary: #B8860B;
+  --industry-secondary: #006D77;
+  --industry-supporting: #3155A4;
+  --industry-highlight: #D65A31;
+  --industry-primary-foreground: #15191F;
+  --industry-secondary-foreground: #FFFFFF;
+}
+:root[data-industry="parcel-delivery"] {
+  --industry-primary: #00A878;
+  --industry-secondary: #E4572E;
+  --industry-supporting: #2255A4;
+  --industry-highlight: #F4C430;
+  --industry-primary-foreground: #15191F;
+  --industry-secondary-foreground: #15191F;
+}
+:root[data-industry="pharmacy"] {
+  --industry-primary: #00A6A6;
+  --industry-secondary: #2455C3;
+  --industry-supporting: #A2CC00;
+  --industry-highlight: #F05A28;
+  --industry-primary-foreground: #15191F;
+  --industry-secondary-foreground: #FFFFFF;
+}
+:root[data-industry="printing-branding"] {
+  --industry-primary: #F06A00;
+  --industry-secondary: #008C95;
+  --industry-supporting: #3B5BA9;
+  --industry-highlight: #C5A000;
+  --industry-primary-foreground: #15191F;
+  --industry-secondary-foreground: #FFFFFF;
+}
+:root[data-industry="restaurant"] {
+  --industry-primary: #D9480F;
+  --industry-secondary: #8B0000;
+  --industry-supporting: #E5A000;
+  --industry-highlight: #3C8D40;
+  --industry-primary-foreground: #FFFFFF;
+  --industry-secondary-foreground: #FFFFFF;
+}
+:root[data-industry="retail"] {
+  --industry-primary: #00A650;
+  --industry-secondary: #F2C500;
+  --industry-supporting: #0072CE;
+  --industry-highlight: #E94B35;
+  --industry-primary-foreground: #15191F;
+  --industry-secondary-foreground: #15191F;
+}
+:root[data-industry="salon"] {
+  --industry-primary: #007F86;
+  --industry-secondary: #D68B00;
+  --industry-supporting: #3E6B36;
+  --industry-highlight: #E45B27;
+  --industry-primary-foreground: #FFFFFF;
+  --industry-secondary-foreground: #15191F;
+}
+:root[data-industry="wholesale"] {
+  --industry-primary: #164E9B;
+  --industry-secondary: #D97706;
+  --industry-supporting: #008C72;
+  --industry-highlight: #C5A900;
+  --industry-primary-foreground: #FFFFFF;
+  --industry-secondary-foreground: #15191F;
+}
+
+/* Map older tenant values to the nearest registered theme without altering stored slugs. */
+:root[data-industry="general"] { --industry-primary: #E85D04; --industry-secondary: #5B8C00; --industry-supporting: #007C91; --industry-highlight: #F4B400; --industry-primary-foreground: #15191F; --industry-secondary-foreground: #15191F; }
+:root[data-industry="bar"] { --industry-primary: #D9480F; --industry-secondary: #8B0000; --industry-supporting: #E5A000; --industry-highlight: #3C8D40; --industry-primary-foreground: #FFFFFF; --industry-secondary-foreground: #FFFFFF; }
+:root[data-industry="gym"] { --industry-primary: #D50000; --industry-secondary: #00BFA5; --industry-supporting: #FF9100; --industry-highlight: #4B73FF; --industry-primary-foreground: #FFFFFF; --industry-secondary-foreground: #15191F; }
+:root[data-industry="fleet"] { --industry-primary: #00A8E8; --industry-secondary: #183A63; --industry-supporting: #F28C00; --industry-highlight: #63B82E; --industry-primary-foreground: #15191F; --industry-secondary-foreground: #FFFFFF; }
+:root[data-industry="garage"] { --industry-primary: #FF5A1F; --industry-secondary: #273746; --industry-supporting: #00A6C8; --industry-highlight: #D6A600; --industry-primary-foreground: #15191F; --industry-secondary-foreground: #FFFFFF; }
+:root[data-industry="courier"] { --industry-primary: #00A878; --industry-secondary: #E4572E; --industry-supporting: #2255A4; --industry-highlight: #F4C430; --industry-primary-foreground: #15191F; --industry-secondary-foreground: #15191F; }
+:root[data-industry="printing"] { --industry-primary: #F06A00; --industry-secondary: #008C95; --industry-supporting: #3B5BA9; --industry-highlight: #C5A000; --industry-primary-foreground: #15191F; --industry-secondary-foreground: #FFFFFF; }
+/* Legacy retail subtype values use the registered retail palette. */
+:root[data-industry="supermarket"],
+:root[data-industry="hardware"],
+:root[data-industry="electronics"],
+:root[data-industry="boutique"] { --industry-primary: #00A650; --industry-secondary: #F2C500; --industry-supporting: #0072CE; --industry-highlight: #E94B35; --industry-primary-foreground: #15191F; --industry-secondary-foreground: #15191F; }
+
+/* Existing dashboard visualizations expose series by semantic slot. */
+.legend-dot.sales, .bar.sales { background-color: var(--industry-chart-1, var(--clr-green)); }
+.legend-dot.expenses, .bar.expenses { background-color: var(--industry-chart-2, var(--clr-blue)); }
+.stat-icon.blue { color: var(--industry-supporting, var(--clr-blue)); }
+.stat-icon.red { color: var(--industry-highlight, var(--clr-red)); }
+.industry-supporting { color: var(--industry-supporting); }
+.industry-highlight { color: var(--industry-highlight); }
+.industry-chart-supporting { color: var(--industry-chart-3, var(--clr-green)); }
+.industry-chart-highlight { color: var(--industry-chart-4, var(--clr-blue)); }
+:root[data-industry] :focus-visible { outline-color: var(--industry-focus-ring); }
+
+/* Theme shared controls and status accents throughout every tenant module. */
+html[data-industry] .sidebar-nav .nav-link.active { color: var(--industry-primary) !important; border-left-color: var(--industry-primary) !important; }
+html[data-industry] .sidebar-nav .nav-link.active i { color: var(--industry-primary) !important; }
+html[data-industry] .text-green,
+html[data-industry] .text-success,
+html[data-industry] .badge-success,
+html[data-industry] .badge.success { color: var(--industry-supporting) !important; }
+html[data-industry] .text-blue,
+html[data-industry] .text-info,
+html[data-industry] .badge-info,
+html[data-industry] .badge.info { color: var(--industry-secondary) !important; }
+html[data-industry] .text-red,
+html[data-industry] .text-danger,
+html[data-industry] .badge-danger,
+html[data-industry] .badge.danger,
+html[data-industry] .text-warning,
+html[data-industry] .badge-warning,
+html[data-industry] .badge.warning { color: var(--industry-highlight) !important; }
+html[data-industry] .btn-outline-primary,
+html[data-industry] .btn-outline-secondary { color: var(--industry-secondary) !important; border-color: var(--industry-secondary) !important; }
+
+/* Keep all dashboard emphasis inside the tenant's four-color palette. */
+html[data-industry] .industry-dashboard .btn:not(.btn-secondary):not(.btn-danger):not(.btn-ghost):not(.btn-icon):not(.secondary) {
+  background-color: var(--industry-primary) !important;
+  color: var(--industry-primary-foreground) !important;
+}
+html[data-industry] .industry-dashboard .btn:not(.btn-secondary):not(.btn-danger):not(.btn-ghost):not(.btn-icon):not(.secondary):hover {
+  background-color: var(--industry-primary-hover) !important;
+  color: var(--industry-primary-foreground) !important;
+}
+.industry-dashboard .nav-link.active,
+.industry-dashboard .nav-link.active i { color: var(--industry-primary) !important; }
+.industry-dashboard .stat-icon.blue { color: var(--industry-supporting) !important; }
+.industry-dashboard .stat-icon.red { color: var(--industry-highlight) !important; }
+.industry-dashboard .text-red,
+.industry-dashboard .alert-danger,
+.industry-dashboard .error,
+.industry-dashboard .badge-danger,
+.industry-dashboard .badge.danger { color: var(--industry-highlight) !important; }
+.industry-dashboard .text-warning,
+.industry-dashboard .badge-warning,
+.industry-dashboard .badge.warning { color: var(--industry-highlight) !important; }
+.industry-dashboard .text-green,
+.industry-dashboard .badge-success,
+.industry-dashboard .badge.success,
+.industry-dashboard .alert-success { color: var(--industry-supporting) !important; }
+.industry-dashboard .badge-info,
+.industry-dashboard .badge.info,
+.industry-dashboard .alert-info,
+.industry-dashboard .notice { color: var(--industry-secondary) !important; }
+.industry-dashboard .alert-success,
+.industry-dashboard .alert-danger,
+.industry-dashboard .error,
+.industry-dashboard .alert-warning,
+.industry-dashboard .alert-info,
+.industry-dashboard .notice {
+  background: var(--clr-surface) !important;
+  border: 0 !important;
+  border-left: 4px solid currentColor !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+.industry-dashboard .stat-trend.down { color: var(--industry-highlight); }
+
+/* Agrovet screens use only the approved Agrovet palette for status and actions. */
+.industry-agrovet .card-header { border-bottom: 2px solid var(--industry-primary); }
+.industry-agrovet .text-danger,
+.industry-agrovet .badge-danger,
+.industry-agrovet .badge-warning,
+.industry-agrovet .badge.danger,
+.industry-agrovet .badge.warning { color: var(--industry-highlight) !important; }
+.industry-agrovet .text-success,
+.industry-agrovet .badge-success,
+.industry-agrovet .badge.success { color: var(--industry-supporting) !important; }
+.industry-agrovet .text-info,
+.industry-agrovet .badge-info,
+.industry-agrovet .badge.info { color: var(--industry-secondary) !important; }
+.industry-agrovet .btn-secondary,
+.industry-agrovet .btn-outline-secondary { color: var(--industry-secondary) !important; }
+.industry-agrovet .btn-danger { background-color: var(--industry-highlight) !important; color: #FFFFFF !important; }
+
+/* Gym-specific Bootstrap utility colors were bypassing the gym palette. */
+html[data-industry="gym-fitness"] .text-primary,
+html[data-industry="gym"] .text-primary { color: var(--industry-primary) !important; }
+html[data-industry="gym-fitness"] .text-success,
+html[data-industry="gym"] .text-success,
+html[data-industry="gym-fitness"] .badge-success,
+html[data-industry="gym"] .badge-success { color: var(--industry-supporting) !important; }
+html[data-industry="gym-fitness"] .text-info,
+html[data-industry="gym"] .text-info,
+html[data-industry="gym-fitness"] .badge-info,
+html[data-industry="gym"] .badge-info { color: var(--industry-secondary) !important; }
+html[data-industry="gym-fitness"] .text-warning,
+html[data-industry="gym"] .text-warning,
+html[data-industry="gym-fitness"] .badge-warning,
+html[data-industry="gym"] .badge-warning { color: var(--industry-highlight) !important; }
+html[data-industry="gym-fitness"] .text-danger,
+html[data-industry="gym"] .text-danger,
+html[data-industry="gym-fitness"] .badge-danger,
+html[data-industry="gym"] .badge-danger { color: var(--industry-primary) !important; }
+html[data-industry="gym-fitness"] .bg-success,
+html[data-industry="gym"] .bg-success { background-color: var(--industry-supporting) !important; color: var(--industry-primary-foreground) !important; }
+html[data-industry="gym-fitness"] .bg-info,
+html[data-industry="gym"] .bg-info { background-color: var(--industry-secondary) !important; color: var(--industry-secondary-foreground) !important; }
+html[data-industry="gym-fitness"] .bg-warning,
+html[data-industry="gym"] .bg-warning { background-color: var(--industry-highlight) !important; color: var(--industry-primary-foreground) !important; }
+html[data-industry="gym-fitness"] .bg-danger,
+html[data-industry="gym"] .bg-danger { background-color: var(--industry-primary) !important; color: var(--industry-primary-foreground) !important; }
+html[data-industry="gym-fitness"] .alert-success,
+html[data-industry="gym"] .alert-success { color: var(--industry-supporting) !important; }
+html[data-industry="gym-fitness"] .alert-info,
+html[data-industry="gym"] .alert-info { color: var(--industry-secondary) !important; }
+html[data-industry="gym-fitness"] .alert-warning,
+html[data-industry="gym"] .alert-warning { color: var(--industry-highlight) !important; }
+html[data-industry="gym-fitness"] .alert-danger,
+html[data-industry="gym"] .alert-danger { color: var(--industry-primary) !important; }
+html[data-industry="gym-fitness"] .alert-success,
+html[data-industry="gym"] .alert-success,
+html[data-industry="gym-fitness"] .alert-info,
+html[data-industry="gym"] .alert-info,
+html[data-industry="gym-fitness"] .alert-warning,
+html[data-industry="gym"] .alert-warning,
+html[data-industry="gym-fitness"] .alert-danger,
+html[data-industry="gym"] .alert-danger {
+  background: var(--clr-surface) !important;
+  border: 0 !important;
+  border-left: 4px solid currentColor !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+html[data-industry="gym-fitness"] .btn-danger,
+html[data-industry="gym"] .btn-danger { color: var(--industry-primary) !important; }
+html[data-industry="gym-fitness"] .btn-danger:hover,
+html[data-industry="gym"] .btn-danger:hover {
+  background: var(--industry-primary) !important;
+  color: var(--industry-primary-foreground) !important;
+}

@@ -2,8 +2,17 @@
 
 @section('title', 'Platform Invoices')
 
+@push('styles')
+<style>
+    .platform-invoices-panel{min-width:0;max-width:100%;overflow:hidden}
+    .platform-invoices-table-scroll{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .platform-invoices-table{min-width:900px}
+    @media(max-width:700px){.platform-invoices-header{align-items:flex-start}.platform-invoices-header>div:last-child{width:100%}.platform-invoices-header .btn{flex:1}}
+</style>
+@endpush
+
 @section('content')
-<header>
+<header class="platform-invoices-header">
     <div>
         <h1>Platform Invoices & Billing</h1>
         <div class="muted">Platform subscription billing, invoice lifecycle, tax calculation, and collections</div>
@@ -43,8 +52,9 @@
     </div>
 </div>
 
-<div class="panel" style="max-width: 100%;">
-    <table style="width: 100%; border-collapse: collapse;">
+<div class="panel platform-invoices-panel">
+    <div class="platform-invoices-table-scroll" role="region" aria-label="Invoices table" tabindex="0">
+    <table class="platform-invoices-table" style="width: 100%; border-collapse: collapse;">
         <thead>
             <tr>
                 <th style="text-align: left;">Invoice #</th>
@@ -86,6 +96,7 @@
             @endforelse
         </tbody>
     </table>
+    </div>
 
     <div style="margin-top: 16px;">
         {{ $invoices->links() }}

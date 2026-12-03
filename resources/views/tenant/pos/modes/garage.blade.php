@@ -1,7 +1,7 @@
 <div style="display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; height: calc(100dvh - 180px); min-height: 600px;">
     {{-- Left: Auto Garage Counter Intake --}}
     <div class="card" style="padding: 20px; overflow-y: auto; display: flex; flex-direction: column;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border-color, #e2e8f0);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border-color, #e4e4e7);">
             <div>
                 <h2 style="font-size: 1.15rem; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
                     <i class="bi bi-tools" style="color: #ea580c;"></i> Auto Garage Service Counter

@@ -95,7 +95,7 @@
     <section class="panel" style="margin-top:18px">
         <h2>Pending invitations</h2>
         @forelse($invitations as $invitation)
-            <div style="border-top:1px solid #dce5df;padding:12px 0">
+            <div style="border-top:1px solid #e4e4e7;padding:12px 0">
                 <p>{{ $invitation->email }} · {{ $invitation->role->name }} · expires {{ $invitation->expires_at->toDayDateTimeString() }}</p>
                 @if(auth('platform')->user()->hasPermission('platform.security.users.invite'))
                     <form method="post" action="{{ route('platform.users.invitations.resend', $invitation) }}" style="display:flex;gap:8px;margin-bottom:8px">

@@ -55,7 +55,7 @@
     <div class="card" style="padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
         <div>
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
-                <div style="width: 36px; height: 36px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm); color: #3b82f6; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                <div style="width: 36px; height: 36px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm); color: var(--industry-primary); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
                     <i class="bi bi-receipt"></i>
                 </div>
                 <div>
@@ -77,7 +77,7 @@
     <div class="card" style="padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
         <div>
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
-                <div style="width: 36px; height: 36px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm); color: #10b981; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                <div style="width: 36px; height: 36px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm); color: var(--industry-supporting); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
                     <i class="bi bi-clock-history"></i>
                 </div>
                 <div>
@@ -100,7 +100,7 @@
     <div class="card" style="padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
         <div>
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
-                <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(245, 158, 11, 0.1); color: #f59e0b; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                <div style="width: 36px; height: 36px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm); color: var(--industry-highlight); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
                     <i class="bi bi-boxes"></i>
                 </div>
                 <div>
@@ -123,7 +123,7 @@
     <div class="card" style="padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
         <div>
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
-                <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(139, 92, 246, 0.1); color: #8b5cf6; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                <div style="width: 36px; height: 36px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm); color: var(--industry-supporting); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
                     <i class="bi bi-tags"></i>
                 </div>
                 <div>
@@ -150,7 +150,7 @@
     <div class="card" style="padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
         <div>
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
-                <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(236, 72, 153, 0.1); color: #ec4899; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                <div style="width: 36px; height: 36px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm); color: var(--industry-highlight); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
                     <i class="bi bi-box-seam"></i>
                 </div>
                 <div>
@@ -173,7 +173,7 @@
     <div class="card" style="padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
         <div>
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
-                <div style="width: 36px; height: 36px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm); color: #0ea5e9; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                <div style="width: 36px; height: 36px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm); color: var(--industry-secondary); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
                     <i class="bi bi-activity"></i>
                 </div>
                 <div>
@@ -196,7 +196,7 @@
     <div class="card" style="padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
         <div>
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
-                <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(99, 102, 241, 0.1); color: #6366f1; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                <div style="width: 36px; height: 36px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm); color: var(--industry-secondary); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
                     <i class="bi bi-car-front"></i>
                 </div>
                 <div>
@@ -219,7 +219,7 @@
     <div class="card" style="padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
         <div>
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
-                <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(234, 88, 12, 0.1); color: #ea580c; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                <div style="width: 36px; height: 36px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm); color: var(--industry-highlight); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
                     <i class="bi bi-tools"></i>
                 </div>
                 <div>

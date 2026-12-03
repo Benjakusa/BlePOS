@@ -13,14 +13,12 @@ use App\Models\MpesaTransaction;
 use App\Models\PrintDesignRate;
 use App\Models\PrintJob;
 use App\Models\PrintJobItem;
-use App\Models\PrintMaterial;
 use App\Models\PrintPricingRule;
 use App\Models\Product;
 use App\Services\Printing\Exceptions\PricingRuleNotFoundException;
 use App\Services\Printing\Exceptions\PrintJobTransitionException;
 use App\Services\Printing\PrintJobPaymentService;
 use App\Services\Printing\PrintJobService;
-use App\Services\Printing\PrintMaterialCatalogue;
 use App\Services\Printing\PrintPricingService;
 use App\Services\Printing\PrintReportingService;
 use App\Services\ShopContext;
@@ -54,7 +52,11 @@ class PrintingController extends Controller
                 ->whereNotNull('deadline_at')
                 ->where('deadline_at', '<', now())
                 ->count(),
-            'lowStockMaterials' => PrintMaterial::whereRaw('quantity_on_hand <= reorder_level')->count(),
+            'lowStockMaterials' => Product::query()
+                ->where('track_stock', true)
+                ->where('reorder_level', '>', 0)
+                ->whereHas('stocks', fn ($query) => $query->whereColumn('quantity', '<=', 'products.reorder_level'))
+                ->count(),
         ]);
     }
 
@@ -630,72 +632,9 @@ class PrintingController extends Controller
         ]);
     }
 
-    // Legacy Print Materials inventory views
-    public function materials(Request $request, PrintMaterialCatalogue $catalogue): View
+    public function materials(): RedirectResponse
     {
-        $tenantId = (int) TenantContext::getTenant()->id;
-        $shopId = ShopContext::getShopId();
-        if ($shopId !== null) {
-            $catalogue->seedForShop($tenantId, (int) $shopId);
-        }
-
-        return view('tenant.printing.materials', [
-            'materials' => PrintMaterial::paginate(20),
-            'isOwner' => $request->user()?->isTenantOwner() ?? false,
-        ]);
-    }
-
-    public function createMaterial(Request $request): View
-    {
-        $this->assertTenantOwner($request);
-
-        return view('tenant.printing.materials-create');
-    }
-
-    public function storeMaterial(Request $r): RedirectResponse
-    {
-        $this->assertTenantOwner($r);
-        $data = $r->validate([
-            'name' => ['required', 'string', 'max:255', Rule::unique('print_materials', 'name')->where(fn ($query) => $query
-                ->where('tenant_id', TenantContext::getTenant()->id)
-                ->where('shop_id', ShopContext::getShopId())
-                ->whereNull('deleted_at'))],
-            'unit' => 'required|string|max:50',
-            'quantity_on_hand' => 'required|numeric|min:0',
-            'reorder_level' => 'required|numeric|min:0',
-            'cost_per_unit' => 'required|numeric|min:0',
-        ]);
-        PrintMaterial::create($data);
-
-        return redirect()->route('tenant.printing.materials')->with('success', 'Material added.');
-    }
-
-    public function updateMaterial(Request $r, PrintMaterial $material): RedirectResponse
-    {
-        $this->assertTenantOwner($r);
-        abort_unless((int) $material->tenant_id === (int) TenantContext::getTenant()->id, 404);
-        $data = $r->validate([
-            'name' => ['required', 'string', 'max:255', Rule::unique('print_materials', 'name')->where(fn ($query) => $query
-                ->where('tenant_id', $material->tenant_id)
-                ->where('shop_id', $material->shop_id)
-                ->whereNull('deleted_at')->where('id', '!=', $material->id))],
-            'unit' => 'required|string|max:50',
-            'quantity_on_hand' => 'required|numeric|min:0',
-            'reorder_level' => 'required|numeric|min:0',
-            'cost_per_unit' => 'required|numeric|min:0',
-        ]);
-        $material->update($data);
-
-        return back()->with('success', "Material '{$material->name}' updated.");
-    }
-
-    public function deleteMaterial(Request $request, PrintMaterial $material): RedirectResponse
-    {
-        $this->assertTenantOwner($request);
-        abort_unless((int) $material->tenant_id === (int) TenantContext::getTenant()->id, 404);
-        $material->delete();
-
-        return back()->with('success', "Material '{$material->name}' deleted.");
+        return redirect()->route('tenant.inventory.index');
     }
 
     private function authorizeTenantJob(PrintJob $job): void

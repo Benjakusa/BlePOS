@@ -47,7 +47,7 @@
 <div class="card" style="padding: 0; overflow: hidden;">
     <table class="data-table" style="width: 100%; border-collapse: collapse;">
         <thead>
-            <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 12px; text-transform: uppercase; color: #64748b; letter-spacing: 0.05em;">
+            <tr style="background: #f4f4f5; border-bottom: 1px solid #e4e4e7; text-align: left; font-size: 12px; text-transform: uppercase; color: #64748b; letter-spacing: 0.05em;">
                 <th style="padding: 12px 18px;">Staff Member</th>
                 <th style="padding: 12px 18px;">Contact</th>
                 <th style="padding: 12px 18px;">Assigned Role(s)</th>
@@ -58,10 +58,10 @@
         </thead>
         <tbody>
             @forelse($users as $user)
-                <tr style="border-bottom: 1px solid #f1f5f9; font-size: 13px;">
+                <tr style="border-bottom: 1px solid #f4f4f5; font-size: 13px;">
                     <td style="padding: 14px 18px;">
                         <div style="display: flex; align-items: center; gap: 10px;">
-                            <div style="width: 32px; height: 32px; border-radius: 50%; background: #eaedf2; display: flex; align-items: center; justify-content: center; font-weight: 600; color: #1e293b;">
+                            <div style="width: 32px; height: 32px; border-radius: 50%; background: #e4e4e7; display: flex; align-items: center; justify-content: center; font-weight: 600; color: #1e293b;">
                                 {{ strtoupper(substr($user->name, 0, 1)) }}
                             </div>
                             <div>
@@ -99,7 +99,7 @@
                             </span>
                         @else
                             <span style="display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #94a3b8; font-weight: 500;">
-                                <span style="width: 6px; height: 6px; border-radius: 50%; background: #cbd5e1;"></span> Inactive
+                                <span style="width: 6px; height: 6px; border-radius: 50%; background: #d4d4d8;"></span> Inactive
                             </span>
                         @endif
                     </td>

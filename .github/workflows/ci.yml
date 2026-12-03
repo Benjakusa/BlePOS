@@ -73,6 +73,19 @@ jobs:
       - run: touch database/database.sqlite
         if: matrix.db_connection == 'sqlite'
       - run: php artisan migrate:fresh --seed --force
+      - name: Check application liveness and readiness
+        run: |
+          php artisan serve --host=127.0.0.1 --port=8000 > /tmp/blepos-health-check.log 2>&1 &
+          BLEPOS_SERVER_PID=$!
+          trap 'kill "$BLEPOS_SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/api/health/live >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:8000/api/health/live
+          curl --fail --silent http://127.0.0.1:8000/api/health/ready
       - run: php artisan test --compact --coverage --min=1
       - run: php scripts/progress-check --verify-count
       - run: vendor/bin/pint --test

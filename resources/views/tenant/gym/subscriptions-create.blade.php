@@ -117,17 +117,17 @@ async function sendCreateStkPush() {
 
     if (!memberId) {
         statusEl.textContent = 'Select a member first.';
-        statusEl.style.color = 'var(--clr-red)';
+        statusEl.style.color = 'var(--industry-primary)';
         return;
     }
     if (!phone) {
         statusEl.textContent = 'Enter a valid M-Pesa phone number.';
-        statusEl.style.color = 'var(--clr-red)';
+        statusEl.style.color = 'var(--industry-primary)';
         return;
     }
     if (!amount || amount <= 0) {
         statusEl.textContent = 'Enter a valid amount.';
-        statusEl.style.color = 'var(--clr-red)';
+        statusEl.style.color = 'var(--industry-primary)';
         return;
     }
 
@@ -148,17 +148,17 @@ async function sendCreateStkPush() {
         const data = await res.json();
         if (!res.ok || !data.success) {
             statusEl.textContent = data.customer_message || data.message || 'STK Push failed.';
-            statusEl.style.color = 'var(--clr-red)';
+            statusEl.style.color = 'var(--industry-primary)';
             btn.disabled = false;
             return;
         }
 
         statusEl.textContent = data.customer_message || 'STK Push sent. Waiting for PIN confirmation...';
-        statusEl.style.color = 'var(--clr-blue)';
+        statusEl.style.color = 'var(--industry-secondary)';
         pollCreateStkStatus(data.transaction_id);
     } catch (e) {
         statusEl.textContent = 'Network error sending STK Push.';
-        statusEl.style.color = 'var(--clr-red)';
+        statusEl.style.color = 'var(--industry-primary)';
         btn.disabled = false;
     }
 }
@@ -178,7 +178,7 @@ function pollCreateStkStatus(txId) {
         if (attempts > 40) {
             clearInterval(createPollTimer);
             statusEl.textContent = 'Timed out waiting for M-Pesa confirmation. Enter receipt manually or retry.';
-            statusEl.style.color = 'var(--clr-warning)';
+            statusEl.style.color = 'var(--industry-highlight)';
             btn.disabled = false;
             return;
         }
@@ -193,12 +193,12 @@ function pollCreateStkStatus(txId) {
                     refInput.value = data.provider_receipt;
                 }
                 statusEl.textContent = 'Payment confirmed! Creating subscription...';
-                statusEl.style.color = 'var(--clr-green)';
+                statusEl.style.color = 'var(--industry-supporting)';
                 form.submit();
             } else if (data.transaction_status === 'failed' || data.transaction_status === 'timed_out') {
                 clearInterval(createPollTimer);
                 statusEl.textContent = 'M-Pesa payment was cancelled or failed. Try again.';
-                statusEl.style.color = 'var(--clr-red)';
+                statusEl.style.color = 'var(--industry-primary)';
                 btn.disabled = false;
             }
         } catch (e) {

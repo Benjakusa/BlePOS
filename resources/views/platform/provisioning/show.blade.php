@@ -35,7 +35,7 @@
     <h3>Provisioning Checkpoints</h3>
     <table style="width: 100%; border-collapse: collapse; text-align: left; margin-top: 12px;">
         <thead>
-            <tr style="border-bottom: 2px solid #dce5df; color: #63736b;">
+            <tr style="border-bottom: 2px solid #e4e4e7; color: #63736b;">
                 <th style="padding: 8px 12px; width: 60px;">Step</th>
                 <th style="padding: 8px 12px;">Step Name</th>
                 <th style="padding: 8px 12px;">Status</th>
@@ -47,7 +47,7 @@
         </thead>
         <tbody>
             @foreach($run->steps as $step)
-                <tr style="border-bottom: 1px solid #eef2ef;">
+                <tr style="border-bottom: 1px solid #e4e4e7;">
                     <td style="padding: 10px 12px; font-weight: 600;">#{{ $step->step_number }}</td>
                     <td style="padding: 10px 12px;">{{ $step->name }}</td>
                     <td style="padding: 10px 12px;">

@@ -2,6 +2,136 @@
 
 @section('title', 'Table Management')
 
+@push('styles')
+<style>
+    .floor-table-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+        gap: 16px;
+    }
+
+    .floor-table-card {
+        --table-color: #15803d;
+        --table-border: #15803d;
+        min-height: 270px;
+        padding: 18px;
+        border: 1px solid var(--table-color);
+        border-radius: 14px;
+        background: var(--clr-surface);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        transition: background-color .18s ease, border-color .18s ease, transform .18s ease;
+    }
+
+    .floor-table-card--occupied {
+        --table-color: #dc2626;
+        --table-border: #dc2626;
+    }
+
+    .floor-table-card--reserved {
+        --table-color: #2563eb;
+        --table-border: #2563eb;
+    }
+
+    .floor-table-card--cleaning {
+        --table-color: #d97706;
+        --table-border: #d97706;
+    }
+
+    .floor-table-card__heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .floor-table-card__name {
+        display: block;
+        color: #0f172a;
+        font-size: 16px;
+    }
+
+    .floor-table-card__meta {
+        color: #64748b;
+        font-size: 12px;
+    }
+
+    .floor-table-status {
+        flex: none;
+        padding: 4px 9px;
+        border: 1px solid var(--table-border);
+        border-radius: 999px;
+        background: #fff;
+        color: var(--table-color);
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+    }
+
+    .floor-table-visual {
+        position: relative;
+        display: grid;
+        place-items: center;
+        height: 106px;
+        margin: 12px 0;
+    }
+
+    .floor-tabletop {
+        z-index: 1;
+        display: grid;
+        place-items: center;
+        width: 104px;
+        height: 64px;
+        border: 2px solid var(--table-color);
+        border-radius: 18px;
+        background: #fff;
+        color: var(--table-color);
+        box-shadow: 0 5px 12px rgb(15 23 42 / 10%);
+        font-size: 24px;
+    }
+
+    .floor-table-chair {
+        position: absolute;
+        width: 25px;
+        height: 18px;
+        border: 2px solid var(--table-color);
+        border-radius: 7px;
+        background: #fff;
+    }
+
+    .floor-table-chair--top { top: 3px; }
+    .floor-table-chair--bottom { bottom: 3px; }
+    .floor-table-chair--left { left: calc(50% - 68px); width: 18px; height: 25px; }
+    .floor-table-chair--right { right: calc(50% - 68px); width: 18px; height: 25px; }
+
+    .floor-table-card__details {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin: 0 0 12px;
+        color: #334155;
+        font-size: 13px;
+    }
+
+    .floor-table-card__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-top: 12px;
+        border-top: 1px solid var(--table-border);
+    }
+
+    .floor-table-card__actions form { flex: 1; }
+    .floor-table-card__actions button { width: 100%; }
+
+    @media (max-width: 520px) {
+        .floor-table-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .floor-table-card { min-height: 255px; padding: 13px; }
+    }
+</style>
+@endpush
+
 @section('content')
 <div class="page-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
     <div>
@@ -69,38 +199,32 @@
 </div>
 
 {{-- Visual Floor Plan Grid --}}
-<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px;">
+<div class="floor-table-grid">
     @forelse($tables as $table)
-        @php
-            $badgeColor = match($table->status) {
-                'available' => '#16a34a',
-                'occupied' => '#dc2626',
-                'reserved' => '#2563eb',
-                default => '#64748b',
-            };
-            $bgTint = match($table->status) {
-                'available' => 'transparent',
-                'occupied' => 'transparent',
-                'reserved' => 'transparent',
-                default => '#f8fafc',
-            };
-        @endphp
-        <div class="card" style="padding: 16px; border-top: 4px solid {{ $badgeColor }}; background: #fff; display: flex; flex-direction: column; justify-content: space-between;">
+        <div class="floor-table-card floor-table-card--{{ $table->status }}">
             <div>
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
+                <div class="floor-table-card__heading">
                     <div>
-                        <strong style="font-size: 16px; color: #0f172a; display: block;">{{ $table->name }}</strong>
-                        <span style="font-size: 12px; color: #64748b;">Code: {{ $table->code }} &bull; {{ $table->zone }}</span>
+                        <strong class="floor-table-card__name">{{ $table->name }}</strong>
+                        <span class="floor-table-card__meta">Code: {{ $table->code }} &bull; {{ $table->zone }}</span>
                     </div>
-                    <span style="font-size: 11px; font-weight: 600; text-transform: uppercase; background: {{ $bgTint }}; color: {{ $badgeColor }}; padding: 3px 8px; border-radius: 6px; box-shadow: var(--shadow-sm);">
+                    <span class="floor-table-status">
                         {{ $table->status }}
                     </span>
                 </div>
 
-                <div style="font-size: 13px; color: #334155; margin: 10px 0; display: flex; flex-direction: column; gap: 4px;">
-                    <div><i class="bi bi-people" style="color: #64748b;"></i> <strong>{{ $table->seating_capacity }}</strong> Seats</div>
+                <div class="floor-table-visual" aria-hidden="true">
+                    <span class="floor-table-chair floor-table-chair--top"></span>
+                    <span class="floor-table-chair floor-table-chair--right"></span>
+                    <span class="floor-table-chair floor-table-chair--bottom"></span>
+                    <span class="floor-table-chair floor-table-chair--left"></span>
+                    <span class="floor-tabletop"><i class="bi bi-people-fill"></i></span>
+                </div>
+
+                <div class="floor-table-card__details">
+                    <div><i class="bi bi-people" style="color: var(--table-color);"></i> <strong>{{ $table->seating_capacity }}</strong> Seats</div>
                     @if($table->isOccupied())
-                        <div><i class="bi bi-person-check" style="color: #dc2626;"></i> <strong>{{ $table->guest_count ?? $table->seating_capacity }}</strong> Guests seated</div>
+                        <div><i class="bi bi-person-check" style="color: var(--table-color);"></i> <strong>{{ $table->guest_count ?? $table->seating_capacity }}</strong> Guests seated</div>
                         <div style="font-size: 12px; color: #64748b;">Seated at: {{ $table->occupied_at?->format('H:i') ?? 'Just now' }}</div>
                     @endif
                     @if($table->notes)
@@ -109,7 +233,7 @@
                 </div>
             </div>
 
-            <div style="border-top: 1px solid #f1f5f9; padding-top: 12px; margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap;">
+            <div class="floor-table-card__actions">
                 @if($table->isAvailable())
                     <form method="post" action="{{ route('tenant.tables.status', $table) }}" style="flex: 1;">
                         @csrf

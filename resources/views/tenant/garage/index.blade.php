@@ -24,7 +24,7 @@
 </div>
 <div class="d-flex gap-2">
     <a href="{{ route('tenant.garage.jobs') }}" class="btn btn-primary">Job Cards</a>
-    <a href="{{ route('tenant.garage.parts') }}" class="btn btn-outline-primary">Spare Parts</a>
+    <a href="{{ route('tenant.inventory.index') }}" class="btn btn-outline-primary">Inventory &amp; Parts</a>
     <a href="{{ route('tenant.garage.customers') }}" class="btn btn-outline-primary">Customers & Vehicles</a>
     <a href="{{ route('tenant.garage.mechanics') }}" class="btn btn-outline-primary">Mechanics</a>
 </div>

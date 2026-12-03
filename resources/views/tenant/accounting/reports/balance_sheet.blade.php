@@ -37,7 +37,7 @@
 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
     {{-- Left: Assets --}}
     <div class="panel">
-        <h2 style="font-size: 17px; margin-top: 0; color: #0f172a; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px;">
+        <h2 style="font-size: 17px; margin-top: 0; color: #0f172a; border-bottom: 2px solid #e4e4e7; padding-bottom: 10px;">
             Assets
         </h2>
         <table style="margin-bottom: 20px;">
@@ -67,7 +67,7 @@
 
     {{-- Right: Liabilities & Equity --}}
     <div class="panel">
-        <h2 style="font-size: 17px; margin-top: 0; color: #0f172a; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px;">
+        <h2 style="font-size: 17px; margin-top: 0; color: #0f172a; border-bottom: 2px solid #e4e4e7; padding-bottom: 10px;">
             Liabilities & Equity
         </h2>
 

@@ -4,6 +4,7 @@
 
 @section('content')
 
+<div class="industry-dashboard">
 @php
     $moduleService = app(\App\Services\ModuleService::class);
 @endphp
@@ -542,7 +543,7 @@
 
     <!-- Shift Variances & Exceptions -->
     @if($m['shiftVariances']->isNotEmpty())
-        <div class="card" style="margin-bottom: 24px; border-left: 4px solid var(--clr-red) !important;">
+        <div class="card" style="margin-bottom: 24px; border-left: 4px solid var(--industry-highlight) !important;">
             <h3 class="section-title text-red" style="margin-bottom: 12px;">Shift Cash Variances Requiring Review</h3>
             <div class="table-container">
                 <div class="table-scroll">
@@ -586,12 +587,12 @@
     <!-- Subscription & Self-Service Billing Card -->
     <div class="card" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
         <div style="display: flex; align-items: center; gap: 14px;">
-            <div style="width: 42px; height: 42px; border-radius: 10px; background: transparent; box-shadow: var(--shadow-sm); color: #1d4ed8; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+            <div style="width: 42px; height: 42px; border-radius: 10px; background: transparent; box-shadow: var(--shadow-sm); color: var(--industry-secondary); display: flex; align-items: center; justify-content: center; font-size: 20px;">
                 <i class="bi bi-credit-card-2-front"></i>
             </div>
             <div>
                 <div style="display: flex; align-items: center; gap: 8px;">
-                    <strong style="font-size: 15px; color: #0f172a;">
+                    <strong style="font-size: 15px; color: var(--clr-text);">
                         Subscription: {{ $o['subscription']?->plan?->name ?? 'Free Trial' }}
                     </strong>
                     <span class="badge {{ ($o['subscription']?->status ?? $tenant->status) === 'active' ? 'badge-success' : 'badge-warning' }}">
@@ -600,7 +601,7 @@
                 </div>
                 <div class="muted" style="font-size: 12.5px; margin-top: 3px;">
                     @if($o['openInvoicesCount'] > 0)
-                        <span style="color: #dc2626; font-weight: 600;">{{ $o['openInvoicesCount'] }} unpaid invoice(s) &bull; Total Due: KES {{ number_format((float) $o['openInvoicesDue'], 2) }}</span>
+                        <span style="color: var(--industry-highlight); font-weight: 600;">{{ $o['openInvoicesCount'] }} unpaid invoice(s) &bull; Total Due: KES {{ number_format((float) $o['openInvoicesDue'], 2) }}</span>
                     @elseif($o['subscription']?->renews_at)
                         Renews on {{ $o['subscription']->renews_at->format('M d, Y') }}
                     @elseif($o['subscription']?->trial_ends_at)
@@ -728,28 +729,12 @@
         </div>
 
         @if($moduleService->isRetailCatalogAccessible($tenant))
-        {{-- Quick Add Form Card (Floating Labels per Section 5) --}}
         <div class="card">
-            <h3 class="section-title" style="margin-bottom: 6px;">Quick Add Item</h3>
-            <div class="caption" style="margin-bottom: 20px;">Instantly introduce new stock to catalog</div>
-
-            <form action="{{ route('tenant.products.create') }}" method="GET" style="display: flex; flex-direction: column; gap: 14px;">
-                <x-input name="name" id="quick_product_name" label="Product Name" />
-
-                <x-input type="number" step="0.01" name="retail_price" id="quick_product_price" label="Retail Price (KES)" />
-
-                <x-input type="select" name="category_id" id="quick_category" label="Category">
-                    <option value="">Select Category</option>
-                    <option value="general">General Merchandise</option>
-                    <option value="beverages">Beverages</option>
-                    <option value="packaged">Packaged Goods</option>
-                </x-input>
-
-                <button type="submit" class="btn btn-primary w-full" style="width: 100%;">
-                    <i class="bi bi-plus-lg"></i>
-                    <span>Proceed to Full Creation</span>
-                </button>
-            </form>
+            <h3 class="section-title" style="margin-bottom: 6px;">Inventory</h3>
+            <div class="caption" style="margin-bottom: 20px;">Register a product in Inventory first, then choose it for sale in Catalogue.</div>
+            @if(auth()->user()->hasPermission('inventory.receive'))
+            <a href="{{ route('tenant.inventory.products.create') }}" class="btn btn-primary" style="width:100%"><i class="bi bi-plus-lg"></i><span>Register Inventory Product</span></a>
+            @endif
         </div>
         @elseif(in_array($tenant->industry, ['gym-fitness', 'gym']))
         <div class="card">
@@ -1043,13 +1028,9 @@
             </a>
             @endif
             @if(auth()->user()->hasPermission('garage.part.manage'))
-            <a href="{{ route('tenant.garage.parts.create') }}" class="btn btn-secondary">
-                <i class="bi bi-gear-fill"></i>
-                <span>Add Spare Part</span>
-            </a>
-            <a href="{{ route('tenant.garage.parts') }}" class="btn btn-secondary">
+            <a href="{{ route('tenant.inventory.index') }}" class="btn btn-secondary">
                 <i class="bi bi-gear"></i>
-                <span>Parts Inventory</span>
+                <span>Inventory &amp; Parts</span>
             </a>
             @endif
             @if(auth()->user()->hasPermission('garage.mechanic.manage'))
@@ -1097,13 +1078,9 @@
             </a>
             @endif
             @if(auth()->user()->hasPermission('print.material.manage'))
-            <a href="{{ route('tenant.printing.materials.create') }}" class="btn btn-secondary">
-                <i class="bi bi-plus-circle"></i>
-                <span>Add Material</span>
-            </a>
-            <a href="{{ route('tenant.printing.materials') }}" class="btn btn-secondary">
+            <a href="{{ route('tenant.inventory.index') }}" class="btn btn-secondary">
                 <i class="bi bi-layers"></i>
-                <span>Substrates &amp; Materials</span>
+                <span>Inventory &amp; Materials</span>
             </a>
             @endif
             @if(auth()->user()->hasPermission('pos.sale.create'))
@@ -1121,13 +1098,9 @@
             </a>
             @endif
             @if(auth()->user()->hasPermission('agrovet.product.manage'))
-            <a href="{{ route('tenant.agrovet.products.create') }}" class="btn btn-secondary">
-                <i class="bi bi-plus-circle"></i>
-                <span>Add Farm Input</span>
-            </a>
-            <a href="{{ route('tenant.agrovet.products') }}" class="btn btn-secondary">
+            <a href="{{ route('tenant.inventory.index') }}" class="btn btn-secondary">
                 <i class="bi bi-flower1"></i>
-                <span>Agrovet Products</span>
+                <span>Inventory &amp; Farm Inputs</span>
             </a>
             @endif
             @if(auth()->user()->hasPermission('agrovet.purchase.manage'))
@@ -1168,8 +1141,8 @@
                 <span>Open New Shift</span>
             </a>
             @endif
-            @if(auth()->user()->hasPermission('catalog.products.manage'))
-            <a href="{{ route('tenant.products.create') }}" class="btn btn-secondary">
+            @if(auth()->user()->hasPermission('inventory.receive'))
+            <a href="{{ route('tenant.inventory.products.create') }}" class="btn btn-secondary">
                 <i class="bi bi-plus-circle"></i>
                 <span>Add Medicine</span>
             </a>
@@ -1204,8 +1177,8 @@
                 <span>Open New Shift</span>
             </a>
             @endif
-            @if(auth()->user()->hasPermission('catalog.products.manage'))
-            <a href="{{ route('tenant.products.create') }}" class="btn btn-secondary">
+            @if(auth()->user()->hasPermission('inventory.receive'))
+            <a href="{{ route('tenant.inventory.products.create') }}" class="btn btn-secondary">
                 <i class="bi bi-plus-circle"></i>
                 <span>Add Menu Item</span>
             </a>
@@ -1237,8 +1210,8 @@
                 <span>Open New Shift</span>
             </a>
             @endif
-            @if(auth()->user()->hasPermission('catalog.products.manage'))
-            <a href="{{ route('tenant.products.create') }}" class="btn btn-secondary">
+            @if(auth()->user()->hasPermission('inventory.receive'))
+            <a href="{{ route('tenant.inventory.products.create') }}" class="btn btn-secondary">
                 <i class="bi bi-plus-circle"></i>
                 <span>Add Product</span>
             </a>
@@ -1323,6 +1296,7 @@
             View All Legal Documents (DPA &amp; SLA) &rarr;
         </a>
     </div>
+</div>
 </div>
 
 @endsection

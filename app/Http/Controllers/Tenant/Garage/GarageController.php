@@ -11,23 +11,38 @@ use App\Models\GaragePart;
 use App\Models\GaragePartConsumption;
 use App\Models\GaragePayment;
 use App\Models\GarageVehicle;
+use App\Models\Product;
+use App\Models\Shop;
+use App\Services\InventoryService;
 use App\Services\ModulePaymentService;
 use App\Services\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class GarageController extends Controller
 {
-    public function __construct(private readonly ModulePaymentService $payments) {}
+    public function __construct(
+        private readonly ModulePaymentService $payments,
+        private readonly InventoryService $inventory,
+    ) {}
 
     public function index(): View
     {
+        $parts = GaragePart::query()->with(['inventoryProduct.stocks'])->get();
+        $lowStockParts = $parts->filter(function (GaragePart $part): bool {
+            $stock = $part->inventoryProduct?->stocks->firstWhere('shop_id', $part->shop_id);
+
+            return (float) $part->reorder_level > 0
+                && (float) ($stock?->quantity ?? 0) <= (float) $part->reorder_level;
+        })->count();
+
         return view('tenant.garage.index', [
             'openJobs' => GarageJobCard::whereNotIn('status', ['completed', 'delivered', 'cancelled'])->count(),
             'awaitingApproval' => GarageJobCard::where('status', 'awaiting_approval')->count(),
             'readyForCollection' => GarageJobCard::where('status', 'completed')->count(),
-            'lowStockParts' => GaragePart::whereRaw('quantity_on_hand <= reorder_level AND reorder_level > 0')->count(),
+            'lowStockParts' => $lowStockParts,
         ]);
     }
 
@@ -131,29 +146,9 @@ class GarageController extends Controller
         return back()->with('success', 'Estimate approved.');
     }
 
-    public function parts(): View
+    public function parts(): RedirectResponse
     {
-        return view('tenant.garage.parts', ['parts' => GaragePart::withoutTrashed()->paginate(20)]);
-    }
-
-    public function createPart(): View
-    {
-        return view('tenant.garage.parts-create');
-    }
-
-    public function storePart(Request $r): RedirectResponse
-    {
-        $data = $r->validate([
-            'name' => 'required|string|max:255',
-            'sku' => 'nullable|string',
-            'quantity_on_hand' => 'required|numeric|min:0',
-            'reorder_level' => 'required|numeric|min:0',
-            'cost_price' => 'required|numeric|min:0',
-            'selling_price' => 'required|numeric|min:0',
-        ]);
-        GaragePart::create($data);
-
-        return redirect()->route('tenant.garage.parts')->with('success', 'Part added.');
+        return redirect()->route('tenant.inventory.index');
     }
 
     public function consumePart(Request $r, GarageJobCard $jobCard): RedirectResponse
@@ -162,15 +157,30 @@ class GarageController extends Controller
             'part_id' => 'required|integer',
             'quantity_used' => 'required|numeric|min:0.001',
         ]);
-        $part = GaragePart::findOrFail($data['part_id']);
-        abort_if($part->quantity_on_hand < $data['quantity_used'], 422, 'Insufficient stock. Available: '.$part->quantity_on_hand);
-        GaragePartConsumption::create([
-            'job_id' => $jobCard->id,
-            'part_id' => $part->id,
-            'quantity_used' => $data['quantity_used'],
-            'consumed_at' => now(),
-        ]);
-        $part->decrement('quantity_on_hand', $data['quantity_used']);
+        DB::transaction(function () use ($data, $jobCard, $r): void {
+            $part = GaragePart::query()->with('inventoryProduct')->lockForUpdate()->findOrFail($data['part_id']);
+            $product = Product::query()->lockForUpdate()->findOrFail($part->inventory_product_id);
+            $shop = Shop::query()->findOrFail($part->shop_id);
+            $available = $this->inventory->getStock($product, $shop);
+            abort_if($available < (float) $data['quantity_used'], 422, 'Insufficient stock. Available: '.$available);
+
+            GaragePartConsumption::create([
+                'job_id' => $jobCard->id,
+                'part_id' => $part->id,
+                'quantity_used' => $data['quantity_used'],
+                'consumed_at' => now(),
+            ]);
+            $this->inventory->adjustStock(
+                product: $product,
+                shop: $shop,
+                quantityDelta: -abs((float) $data['quantity_used']),
+                type: 'internal_use',
+                user: $r->user(),
+                reason: "Consumed for garage job {$jobCard->job_number}",
+                referenceType: GarageJobCard::class,
+                referenceId: (string) $jobCard->id,
+            );
+        });
 
         return back()->with('success', 'Part consumed from stock.');
     }

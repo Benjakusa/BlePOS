@@ -180,7 +180,7 @@ class TenantRoleTemplateService
                 return ['printing.view', 'print.view', 'print.create', 'print.job.create', 'print.quote.manage', 'print.manage_clients'];
             }
             if (str_contains($slug, 'production-operator')) {
-                return ['printing.view', 'print.view', 'print.production', 'print.job.create', 'print.material.manage'];
+                return ['printing.view', 'print.view', 'print.production', 'print.job.create', 'print.material.manage', 'inventory.view', 'inventory.receive'];
             }
             if (str_contains($slug, 'print-shop-manager')) {
                 return [
@@ -188,13 +188,14 @@ class TenantRoleTemplateService
                     'print.complete', 'print.cancel', 'print.override_price', 'print.manage_pricing',
                     'print.manage_clients', 'print.job.create', 'print.job.approve', 'print.quote.manage',
                     'print.material.manage', 'print.payment.record', 'reports.sales.view',
+                    'catalog.products.manage', 'inventory.view', 'inventory.receive', 'inventory.adjust',
                 ];
             }
         }
 
         if ($industry === 'agrovet') {
             if (str_contains($slug, 'agrovet-attendant')) {
-                return ['agrovet.view', 'agrovet.product.manage', 'agrovet.customer.manage', 'agrovet.sales.manage'];
+                return ['agrovet.view', 'agrovet.product.manage', 'agrovet.customer.manage', 'agrovet.sales.manage', 'catalog.products.manage', 'inventory.view', 'inventory.receive'];
             }
             if (str_contains($slug, 'credit-officer')) {
                 return ['agrovet.view', 'agrovet.customer.manage', 'agrovet.credit.grant', 'agrovet.report.view'];
@@ -212,7 +213,7 @@ class TenantRoleTemplateService
                 return ['garage.view', 'garage.job.manage', 'garage.part.manage', 'garage.mechanic.manage', 'garage.vehicle.manage'];
             }
             if (str_contains($slug, 'parts-clerk')) {
-                return ['garage.view', 'garage.part.manage'];
+                return ['garage.view', 'garage.part.manage', 'catalog.products.manage', 'inventory.view', 'inventory.receive'];
             }
         }
 

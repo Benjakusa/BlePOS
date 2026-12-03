@@ -9,6 +9,7 @@ use App\Models\Module;
 use App\Models\PharmacyBatch;
 use App\Models\Plan;
 use App\Models\Product;
+use App\Models\CatalogItem;
 use App\Models\Register;
 use App\Models\Shop;
 use App\Models\Subscription;
@@ -226,6 +227,10 @@ class PharmacyDemoSeeder extends Seeder
                         'is_active' => true,
                         'metadata' => ['demo_data' => true, 'requires_prescription' => $data['category'] === 'Prescription Medicines'],
                     ]
+                );
+                CatalogItem::withoutGlobalScopes()->updateOrCreate(
+                    ['tenant_id' => $tenant->id, 'product_id' => $product->id],
+                    ['category_id' => $categories[$data['category']]->id, 'selling_price' => $data['price'], 'tax_rate' => 0, 'tax_type' => 'inclusive', 'is_active' => true],
                 );
 
                 foreach ($shops->values() as $index => $shop) {

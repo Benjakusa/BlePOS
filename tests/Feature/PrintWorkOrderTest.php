@@ -9,7 +9,6 @@ use App\Models\MpesaTransaction;
 use App\Models\PrintDesignRate;
 use App\Models\PrintJob;
 use App\Models\PrintJobPayment;
-use App\Models\PrintMaterial;
 use App\Models\PrintPricingRule;
 use App\Models\Product;
 use App\Models\Shop;
@@ -521,56 +520,18 @@ class PrintWorkOrderTest extends TestCase
             ->assertOk()
             ->assertJson(['quoted_total_kes' => '3900.00']);
 
-        // Configure & update tenant material price
-        $mat = PrintMaterial::create([
-            'tenant_id' => $tenant->id,
-            'shop_id' => $shop->id,
-            'name' => 'Flex Banner Roll',
-            'unit' => 'sqm',
-            'quantity_on_hand' => 50,
-            'reorder_level' => 10,
-            'cost_per_unit' => 300,
-        ]);
-
         $this->actingAs($user)
             ->withSession(['active_shop_id' => $shop->id])
             ->get(route('tenant.printing.materials'))
-            ->assertOk()
-            ->assertSee('Cotton T-shirt blank')
-            ->assertSee('A5 blank notebook')
-            ->assertSee('A5 blank diary');
-
-        $this->actingAs($user)
-            ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
-            ->post(route('tenant.printing.materials.update', $mat), [
-                'name' => 'Flex Banner Roll Updated',
-                'unit' => 'sqm',
-                'quantity_on_hand' => 60,
-                'reorder_level' => 15,
-                'cost_per_unit' => 420,
-            ])
-            ->assertRedirect();
-
-        $this->assertEquals(420.00, (float) $mat->fresh()->cost_per_unit);
-        $this->assertSame('Flex Banner Roll Updated', $mat->fresh()->name);
+            ->assertRedirect(route('tenant.inventory.index'));
     }
 
-    public function test_only_tenant_owner_can_change_or_delete_rate_and_material_configuration(): void
+    public function test_only_tenant_owner_can_change_or_delete_printing_rate_configuration(): void
     {
         [$tenant, $shop, $staff] = $this->createPrintingTenantUser([
             'print.manage_pricing', 'print.material.manage',
         ]);
         $rule = PrintPricingRule::where('item_type', 'banner')->firstOrFail();
-        $material = PrintMaterial::create([
-            'tenant_id' => $tenant->id,
-            'shop_id' => $shop->id,
-            'name' => 'Staff Protected Stock',
-            'unit' => 'piece',
-            'quantity_on_hand' => 1,
-            'reorder_level' => 0,
-            'cost_per_unit' => 100,
-        ]);
-
         $this->actingAs($staff)
             ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
             ->post(route('tenant.printing.pricing-rules.store'), [
@@ -600,17 +561,11 @@ class PrintWorkOrderTest extends TestCase
             ->delete(route('tenant.printing.design-rates.destroy', $designRate))
             ->assertForbidden();
 
-        $this->actingAs($staff)
-            ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
-            ->delete(route('tenant.printing.materials.destroy', $material))
-            ->assertForbidden();
-
         $this->assertFalse($rule->fresh()->trashed());
         $this->assertFalse($designRate->fresh()->trashed());
-        $this->assertFalse($material->fresh()->trashed());
     }
 
-    public function test_tenant_owner_can_delete_material_and_rate_without_defaults_reappearing(): void
+    public function test_tenant_owner_can_delete_printing_rate_without_default_reappearing(): void
     {
         [$tenant, $shop, $owner] = $this->createPrintingTenantUser([
             'print.manage_pricing', 'print.material.manage',
@@ -618,16 +573,6 @@ class PrintWorkOrderTest extends TestCase
         $tenant->update(['owner_email' => $owner->email]);
         $rule = PrintPricingRule::where('item_type', 'mounting')->firstOrFail();
         $designRate = PrintDesignRate::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('item_type', 'mounting')->firstOrFail();
-        $material = PrintMaterial::create([
-            'tenant_id' => $tenant->id,
-            'shop_id' => $shop->id,
-            'name' => 'Owner Delete Test Material',
-            'unit' => 'piece',
-            'quantity_on_hand' => 0,
-            'reorder_level' => 0,
-            'cost_per_unit' => 0,
-        ]);
-
         $this->actingAs($owner)
             ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
             ->delete(route('tenant.printing.pricing-rules.destroy', $rule))
@@ -636,14 +581,8 @@ class PrintWorkOrderTest extends TestCase
             ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
             ->delete(route('tenant.printing.design-rates.destroy', $designRate))
             ->assertRedirect();
-        $this->actingAs($owner)
-            ->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
-            ->delete(route('tenant.printing.materials.destroy', $material))
-            ->assertRedirect();
-
         $this->assertSoftDeleted('print_pricing_rules', ['id' => $rule->id]);
         $this->assertSoftDeleted('print_design_rates', ['id' => $designRate->id]);
-        $this->assertSoftDeleted('print_materials', ['id' => $material->id]);
         $this->actingAs($owner)->withSession(['active_shop_id' => $shop->id, 'tenant_step_up_at' => now()->timestamp])
             ->get(route('tenant.printing.pricing-rules'))->assertOk();
         $this->assertSoftDeleted('print_pricing_rules', ['id' => $rule->id]);

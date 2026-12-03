@@ -1,6 +1,7 @@
 @extends('tenant.layout')
 @section('title', 'Customer Credit Ledger')
 @section('content')
+<div class="industry-dashboard industry-agrovet">
 <div class="page-header mb-3">
     <h1 class="page-title">Credit Ledger: {{ $customer->name }}</h1>
     <p class="text-muted">Balance: <strong>KES {{ number_format($customer->credit_balance, 2) }}</strong> / Limit: KES {{ number_format($customer->credit_limit, 2) }}</p>
@@ -60,5 +61,6 @@
         </tbody>
     </table>
     {{ $ledger->links() }}
+</div>
 </div>
 @endsection

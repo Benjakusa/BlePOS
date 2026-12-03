@@ -46,6 +46,7 @@ use App\Http\Controllers\Tenant\Auth\TenantStepUpController;
 use App\Http\Controllers\Tenant\TenantInvitationController;
 use App\Http\Controllers\Tenant\CashierShiftController;
 use App\Http\Controllers\Tenant\CategoryController;
+use App\Http\Controllers\Tenant\CatalogueController;
 use App\Http\Controllers\Tenant\Fleet\FleetController;
 use App\Http\Controllers\Tenant\Garage\GarageController;
 use App\Http\Controllers\Tenant\Gym\GymController;
@@ -55,7 +56,7 @@ use App\Http\Controllers\Tenant\ParcelController;
 use App\Http\Controllers\Tenant\PharmacyController;
 use App\Http\Controllers\Tenant\PosController;
 use App\Http\Controllers\Tenant\Printing\PrintingController;
-use App\Http\Controllers\Tenant\ProductController;
+use App\Http\Controllers\Tenant\ProductLookupController;
 use App\Http\Controllers\Tenant\TableController;
 use App\Http\Controllers\Tenant\TenantActivityController;
 use App\Http\Controllers\Tenant\TenantAnalyticsController;
@@ -70,6 +71,7 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/platform-console/login');
+
 
 Route::post('/api/mpesa/callback/{token}', [MpesaCallbackController::class, 'handle'])
     ->middleware('throttle:mpesa-callback')
@@ -494,10 +496,14 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
         ->except(['show']);
 
     // Catalog - Products
-    Route::get('/products/lookup', [ProductController::class, 'lookup'])->name('products.lookup');
-    Route::resource('products', ProductController::class)
-        ->middleware('tenant.permission:catalog.products.manage')
-        ->middlewareFor('destroy', 'tenant.step-up');
+    Route::get('/products/lookup', [ProductLookupController::class, 'lookup'])->name('products.lookup');
+    Route::get('/products', [CatalogueController::class, 'index'])->middleware('tenant.permission:catalog.products.manage')->name('products.index');
+    Route::get('/products/create', [CatalogueController::class, 'create'])->middleware('tenant.permission:catalog.products.manage')->name('products.create');
+    Route::post('/products', [CatalogueController::class, 'store'])->middleware('tenant.permission:catalog.products.manage')->name('products.store');
+    Route::get('/products/{product}', [CatalogueController::class, 'show'])->middleware('tenant.permission:catalog.products.manage')->name('products.show');
+    Route::get('/products/{product}/edit', [CatalogueController::class, 'edit'])->middleware('tenant.permission:catalog.products.manage')->name('products.edit');
+    Route::put('/products/{product}', [CatalogueController::class, 'update'])->middleware('tenant.permission:catalog.products.manage')->name('products.update');
+    Route::delete('/products/{product}', [CatalogueController::class, 'destroy'])->middleware(['tenant.permission:catalog.products.manage', 'tenant.step-up'])->name('products.destroy');
 
     Route::middleware('module.enabled:mod-pharmacy')->prefix('pharmacy')->name('pharmacy.')->group(function (): void {
         Route::get('/', [PharmacyController::class, 'index'])->middleware('tenant.permission:inventory.view')->name('index');
@@ -540,6 +546,10 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
 
     // Inventory Stock & Movements
     Route::get('/inventory', [InventoryController::class, 'index'])->middleware('tenant.permission:inventory.view')->name('inventory.index');
+    Route::get('/inventory/products/create', [InventoryController::class, 'createProduct'])->middleware('tenant.permission:inventory.receive')->name('inventory.products.create');
+    Route::post('/inventory/products', [InventoryController::class, 'storeProduct'])->middleware('tenant.permission:inventory.receive')->name('inventory.products.store');
+    Route::get('/inventory/products/{product}/edit', [InventoryController::class, 'editProduct'])->middleware('tenant.permission:inventory.receive')->name('inventory.products.edit');
+    Route::put('/inventory/products/{product}', [InventoryController::class, 'updateProduct'])->middleware('tenant.permission:inventory.receive')->name('inventory.products.update');
     Route::get('/inventory/adjust', [InventoryController::class, 'adjustForm'])->middleware('tenant.permission:inventory.adjust')->name('inventory.adjust');
     Route::post('/inventory/adjust', [InventoryController::class, 'adjust'])->middleware('tenant.permission:inventory.adjust')->name('inventory.adjust.store');
     Route::get('/inventory/receive', [InventoryController::class, 'receiveForm'])->middleware('tenant.permission:inventory.receive')->name('inventory.receive');
@@ -557,8 +567,8 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
         Route::get('/reports/general-ledger', [AccountingReportController::class, 'generalLedger'])->name('reports.general-ledger');
     });
 
-    // Restaurant Dining Tables
-    Route::middleware('tenant.industry:restaurant')->group(function (): void {
+    // Restaurant and hotel/lodging floor tables
+    Route::middleware('tenant.industry:restaurant,hotel')->group(function (): void {
         Route::get('/tables', [TableController::class, 'index'])->middleware('tenant.permission:pos.sale.create')->name('tables.index');
         Route::post('/tables', [TableController::class, 'store'])->middleware('tenant.permission:users.manage')->name('tables.store');
         Route::patch('/tables/{table}/status', [TableController::class, 'updateStatus'])->middleware('tenant.permission:pos.sale.create')->name('tables.status');
@@ -666,10 +676,7 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
 
         Route::middleware('tenant.permission:print.material.manage')->group(function (): void {
             Route::get('/materials', [PrintingController::class, 'materials'])->name('materials');
-            Route::get('/materials/create', [PrintingController::class, 'createMaterial'])->name('materials.create');
-            Route::post('/materials', [PrintingController::class, 'storeMaterial'])->middleware('tenant.step-up')->name('materials.store');
-            Route::post('/materials/{material}', [PrintingController::class, 'updateMaterial'])->middleware('tenant.step-up')->name('materials.update');
-            Route::delete('/materials/{material}', [PrintingController::class, 'deleteMaterial'])->middleware('tenant.step-up')->name('materials.destroy');
+            Route::get('/materials/create', fn () => redirect()->route('tenant.inventory.index'))->name('materials.create');
         });
     });
 
@@ -678,8 +685,7 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
         Route::get('/', [AgrovetController::class, 'index'])->middleware('tenant.permission:agrovet.view')->name('index');
         Route::middleware('tenant.permission:agrovet.product.manage')->group(function (): void {
             Route::get('/products', [AgrovetController::class, 'products'])->name('products');
-            Route::get('/products/create', [AgrovetController::class, 'createProduct'])->name('products.create');
-            Route::post('/products', [AgrovetController::class, 'storeProduct'])->name('products.store');
+            Route::get('/products/create', fn () => redirect()->route('tenant.inventory.index'))->name('products.create');
         });
         Route::middleware('tenant.permission:agrovet.customer.manage')->group(function (): void {
             Route::get('/customers', [AgrovetController::class, 'customers'])->name('customers');
@@ -728,8 +734,7 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
         });
         Route::middleware('tenant.permission:garage.part.manage')->group(function (): void {
             Route::get('/parts', [GarageController::class, 'parts'])->name('parts');
-            Route::get('/parts/create', [GarageController::class, 'createPart'])->name('parts.create');
-            Route::post('/parts', [GarageController::class, 'storePart'])->name('parts.store');
+            Route::get('/parts/create', fn () => redirect()->route('tenant.inventory.index'))->name('parts.create');
         });
         Route::middleware('tenant.permission:garage.mechanic.manage')->group(function (): void {
             Route::get('/mechanics', [GarageController::class, 'mechanics'])->name('mechanics');

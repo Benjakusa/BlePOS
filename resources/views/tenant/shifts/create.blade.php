@@ -18,7 +18,7 @@
         @csrf
 
         {{-- Cashier & Branch Header --}}
-        <div style="background: var(--clr-grey-tint, #eaedf2); padding: 12px 14px; border-radius: var(--radius-sm, 8px); margin-bottom: 4px;">
+        <div style="background: var(--clr-grey-tint, #e4e4e7); padding: 12px 14px; border-radius: var(--radius-sm, 8px); margin-bottom: 4px;">
             <p style="margin: 0; font-size: 13px;"><strong>Cashier:</strong> {{ auth()->user()->name }} ({{ auth()->user()->email }})</p>
         </div>
 

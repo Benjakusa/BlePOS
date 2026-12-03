@@ -44,7 +44,7 @@
 <div class="panel" style="max-width: 100%;">
     <table style="width: 100%; border-collapse: collapse;">
         <thead>
-            <tr style="border-bottom: 2px solid #e2e8f0;">
+            <tr style="border-bottom: 2px solid #e4e4e7;">
                 <th style="text-align: left; padding: 10px 8px;">Case #</th>
                 <th style="text-align: left; padding: 10px 8px;">Tenant</th>
                 <th style="text-align: left; padding: 10px 8px;">Subject</th>
@@ -58,7 +58,7 @@
         </thead>
         <tbody>
             @forelse($cases as $case)
-                <tr style="border-bottom: 1px solid #f1f5f9;">
+                <tr style="border-bottom: 1px solid #f4f4f5;">
                     <td style="padding: 10px 8px;"><code>{{ $case->case_number }}</code></td>
                     <td style="padding: 10px 8px;">
                         <a href="{{ route('platform.tenants.show', $case->tenant) }}"><strong>{{ $case->tenant->name }}</strong></a>

@@ -42,7 +42,7 @@
 
 {{-- Metric KPI Cards --}}
 <div class="metrics-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px;">
-    <div class="card" style="padding: 18px; border-left: 4px solid var(--primary, #3b82f6);">
+    <div class="card" style="padding: 18px; border-left: 4px solid var(--industry-primary);">
         <div class="muted" style="font-size: 0.825rem; font-weight: 600; text-transform: uppercase;">Gross Sales Total</div>
         <div style="font-size: 1.75rem; font-weight: 700; margin: 8px 0 4px; color: var(--text);">
             KES {{ number_format($metrics['total_sales'], 2) }}
@@ -52,7 +52,7 @@
         </div>
     </div>
 
-    <div class="card" style="padding: 18px; border-left: 4px solid #10b981;">
+    <div class="card" style="padding: 18px; border-left: 4px solid var(--industry-supporting);">
         <div class="muted" style="font-size: 0.825rem; font-weight: 600; text-transform: uppercase;">Transactions / Orders</div>
         <div style="font-size: 1.75rem; font-weight: 700; margin: 8px 0 4px; color: var(--text);">
             {{ number_format($metrics['order_count']) }}
@@ -62,7 +62,7 @@
         </div>
     </div>
 
-    <div class="card" style="padding: 18px; border-left: 4px solid #f59e0b;">
+    <div class="card" style="padding: 18px; border-left: 4px solid var(--industry-highlight);">
         <div class="muted" style="font-size: 0.825rem; font-weight: 600; text-transform: uppercase;">16% VAT Collected</div>
         <div style="font-size: 1.75rem; font-weight: 700; margin: 8px 0 4px; color: var(--text);">
             KES {{ number_format($metrics['total_tax'], 2) }}
@@ -72,7 +72,7 @@
         </div>
     </div>
 
-    <div class="card" style="padding: 18px; border-left: 4px solid #8b5cf6;">
+    <div class="card" style="padding: 18px; border-left: 4px solid var(--industry-highlight);">
         <div class="muted" style="font-size: 0.825rem; font-weight: 600; text-transform: uppercase;">Discounts Given</div>
         <div style="font-size: 1.75rem; font-weight: 700; margin: 8px 0 4px; color: var(--text);">
             KES {{ number_format($metrics['total_discount'], 2) }}
@@ -94,56 +94,56 @@
         <div style="display: flex; flex-direction: column; gap: 12px;">
             <div>
                 <div style="display: flex; justify-content: space-between; font-size: 0.875rem; margin-bottom: 4px;">
-                    <span><i class="bi bi-phone" style="color: #10b981; margin-right: 6px;"></i> M-Pesa Mobile Money</span>
+                    <span><i class="bi bi-phone" style="color: var(--industry-supporting); margin-right: 6px;"></i> M-Pesa Mobile Money</span>
                     <strong>KES {{ number_format($metrics['payments']['mpesa'], 2) }}</strong>
                 </div>
                 @php
                     $mpesaPct = $metrics['total_paid'] > 0 ? round(($metrics['payments']['mpesa'] / $metrics['total_paid']) * 100, 1) : 0;
                 @endphp
                 <div style="height: 8px; width: 100%; background: transparent; border-radius: 4px; overflow: hidden; box-shadow: var(--shadow-sm);">
-                    <div style="height: 100%; width: {{ $mpesaPct }}%; background: #10b981;"></div>
+                    <div style="height: 100%; width: {{ $mpesaPct }}%; background: var(--industry-supporting);"></div>
                 </div>
                 <div style="font-size: 0.75rem; color: var(--text-muted); text-align: right; margin-top: 2px;">{{ $mpesaPct }}% of total collections</div>
             </div>
 
             <div>
                 <div style="display: flex; justify-content: space-between; font-size: 0.875rem; margin-bottom: 4px;">
-                    <span><i class="bi bi-cash-stack" style="color: #3b82f6; margin-right: 6px;"></i> Cash Tender</span>
+                    <span><i class="bi bi-cash-stack" style="color: var(--industry-primary); margin-right: 6px;"></i> Cash Tender</span>
                     <strong>KES {{ number_format($metrics['payments']['cash'], 2) }}</strong>
                 </div>
                 @php
                     $cashPct = $metrics['total_paid'] > 0 ? round(($metrics['payments']['cash'] / $metrics['total_paid']) * 100, 1) : 0;
                 @endphp
                 <div style="height: 8px; width: 100%; background: transparent; border-radius: 4px; overflow: hidden; box-shadow: var(--shadow-sm);">
-                    <div style="height: 100%; width: {{ $cashPct }}%; background: #3b82f6;"></div>
+                    <div style="height: 100%; width: {{ $cashPct }}%; background: var(--industry-primary);"></div>
                 </div>
                 <div style="font-size: 0.75rem; color: var(--text-muted); text-align: right; margin-top: 2px;">{{ $cashPct }}% of total collections</div>
             </div>
 
             <div>
                 <div style="display: flex; justify-content: space-between; font-size: 0.875rem; margin-bottom: 4px;">
-                    <span><i class="bi bi-credit-card" style="color: #f59e0b; margin-right: 6px;"></i> Card / Bank POS</span>
+                    <span><i class="bi bi-credit-card" style="color: var(--industry-highlight); margin-right: 6px;"></i> Card / Bank POS</span>
                     <strong>KES {{ number_format($metrics['payments']['card'], 2) }}</strong>
                 </div>
                 @php
                     $cardPct = $metrics['total_paid'] > 0 ? round(($metrics['payments']['card'] / $metrics['total_paid']) * 100, 1) : 0;
                 @endphp
                 <div style="height: 8px; width: 100%; background: transparent; border-radius: 4px; overflow: hidden; box-shadow: var(--shadow-sm);">
-                    <div style="height: 100%; width: {{ $cardPct }}%; background: #f59e0b;"></div>
+                    <div style="height: 100%; width: {{ $cardPct }}%; background: var(--industry-highlight);"></div>
                 </div>
             </div>
 
             @if($metrics['payments']['credit'] > 0)
             <div>
                 <div style="display: flex; justify-content: space-between; font-size: 0.875rem; margin-bottom: 4px;">
-                    <span><i class="bi bi-journal-text" style="color: #ef4444; margin-right: 6px;"></i> Store Credit / On Account</span>
+                    <span><i class="bi bi-journal-text" style="color: var(--industry-secondary); margin-right: 6px;"></i> Store Credit / On Account</span>
                     <strong>KES {{ number_format($metrics['payments']['credit'], 2) }}</strong>
                 </div>
                 @php
                     $creditPct = $metrics['total_paid'] > 0 ? round(($metrics['payments']['credit'] / $metrics['total_paid']) * 100, 1) : 0;
                 @endphp
                 <div style="height: 8px; width: 100%; background: transparent; border-radius: 4px; overflow: hidden; box-shadow: var(--shadow-sm);">
-                    <div style="height: 100%; width: {{ $creditPct }}%; background: #ef4444;"></div>
+                    <div style="height: 100%; width: {{ $creditPct }}%; background: var(--industry-secondary);"></div>
                 </div>
             </div>
             @endif
@@ -164,8 +164,8 @@
                         <strong style="display: block; font-size: 0.875rem; margin-bottom: 6px;"><i class="bi bi-box-seam"></i> Parcel Logistics</strong>
                         <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; font-size: 0.8rem; text-align: center;">
                             <div><div class="muted">Total</div><strong>{{ $metrics['industry_stats']['parcels']['total_received'] }}</strong></div>
-                            <div><div class="muted">In Transit</div><strong style="color: #f59e0b;">{{ $metrics['industry_stats']['parcels']['in_transit'] }}</strong></div>
-                            <div><div class="muted">Delivered</div><strong style="color: #10b981;">{{ $metrics['industry_stats']['parcels']['delivered'] }}</strong></div>
+                            <div><div class="muted">In Transit</div><strong style="color: var(--industry-highlight);">{{ $metrics['industry_stats']['parcels']['in_transit'] }}</strong></div>
+                            <div><div class="muted">Delivered</div><strong style="color: var(--industry-supporting);">{{ $metrics['industry_stats']['parcels']['delivered'] }}</strong></div>
                             <div><div class="muted">Freight Fees</div><strong>KES {{ number_format($metrics['industry_stats']['parcels']['total_fees'], 0) }}</strong></div>
                         </div>
                     </div>
@@ -176,8 +176,8 @@
                         <strong style="display: block; font-size: 0.875rem; margin-bottom: 6px;"><i class="bi bi-activity"></i> Gym & Fitness Club</strong>
                         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 0.8rem; text-align: center;">
                             <div><div class="muted">Members</div><strong>{{ $metrics['industry_stats']['gym']['total_members'] }}</strong></div>
-                            <div><div class="muted">Active Subs</div><strong style="color: #10b981;">{{ $metrics['industry_stats']['gym']['active_subscriptions'] }}</strong></div>
-                            <div><div class="muted">Today Check-ins</div><strong style="color: #3b82f6;">{{ $metrics['industry_stats']['gym']['today_checkins'] }}</strong></div>
+                            <div><div class="muted">Active Subs</div><strong style="color: var(--industry-supporting);">{{ $metrics['industry_stats']['gym']['active_subscriptions'] }}</strong></div>
+                            <div><div class="muted">Today Check-ins</div><strong style="color: var(--industry-secondary);">{{ $metrics['industry_stats']['gym']['today_checkins'] }}</strong></div>
                         </div>
                     </div>
                 @endif
@@ -187,7 +187,7 @@
                         <strong style="display: block; font-size: 0.875rem; margin-bottom: 6px;"><i class="bi bi-car-front"></i> Car Hire & Fleet</strong>
                         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 0.8rem; text-align: center;">
                             <div><div class="muted">Total Fleet</div><strong>{{ $metrics['industry_stats']['fleet']['total_vehicles'] }}</strong></div>
-                            <div><div class="muted">Active Rentals</div><strong style="color: #10b981;">{{ $metrics['industry_stats']['fleet']['active_rentals'] }}</strong></div>
+                            <div><div class="muted">Active Rentals</div><strong style="color: var(--industry-supporting);">{{ $metrics['industry_stats']['fleet']['active_rentals'] }}</strong></div>
                             <div><div class="muted">Billed Revenue</div><strong>KES {{ number_format($metrics['industry_stats']['fleet']['total_billed'], 0) }}</strong></div>
                         </div>
                     </div>
@@ -198,8 +198,8 @@
                         <strong style="display: block; font-size: 0.875rem; margin-bottom: 6px;"><i class="bi bi-tools"></i> Auto Garage Repair</strong>
                         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 0.8rem; text-align: center;">
                             <div><div class="muted">Total Jobs</div><strong>{{ $metrics['industry_stats']['garage']['total_jobs'] }}</strong></div>
-                            <div><div class="muted">In Progress</div><strong style="color: #f59e0b;">{{ $metrics['industry_stats']['garage']['in_progress'] }}</strong></div>
-                            <div><div class="muted">Completed</div><strong style="color: #10b981;">{{ $metrics['industry_stats']['garage']['completed'] }}</strong></div>
+                            <div><div class="muted">In Progress</div><strong style="color: var(--industry-highlight);">{{ $metrics['industry_stats']['garage']['in_progress'] }}</strong></div>
+                            <div><div class="muted">Completed</div><strong style="color: var(--industry-supporting);">{{ $metrics['industry_stats']['garage']['completed'] }}</strong></div>
                         </div>
                     </div>
                 @endif
@@ -265,7 +265,7 @@
                             <td><strong>{{ $cs['name'] }}</strong></td>
                             <td style="text-align: center;">{{ $cs['shift_count'] }}</td>
                             <td style="text-align: right; font-weight: 600;">KES {{ number_format($cs['total_sales'], 2) }}</td>
-                            <td style="text-align: right; {{ $cs['cash_variance'] < 0 ? 'color: #ef4444;' : ($cs['cash_variance'] > 0 ? 'color: #10b981;' : 'color: var(--text-muted);') }}">
+                            <td style="text-align: right; {{ $cs['cash_variance'] < 0 ? 'color: var(--industry-highlight);' : ($cs['cash_variance'] > 0 ? 'color: var(--industry-supporting);' : 'color: var(--clr-muted);') }}">
                                 {{ $cs['cash_variance'] > 0 ? '+' : '' }}KES {{ number_format($cs['cash_variance'], 2) }}
                             </td>
                         </tr>
@@ -309,7 +309,7 @@
                         <td style="text-align: right; font-weight: 600;">KES {{ number_format($day['total'], 2) }}</td>
                         <td style="width: 35%;">
                             <div style="height: 10px; width: 100%; background: transparent; border-radius: 4px; overflow: hidden; box-shadow: var(--shadow-sm);">
-                                <div style="height: 100%; width: {{ $dayPct }}%; background: var(--primary, #3b82f6);"></div>
+                                <div style="height: 100%; width: {{ $dayPct }}%; background: var(--industry-primary);"></div>
                             </div>
                         </td>
                     </tr>

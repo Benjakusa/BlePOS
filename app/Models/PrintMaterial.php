@@ -14,11 +14,10 @@ class PrintMaterial extends Model
 
     protected $fillable = [
         'tenant_id', 'shop_id', 'name', 'unit',
-        'quantity_on_hand', 'reorder_level', 'cost_per_unit',
+        'reorder_level', 'cost_per_unit',
     ];
 
     protected $casts = [
-        'quantity_on_hand' => 'decimal:3',
         'reorder_level' => 'decimal:3',
         'cost_per_unit' => 'decimal:2',
     ];

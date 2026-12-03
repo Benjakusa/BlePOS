@@ -8,53 +8,61 @@ use App\Models\AgrovetCustomer;
 use App\Models\AgrovetProduct;
 use App\Models\AgrovetPurchase;
 use App\Models\AgrovetSale;
-use App\Models\AgrovetStockMovement;
+use App\Models\CatalogItem;
+use App\Models\InventoryStock;
 use App\Models\AgrovetSupplier;
+use App\Models\Product;
+use App\Models\Sale;
+use App\Models\Shop;
+use App\Services\InventoryService;
 use App\Services\ModulePaymentService;
 use App\Services\TenantContext;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class AgrovetController extends Controller
 {
-    public function __construct(private readonly ModulePaymentService $payments) {}
+    public function __construct(
+        private readonly ModulePaymentService $payments,
+        private readonly InventoryService $inventory,
+    ) {}
 
     public function index(): View
     {
+        $products = AgrovetProduct::query()
+            ->where('is_active', true)
+            ->whereHas('inventoryProduct', fn ($query) => $query->where('is_active', true))
+            ->with(['inventoryProduct.stocks', 'shop'])
+            ->orderBy('name')
+            ->get();
+
+        $products->each(function (AgrovetProduct $product): void {
+            $stock = $product->inventoryProduct?->stocks->firstWhere('shop_id', $product->shop_id);
+            $product->setAttribute('on_hand', (float) ($stock?->quantity ?? 0));
+        });
+
+        $lowStockProducts = $products->filter(fn (AgrovetProduct $product): bool =>
+            (float) $product->reorder_level > 0
+            && (float) $product->on_hand <= (float) $product->reorder_level
+        );
+        $inventoryProductIds = $products->pluck('inventory_product_id')->unique()->values();
+
         return view('tenant.agrovet.index', [
-            'products' => AgrovetProduct::where('is_active', true)->count(),
-            'lowStock' => AgrovetProduct::whereRaw('reorder_level > 0')->count(),
+            'products' => $products,
+            'productCount' => $inventoryProductIds->count(),
+            'lowStock' => $lowStockProducts->count(),
             'creditCustomers' => AgrovetCustomer::where('credit_balance', '>', 0)->count(),
-            'todaySales' => AgrovetSale::whereDate('sold_at', today())->count(),
+            'todaySales' => AgrovetSale::whereDate('sold_at', today())->count()
+                + Sale::whereDate('sold_at', today())->whereHas('items', fn ($query) => $query->whereIn('product_id', $inventoryProductIds))->count(),
         ]);
     }
 
-    public function products(): View
+    public function products(): View|RedirectResponse
     {
-        return view('tenant.agrovet.products', ['products' => AgrovetProduct::withoutTrashed()->paginate(20)]);
-    }
-
-    public function createProduct(): View
-    {
-        return view('tenant.agrovet.products-create');
-    }
-
-    public function storeProduct(Request $r): RedirectResponse
-    {
-        $data = $r->validate([
-            'name' => 'required|string|max:255',
-            'category' => 'nullable|string',
-            'unit_base' => 'required|string',
-            'unit_alt' => 'nullable|string',
-            'conversion_factor' => 'nullable|numeric|min:0.0001',
-            'grade' => 'nullable|string',
-            'reorder_level' => 'required|numeric|min:0',
-        ]);
-        AgrovetProduct::create($data);
-
-        return redirect()->route('tenant.agrovet.products')->with('success', 'Product added.');
+        return redirect()->route('tenant.inventory.index');
     }
 
     public function customers(): View
@@ -88,7 +96,7 @@ class AgrovetController extends Controller
     public function createPurchase(): View
     {
         return view('tenant.agrovet.purchases-create', [
-            'products' => AgrovetProduct::where('is_active', true)->get(),
+            'products' => AgrovetProduct::where('is_active', true)->whereHas('inventoryProduct', fn ($query) => $query->where('is_active', true))->with(['inventoryProduct.stocks', 'shop'])->get(),
             'suppliers' => AgrovetSupplier::withoutTrashed()->get(),
         ]);
     }
@@ -103,35 +111,40 @@ class AgrovetController extends Controller
             'quantity' => 'required|numeric|min:0.001',
             'unit_cost' => 'required|numeric|min:0',
         ]);
-        $data['total_cost'] = $data['quantity'] * $data['unit_cost'];
-        $data['purchased_at'] = now();
-        $purch = AgrovetPurchase::create($data);
+        DB::transaction(function () use ($data, $r): void {
+            $agrovetProduct = AgrovetProduct::with(['inventoryProduct', 'shop'])->lockForUpdate()->findOrFail($data['product_id']);
+            $inventoryProduct = Product::query()->lockForUpdate()->findOrFail($agrovetProduct->inventory_product_id);
+            $inventoryProduct->update(['cost_price' => $data['unit_cost']]);
+            $purchase = AgrovetPurchase::create([
+                ...$data,
+                'total_cost' => $data['quantity'] * $data['unit_cost'],
+                'purchased_at' => now(),
+            ]);
 
-        AgrovetStockMovement::create([
-            'product_id' => $data['product_id'],
-            'batch_number' => $data['batch_number'] ?? null,
-            'expiry_date' => $data['expiry_date'] ?? null,
-            'movement_type' => 'purchase',
-            'quantity' => $data['quantity'],
-            'unit' => AgrovetProduct::find($data['product_id'])->unit_base,
-            'unit_price' => $data['unit_cost'],
-            'reference_id' => $purch->id,
-            'reference_type' => 'purchase',
-            'moved_at' => now(),
-        ]);
+            $this->inventory->receiveStock(
+                product: $inventoryProduct,
+                shop: $agrovetProduct->shop,
+                quantity: (float) $data['quantity'],
+                user: $r->user(),
+                referenceId: (string) $purchase->id,
+            );
+        });
 
         return redirect()->route('tenant.agrovet.purchases')->with('success', 'Purchase recorded.');
     }
 
     public function sales(): View
     {
-        return view('tenant.agrovet.sales', ['sales' => AgrovetSale::with('customer')->paginate(20)]);
+        return view('tenant.agrovet.sales', ['sales' => AgrovetSale::with(['customer', 'product.inventoryProduct'])->paginate(20)]);
     }
 
     public function createSale(): View
     {
         return view('tenant.agrovet.sales-create', [
-            'products' => AgrovetProduct::where('is_active', true)->get(),
+            'products' => AgrovetProduct::where('is_active', true)
+                ->whereHas('inventoryProduct', fn ($query) => $query->where('is_active', true)->whereHas('catalogItem', fn ($catalog) => $catalog->where('is_active', true)))
+                ->with(['inventoryProduct.catalogItem', 'inventoryProduct.stocks', 'shop'])
+                ->get(),
             'customers' => AgrovetCustomer::where('is_active', true)->get(),
         ]);
     }
@@ -139,57 +152,79 @@ class AgrovetController extends Controller
     public function storeSale(Request $r): RedirectResponse
     {
         $data = $r->validate([
-            'customer_id' => 'nullable|integer',
+            'customer_id' => 'nullable|required_if:payment_type,credit|integer',
             'product_id' => 'required|integer',
             'quantity' => 'required|numeric|min:0.001',
             'payment_type' => 'required|in:cash,credit,mpesa',
             'reference' => 'nullable|string',
-            'unit_price' => 'required|numeric|min:0',
         ]);
-        $product = AgrovetProduct::findOrFail($data['product_id']);
-        $total = $data['quantity'] * $data['unit_price'];
         $tenant = TenantContext::getTenant();
-        $payMeta = null;
-        if ($data['payment_type'] !== 'credit') {
-            $payMeta = $this->payments->preparePayment($tenant->id, TenantContext::getShopId(), $data['payment_type'] === 'mpesa' ? 'mpesa' : 'cash', $total, 'agrovet', $data['reference'] ?? null);
-        }
-
-        if ($data['payment_type'] === 'credit' && ! empty($data['customer_id'])) {
-            $customer = AgrovetCustomer::findOrFail($data['customer_id']);
-            abort_if($customer->credit_balance + $total > $customer->credit_limit, 422, 'Credit limit exceeded.');
-        }
-
         $saleNumber = 'AV-'.date('Ymd').'-'.strtoupper(substr(uniqid(), 0, 5));
-        $sale = AgrovetSale::create([
-            'customer_id' => $data['customer_id'] ?? null,
-            'sale_number' => $saleNumber,
-            'total_amount' => $total,
-            'payment_type' => $data['payment_type'],
-            'reference' => $data['reference'] ?? null,
-            'payment_meta' => $payMeta,
-            'sold_at' => now(),
-        ]);
+        DB::transaction(function () use ($data, $tenant, $saleNumber, $r): void {
+            $agrovetProduct = AgrovetProduct::query()
+                ->where('is_active', true)
+                ->lockForUpdate()
+                ->findOrFail($data['product_id']);
+            $product = Product::query()->lockForUpdate()->findOrFail($agrovetProduct->inventory_product_id);
+            $shop = Shop::query()->findOrFail($agrovetProduct->shop_id);
+            abort_unless((int) $agrovetProduct->tenant_id === (int) $tenant->id && (int) $shop->tenant_id === (int) $tenant->id, 404);
+            $catalogItem = CatalogItem::query()->where('tenant_id', $tenant->id)->where('product_id', $product->id)->where('is_active', true)->firstOrFail();
+            $stock = InventoryStock::query()->where('tenant_id', $tenant->id)->where('shop_id', $shop->id)->where('product_id', $product->id)->lockForUpdate()->first();
+            $available = max(0, (float) ($stock?->quantity ?? 0) - (float) ($stock?->reserved_quantity ?? 0));
+            abort_if((float) $data['quantity'] > $available, 422, 'Insufficient available stock for this sale.');
+            $total = (float) $data['quantity'] * (float) $catalogItem->selling_price;
 
-        AgrovetStockMovement::create([
-            'product_id' => $data['product_id'],
-            'movement_type' => 'sale',
-            'quantity' => -abs($data['quantity']),
-            'unit' => $product->unit_base,
-            'unit_price' => $data['unit_price'],
-            'reference_id' => $sale->id,
-            'reference_type' => 'sale',
-            'moved_at' => now(),
-        ]);
+            $payMeta = null;
+            if ($data['payment_type'] !== 'credit') {
+                $payMeta = $this->payments->preparePayment(
+                    $tenant->id,
+                    TenantContext::getShopId(),
+                    $data['payment_type'] === 'mpesa' ? 'mpesa' : 'cash',
+                    $total,
+                    'agrovet',
+                    $data['reference'] ?? null,
+                );
+            }
 
-        if ($data['payment_type'] === 'credit' && ! empty($data['customer_id'])) {
-            AgrovetCreditLedger::create([
-                'customer_id' => $data['customer_id'],
-                'type' => 'sale',
-                'amount' => $total,
-                'reference' => $saleNumber,
+            $customer = null;
+            if ($data['payment_type'] === 'credit' && ! empty($data['customer_id'])) {
+                $customer = AgrovetCustomer::query()->lockForUpdate()->findOrFail($data['customer_id']);
+                abort_if($customer->credit_balance + $total > $customer->credit_limit, 422, 'Credit limit exceeded.');
+            }
+
+            $sale = AgrovetSale::create([
+                'customer_id' => $customer?->id,
+                'product_id' => $agrovetProduct->id,
+                'quantity' => $data['quantity'],
+                'sale_number' => $saleNumber,
+                'total_amount' => $total,
+                'payment_type' => $data['payment_type'],
+                'reference' => $data['reference'] ?? null,
+                'payment_meta' => $payMeta,
+                'sold_at' => now(),
             ]);
-            AgrovetCustomer::where('id', $data['customer_id'])->increment('credit_balance', $total);
-        }
+
+            $this->inventory->adjustStock(
+                product: $product,
+                shop: $shop,
+                quantityDelta: -abs((float) $data['quantity']),
+                type: 'sale',
+                user: $r->user(),
+                reason: "Agrovet Sale #{$saleNumber}",
+                referenceType: AgrovetSale::class,
+                referenceId: (string) $sale->id,
+            );
+
+            if ($customer !== null) {
+                AgrovetCreditLedger::create([
+                    'customer_id' => $customer->id,
+                    'type' => 'sale',
+                    'amount' => $total,
+                    'reference' => $saleNumber,
+                ]);
+                $customer->increment('credit_balance', $total);
+            }
+        });
 
         return redirect()->route('tenant.agrovet.sales')->with('success', 'Sale recorded.');
     }

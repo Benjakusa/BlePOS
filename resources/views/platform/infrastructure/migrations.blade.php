@@ -30,14 +30,14 @@
     <h2>Executed Migration History</h2>
     <table style="width: 100%; border-collapse: collapse; margin-top: 12px;">
         <thead>
-            <tr style="border-bottom: 1px solid #e2e8f0;">
+            <tr style="border-bottom: 1px solid #e4e4e7;">
                 <th style="text-align: left; padding: 8px;">Migration File</th>
                 <th style="text-align: center; padding: 8px;">Status</th>
             </tr>
         </thead>
         <tbody>
             @foreach($migrationStatus['ran_migrations'] as $mig)
-                <tr style="border-bottom: 1px solid #f1f5f9;">
+                <tr style="border-bottom: 1px solid #f4f4f5;">
                     <td style="padding: 8px;"><code>{{ $mig }}</code></td>
                     <td style="text-align: center; padding: 8px;">
                         <span class="badge" style="background: transparent; color: var(--clr-green); box-shadow: var(--shadow-sm);">MIGRATED</span>

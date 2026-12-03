@@ -5,7 +5,7 @@
             <clipPath id="lake-clip" clipPathUnits="userSpaceOnUse">
                 <use href="#lake-shape"/>
             </clipPath>
-            <linearGradient id="lake-water-gradient" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id="lake-water-gradient" x1="0" y1="1" x2="0" y2="0">
                 <stop offset="0" stop-color="var(--lake-water-light, #75c9ed)"/>
                 <stop offset="1" stop-color="var(--lake-water-dark, #168fc1)"/>
             </linearGradient>

@@ -64,7 +64,7 @@
                 <td>+ Cash Sales:</td>
                 <td style="text-align: right; color: var(--clr-green);">+KES {{ number_format((float) $shift->cash_sales, 2) }}</td>
             </tr>
-            <tr style="border-top: 2px solid #cbd5e1; font-weight: bold; font-size: 15px;">
+            <tr style="border-top: 2px solid #d4d4d8; font-weight: bold; font-size: 15px;">
                 <td>Expected Cash in Drawer:</td>
                 <td style="text-align: right; color: #0f172a;">KES {{ number_format((float) $shift->calculateExpectedCash(), 2) }}</td>
             </tr>
@@ -84,7 +84,7 @@
 
         @if($shift->isOpen())
             <!-- Cash Movement Form -->
-            <div style="margin-top: 20px; border-top: 1px solid #e2e8f0; padding-top: 16px;">
+            <div style="margin-top: 20px; border-top: 1px solid #e4e4e7; padding-top: 16px;">
                 <h3 style="font-size: 15px; margin: 0 0 10px;">Record Cash In / Cash Out</h3>
                 <form action="{{ route('tenant.shifts.cash-movement', $shift) }}" method="POST" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end;">
                     @csrf

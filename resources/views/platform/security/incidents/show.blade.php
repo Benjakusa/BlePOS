@@ -64,7 +64,7 @@
                 @endforelse
             </div>
 
-            <form method="POST" action="{{ route('platform.security.incidents.notes', $incident) }}" style="display: flex; flex-direction: column; gap: 12px; border-top: 1px solid #CBD5E1; padding-top: 16px;">
+            <form method="POST" action="{{ route('platform.security.incidents.notes', $incident) }}" style="display: flex; flex-direction: column; gap: 12px; border-top: 1px solid #d4d4d8; padding-top: 16px;">
                 @csrf
                 <x-input type="textarea" name="note" label="Append Timeline Note / Action" rows="3" required placeholder="Record investigation findings, mitigation steps, or updates..." />
                 <x-input type="checkbox" name="is_containment_action" value="1" label="Mark as active containment action" />

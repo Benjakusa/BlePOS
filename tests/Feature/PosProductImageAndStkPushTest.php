@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\InventoryStock;
 use App\Models\MpesaCredential;
 use App\Models\Product;
 use App\Models\Shop;
@@ -35,7 +36,7 @@ class PosProductImageAndStkPushTest extends TestCase
 
         $file = UploadedFile::fake()->image('burger.jpg', 300, 300);
 
-        $response = $this->actingAs($owner, 'web')->post(route('tenant.products.store'), [
+        $response = $this->actingAs($owner, 'web')->post(route('tenant.inventory.products.store'), [
             'name' => 'Double Smash Burger',
             'sku' => 'RES-BRG-001',
             'barcode' => '60099901',
@@ -46,16 +47,30 @@ class PosProductImageAndStkPushTest extends TestCase
             'image' => $file,
         ]);
 
-        $response->assertRedirect(route('tenant.products.index'));
+        $response->assertRedirect(route('tenant.inventory.index'));
 
         $product = Product::withoutGlobalScopes()->where('sku', 'RES-BRG-001')->firstOrFail();
         $this->assertNotNull($product->image_path);
         Storage::disk('public')->assertExists($product->image_path);
 
-        $lookupResponse = $this->actingAs($owner, 'web')->getJson(route('tenant.products.lookup', ['q' => 'Smash']));
+        $this->actingAs($owner, 'web')->getJson(route('tenant.products.lookup', ['q' => 'Smash']))
+            ->assertOk()->assertJson(['found' => false]);
+        $this->actingAs($owner, 'web')->post(route('tenant.products.store'), [
+            'product_id' => $product->id,
+            'category_id' => $category->id,
+            'selling_price' => 875,
+            'tax_rate' => 16,
+            'tax_type' => 'inclusive',
+            'is_active' => 1,
+        ])->assertRedirect(route('tenant.products.index'));
+
+        $shop = Shop::withoutGlobalScopes()->where('tenant_id', $owner->tenant_id)->firstOrFail();
+        InventoryStock::create(['tenant_id' => $owner->tenant_id, 'shop_id' => $shop->id, 'product_id' => $product->id, 'quantity' => 10]);
+        $lookupResponse = $this->actingAs($owner, 'web')->getJson(route('tenant.products.lookup', ['q' => 'Smash', 'shop_id' => $shop->id]));
         $lookupResponse->assertStatus(200)
             ->assertJsonPath('found', true)
             ->assertJsonPath('products.0.sku', 'RES-BRG-001')
+            ->assertJsonPath('products.0.selling_price', '875.00')
             ->assertJsonPath('products.0.image_url', asset('storage/'.$product->image_path));
     }
 

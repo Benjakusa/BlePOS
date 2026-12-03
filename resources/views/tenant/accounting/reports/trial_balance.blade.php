@@ -62,7 +62,7 @@
             @endforelse
         </tbody>
         <tfoot>
-            <tr style=" font-weight: 750; border-top: 2px solid #cbd5e1; font-size: 15px;">
+            <tr style=" font-weight: 750; border-top: 2px solid #d4d4d8; font-size: 15px;">
                 <td colspan="3" style="text-align: right; padding: 12px 14px;">Total Balanced:</td>
                 <td style="text-align: right; font-family: Helvetica, Arial, sans-serif;">{{ number_format((float) $report['total_debit'], 2) }}</td>
                 <td style="text-align: right; font-family: Helvetica, Arial, sans-serif;">{{ number_format((float) $report['total_credit'], 2) }}</td>

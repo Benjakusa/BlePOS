@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CashierShift;
+use App\Models\CatalogItem;
 use App\Models\MpesaTransaction;
 use App\Models\PharmacyBatch;
 use App\Models\Product;
@@ -131,6 +132,12 @@ class SaleService
                 foreach ($items as $itemData) {
                     $product = Product::query()->where('tenant_id', $shop->tenant_id)
                         ->where('is_active', true)->lockForUpdate()->findOrFail($itemData['product_id']);
+                    $catalogItem = CatalogItem::query()
+                        ->where('tenant_id', $shop->tenant_id)
+                        ->where('product_id', $product->id)
+                        ->where('is_active', true)
+                        ->lockForUpdate()
+                        ->firstOrFail();
                     abort_if(
                         $product->is_reusable && (! $product->track_stock || (int) $product->availability_period_hours < 1),
                         422,
@@ -156,7 +163,7 @@ class SaleService
                         );
                         $pharmacyDispensings[] = [$product, $qty, $batch, $itemData, $pharmacist];
                     }
-                    $unitPrice = (string) $product->selling_price;
+                    $unitPrice = (string) $catalogItem->selling_price;
                     $itemDiscount = (string) ($itemData['discount'] ?? '0.00');
                     $discountEnabled = $user->hasPermission('pos.discount.apply') || $user->hasPermission('pos.sale.discount');
                     $discountOverride = $user->hasPermission('pos.discount.override');
@@ -172,14 +179,14 @@ class SaleService
                     $lineSub = bcsub(bcmul($unitPrice, (string) $qty, 4), $itemDiscount, 2);
 
                     // Tax calculation
-                    $taxRate = (string) $product->tax_rate;
-                    if ($product->tax_type === 'inclusive' && (float) $taxRate > 0) {
+                    $taxRate = (string) $catalogItem->tax_rate;
+                    if ($catalogItem->tax_type === 'inclusive' && (float) $taxRate > 0) {
                         // Tax included: tax = lineSub - (lineSub / (1 + rate/100))
                         $divisor = bcadd('1', bcdiv($taxRate, '100', 4), 4);
                         $net = bcdiv($lineSub, $divisor, 2);
                         $taxAmount = bcsub($lineSub, $net, 2);
                         $lineTotal = $lineSub;
-                    } elseif ($product->tax_type === 'exclusive' && (float) $taxRate > 0) {
+                    } elseif ($catalogItem->tax_type === 'exclusive' && (float) $taxRate > 0) {
                         $taxAmount = bcmul($lineSub, bcdiv($taxRate, '100', 4), 2);
                         $lineTotal = bcadd($lineSub, $taxAmount, 2);
                     } else {
@@ -481,6 +488,8 @@ class SaleService
         $subtotal = $discountTotal = $taxTotal = $grandTotal = '0.00';
         foreach ($items as $itemData) {
             $product = Product::query()->where('tenant_id', $shop->tenant_id)->where('is_active', true)->findOrFail($itemData['product_id']);
+            $catalogItem = CatalogItem::query()->where('tenant_id', $shop->tenant_id)
+                ->where('product_id', $product->id)->where('is_active', true)->firstOrFail();
             $qty = number_format((float) ($itemData['quantity'] ?? 1), 4, '.', '');
             if ($shop->tenant?->industry === 'pharmacy') {
                 $pharmacist = ! empty($itemData['pharmacist_user_id']) ? User::query()->findOrFail((int) $itemData['pharmacist_user_id']) : null;
@@ -496,19 +505,19 @@ class SaleService
             $discount = (string) ($itemData['discount'] ?? '0.00');
             $discountAllowed = $user->hasPermission('pos.discount.apply') || $user->hasPermission('pos.sale.discount') || $user->hasPermission('pos.discount.override');
             abort_if(bccomp($discount, '0.00', 2) > 0 && ! $discountAllowed, 403, 'Discount permission required.');
-            $gross = bcmul((string) $product->selling_price, $qty, 2);
+            $gross = bcmul((string) $catalogItem->selling_price, $qty, 2);
             abort_if(bccomp($discount, $gross, 2) > 0, 422, 'Discount cannot exceed item price.');
             if (bccomp($discount, '0.00', 2) > 0 && ! $user->hasPermission('pos.discount.override')) {
                 $cap = bcdiv(bcmul($gross, number_format((float) config('pos.max_discount_percent', 10), 2, '.', ''), 4), '100.00', 2);
                 abort_if(bccomp($discount, $cap, 2) > 0, 422, 'Discount exceeds the cashier discount limit.');
             }
-            $lineSubtotal = bcsub(bcmul((string) $product->selling_price, $qty, 4), $discount, 2);
-            $rate = (string) $product->tax_rate;
-            if ($product->tax_type === 'inclusive' && (float) $rate > 0) {
+            $lineSubtotal = bcsub(bcmul((string) $catalogItem->selling_price, $qty, 4), $discount, 2);
+            $rate = (string) $catalogItem->tax_rate;
+            if ($catalogItem->tax_type === 'inclusive' && (float) $rate > 0) {
                 $divisor = bcadd('1', bcdiv($rate, '100', 4), 4);
                 $lineTax = bcsub($lineSubtotal, bcdiv($lineSubtotal, $divisor, 2), 2);
                 $lineTotal = $lineSubtotal;
-            } elseif ($product->tax_type === 'exclusive' && (float) $rate > 0) {
+            } elseif ($catalogItem->tax_type === 'exclusive' && (float) $rate > 0) {
                 $lineTax = bcmul($lineSubtotal, bcdiv($rate, '100', 4), 2);
                 $lineTotal = bcadd($lineSubtotal, $lineTax, 2);
             } else {

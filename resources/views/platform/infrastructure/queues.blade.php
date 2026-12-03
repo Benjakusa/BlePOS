@@ -34,7 +34,7 @@
     <h2>Failed Background Jobs</h2>
     <table style="width: 100%; border-collapse: collapse; margin-top: 12px;">
         <thead>
-            <tr style="border-bottom: 1px solid #e2e8f0;">
+            <tr style="border-bottom: 1px solid #e4e4e7;">
                 <th style="text-align: left; padding: 8px;">ID</th>
                 <th style="text-align: left; padding: 8px;">Connection / Queue</th>
                 <th style="text-align: left; padding: 8px;">Exception Summary</th>
@@ -44,7 +44,7 @@
         </thead>
         <tbody>
             @forelse($failedJobs as $job)
-                <tr style="border-bottom: 1px solid #f1f5f9;">
+                <tr style="border-bottom: 1px solid #f4f4f5;">
                     <td style="padding: 8px;"><code>{{ $job->uuid ?? $job->id }}</code></td>
                     <td style="padding: 8px;">{{ $job->connection }} / {{ $job->queue }}</td>
                     <td style="padding: 8px; font-size: 13px; color: #dc2626;">{{ Str::limit($job->exception, 120) }}</td>

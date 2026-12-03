@@ -27,7 +27,7 @@
     <h2>Overdue Invoices Awaiting Collection ({{ $overdueInvoices->count() }})</h2>
     <table style="width: 100%; border-collapse: collapse; margin-top: 12px;">
         <thead>
-            <tr style="border-bottom: 1px solid #e2e8f0;">
+            <tr style="border-bottom: 1px solid #e4e4e7;">
                 <th style="text-align: left; padding: 8px;">Invoice #</th>
                 <th style="text-align: left; padding: 8px;">Tenant</th>
                 <th style="text-align: left; padding: 8px;">Due Date</th>
@@ -42,7 +42,7 @@
                 @php
                     $days = (int) now()->startOfDay()->diffInDays($inv->due_date);
                 @endphp
-                <tr style="border-bottom: 1px solid #f1f5f9;">
+                <tr style="border-bottom: 1px solid #f4f4f5;">
                     <td style="padding: 8px;"><code>{{ $inv->invoice_number }}</code></td>
                     <td style="padding: 8px;">{{ $inv->tenant->name }}</td>
                     <td style="padding: 8px;">{{ $inv->due_date?->format('Y-m-d') }}</td>
@@ -70,7 +70,7 @@
     <h2>Recent Dunning Events & Escalations</h2>
     <table style="width: 100%; border-collapse: collapse; margin-top: 12px;">
         <thead>
-            <tr style="border-bottom: 1px solid #e2e8f0;">
+            <tr style="border-bottom: 1px solid #e4e4e7;">
                 <th style="text-align: left; padding: 8px;">Timestamp</th>
                 <th style="text-align: left; padding: 8px;">Tenant</th>
                 <th style="text-align: left; padding: 8px;">Invoice</th>
@@ -81,7 +81,7 @@
         </thead>
         <tbody>
             @forelse($events as $event)
-                <tr style="border-bottom: 1px solid #f1f5f9;">
+                <tr style="border-bottom: 1px solid #f4f4f5;">
                     <td style="padding: 8px;">{{ $event->triggered_at->format('Y-m-d H:i') }}</td>
                     <td style="padding: 8px;">{{ $event->tenant->name }}</td>
                     <td style="padding: 8px;"><code>{{ $event->invoice->invoice_number }}</code></td>

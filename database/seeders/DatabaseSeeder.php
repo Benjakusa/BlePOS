@@ -20,6 +20,11 @@ class DatabaseSeeder extends Seeder
             PlatformRoleSeeder::class,
             ModuleCatalogueSeeder::class,
             DemoBusinessesSeeder::class,
+            DemoAgrovetSeeder::class,
+            HotelTenantSeeder::class,
+            RestaurantTenantSeeder::class,
+            PharmacyDemoSeeder::class,
+            ParcelDeliveryDemoSeeder::class,
             PrintingBrandingDemoSeeder::class,
         ]);
     }

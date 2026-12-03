@@ -11,6 +11,7 @@ use App\Http\Middleware\EnsurePlatformStepUp;
 use App\Http\Middleware\EnsureTenantIndustry;
 use App\Http\Middleware\EnsureTenantMfa;
 use App\Http\Middleware\EnsureTenantPermission;
+use App\Http\Middleware\EnsureTenantStepUp;
 use App\Http\Middleware\PlatformSecurityHeaders;
 use App\Http\Middleware\RecordTenantActivity;
 use App\Http\Middleware\RequiresTenantContext;
@@ -29,6 +30,7 @@ use Illuminate\Session\Middleware\StartSession;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -59,7 +61,7 @@ return Application::configure(basePath: dirname(__DIR__))
             return route('platform.login');
         });
         $middleware->validateCsrfTokens(except: [
-            "api/mpesa/callback/*",
+            'api/mpesa/callback/*',
         ]);
 
         $middleware->alias([
@@ -76,7 +78,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.activity' => RecordTenantActivity::class,
             'shop.isolate' => EnforceShopIsolation::class,
             'tenant.permission' => EnsureTenantPermission::class,
-            'tenant.step-up' => \App\Http\Middleware\EnsureTenantStepUp::class,
+            'tenant.step-up' => EnsureTenantStepUp::class,
             'tenant.industry' => EnsureTenantIndustry::class,
             'tenant.mfa' => EnsureTenantMfa::class,
             'module.enabled' => EnsureModuleEnabled::class,

@@ -77,13 +77,22 @@ class PharmacyController extends Controller
             'supplier_name' => ['nullable', 'string', 'max:150'],
             'initial_quantity' => ['required', 'numeric', 'gt:0'],
             'unit_cost' => ['nullable', 'numeric', 'min:0'],
+            'stock_mode' => ['required', 'in:new_receipt,existing_inventory'],
         ]);
         $shop = Shop::query()->where('tenant_id', $tenant->id)->findOrFail($data['shop_id']);
         abort_unless($request->user()->canAccessShop($shop), 403);
         $product = Product::query()->where('tenant_id', $tenant->id)->findOrFail($data['product_id']);
-        $pharmacy->recordBatch($shop, $product, $data, $request->user());
+        $pharmacy->recordBatch(
+            $shop,
+            $product,
+            $data,
+            $request->user(),
+            adjustInventory: $data['stock_mode'] === 'new_receipt',
+        );
 
-        return back()->with('status', 'Medicine batch recorded and shop stock updated.');
+        return back()->with('status', $data['stock_mode'] === 'new_receipt'
+            ? 'Medicine batch recorded and Inventory stock received.'
+            : 'Existing Inventory stock linked to its medicine batch; stock was not added a second time.');
     }
 
     public function storePrescription(Request $request): RedirectResponse

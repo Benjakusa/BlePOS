@@ -15,7 +15,7 @@
 
 @foreach($modulesByCategory as $category => $categoryModules)
     <section class="panel" style="max-width: 100%; margin-bottom: 24px;">
-        <h2 style="font-size: 18px; margin-top: 0; margin-bottom: 14px; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;">
+        <h2 style="font-size: 18px; margin-top: 0; margin-bottom: 14px; border-bottom: 2px solid #e4e4e7; padding-bottom: 8px;">
             {{ $category }} Modules
             <small class="muted" style="font-size: 13px; font-weight: normal;">({{ $categoryModules->count() }})</small>
         </h2>

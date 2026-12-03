@@ -150,7 +150,7 @@
             @endforeach
         </div>
 
-        <div style="margin-top: 20px; border-top: 1px solid #e2e8f0; padding-top: 14px;">
+        <div style="margin-top: 20px; border-top: 1px solid #e4e4e7; padding-top: 14px;">
             <div style="font-size: 14px; font-weight: 600; margin-bottom: 6px;">Support SLA & Operational Reliability</div>
             <div style="display: flex; justify-content: space-between; font-size: 13px;">
                 <span>Support SLA Resolution Rate:</span>
@@ -201,7 +201,7 @@
                     <td><strong>{{ $mod['enabled_tenants_count'] }}</strong> tenants</td>
                     <td>
                         <div style="display: flex; align-items: center; gap: 8px;">
-                            <div style="width: 80px; height: 6px; background: #e2e8f0; border-radius: 3px; overflow: hidden;">
+                            <div style="width: 80px; height: 6px; background: #e4e4e7; border-radius: 3px; overflow: hidden;">
                                 <div style="width: {{ min(100, $mod['adoption_rate']) }}%; height: 100%; background: var(--clr-green);"></div>
                             </div>
                             <span>{{ $mod['adoption_rate'] }}%</span>

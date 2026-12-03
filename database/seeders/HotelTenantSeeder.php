@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\InventoryStock;
 use App\Models\Plan;
 use App\Models\Product;
+use App\Models\CatalogItem;
 use App\Models\Register;
 use App\Models\Shop;
 use App\Models\Subscription;
@@ -17,6 +18,7 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use App\Support\SeederScopeContext;
 
 class HotelTenantSeeder extends Seeder
 {
@@ -25,6 +27,7 @@ class HotelTenantSeeder extends Seeder
      */
     public function run(): void
     {
+        $scope = new SeederScopeContext;
         // 1. Ensure a Trial Plan exists
         $trialPlan = Plan::firstOrCreate(
             ['code' => 'trial'],
@@ -380,6 +383,10 @@ class HotelTenantSeeder extends Seeder
                     'reorder_level' => $prod['reorder_level'],
                     'is_active' => true,
                 ]
+            );
+            CatalogItem::withoutGlobalScopes()->updateOrCreate(
+                ['tenant_id' => $tenant->id, 'product_id' => $product->id],
+                ['category_id' => $cat->id, 'selling_price' => $prod['selling_price'], 'tax_rate' => $prod['tax_rate'], 'tax_type' => $prod['tax_type'], 'is_active' => true],
             );
 
             // Record initial stock level in Main Shop

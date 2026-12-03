@@ -18,6 +18,7 @@ use App\Models\IndustryTemplate;
 use App\Models\InventoryStock;
 use App\Models\Plan;
 use App\Models\Product;
+use App\Models\CatalogItem;
 use App\Models\Register;
 use App\Models\Shop;
 use App\Models\Subscription;
@@ -110,7 +111,119 @@ class DemoBusinessesSeeder extends Seeder
         ], $trialPlan, $permissions);
         $this->seedWholesaleData($wholesale['tenant'], $wholesale['shop']);
 
-        $this->command?->info('Seeded LiftLab Fitness, SwiftMove Fleet Services, and NorthStar Wholesale.');
+        foreach ($this->additionalIndustryBusinesses() as $businessData) {
+            $business = $this->seedBusiness($businessData, $trialPlan, $permissions);
+            $this->seedIndustryCatalog($business['tenant'], $business['shop'], $businessData['products']);
+        }
+
+        $this->command?->info('Seeded demo companies for gym, fleet, wholesale, auto garage, fuel station, general retail, supermarket, and salon.');
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function additionalIndustryBusinesses(): array
+    {
+        return [
+            [
+                'name' => 'Kifaru Auto Care & Service Centre', 'trading_name' => 'Kifaru Auto Care',
+                'code' => 'GAR-DEMO-01', 'slug' => 'kifaru-auto-care', 'business_type' => 'auto-garage', 'industry' => 'auto-garage',
+                'owner_name' => 'Kifaru Demo Owner', 'owner_email' => 'owner@kifaru.test', 'owner_phone' => '+254700606001',
+                'county' => 'Nairobi', 'address' => 'Enterprise Road, Nairobi', 'domain' => 'kifaru.blepos.local',
+                'shop_name' => 'Kifaru Main Workshop', 'shop_code' => 'KIF-MAIN', 'register_name' => 'Workshop Counter',
+                'register_code' => 'KIF-TILL-01', 'cashier_email' => 'counter@kifaru.test', 'cashier_name' => 'Kifaru Service Counter',
+                'products' => [
+                    ['name' => 'Engine Oil 5W-30 4L', 'sku' => 'KIF-OIL-4L', 'category' => 'Service Parts', 'cost_price' => '2600.00', 'selling_price' => '3400.00', 'stock' => '28.0000'],
+                    ['name' => 'Oil Filter - Universal', 'sku' => 'KIF-FILTER-01', 'category' => 'Service Parts', 'cost_price' => '450.00', 'selling_price' => '750.00', 'stock' => '45.0000'],
+                    ['name' => 'Brake Pad Set - Front', 'sku' => 'KIF-BRAKE-01', 'category' => 'Service Parts', 'cost_price' => '2800.00', 'selling_price' => '3900.00', 'stock' => '12.0000'],
+                ],
+            ],
+            [
+                'name' => 'RidgeFuel Service Station', 'trading_name' => 'RidgeFuel',
+                'code' => 'FUEL-DEMO-01', 'slug' => 'ridgefuel-station', 'business_type' => 'fuel-station', 'industry' => 'fuel-station',
+                'owner_name' => 'RidgeFuel Demo Owner', 'owner_email' => 'owner@ridgefuel.test', 'owner_phone' => '+254700707001',
+                'county' => 'Kiambu', 'address' => 'Thika Road, Ruiru', 'domain' => 'ridgefuel.blepos.local',
+                'shop_name' => 'RidgeFuel Ruiru Forecourt', 'shop_code' => 'RF-RUI', 'register_name' => 'Forecourt Till 1',
+                'register_code' => 'RF-TILL-01', 'cashier_email' => 'attendant@ridgefuel.test', 'cashier_name' => 'RidgeFuel Attendant',
+                'products' => [
+                    ['name' => 'Unleaded Petrol', 'sku' => 'RF-PETROL', 'category' => 'Fuel', 'unit' => 'litre', 'cost_price' => '174.00', 'selling_price' => '184.00', 'stock' => '2400.0000'],
+                    ['name' => 'Automotive Diesel', 'sku' => 'RF-DIESEL', 'category' => 'Fuel', 'unit' => 'litre', 'cost_price' => '158.00', 'selling_price' => '168.00', 'stock' => '1800.0000'],
+                    ['name' => 'Engine Oil 1L', 'sku' => 'RF-OIL-1L', 'category' => 'Lubricants', 'cost_price' => '650.00', 'selling_price' => '850.00', 'stock' => '36.0000'],
+                ],
+            ],
+            [
+                'name' => 'Mwangaza General Traders', 'trading_name' => 'Mwangaza General',
+                'code' => 'GRT-DEMO-01', 'slug' => 'mwangaza-general', 'business_type' => 'general_retail', 'industry' => 'general_retail',
+                'owner_name' => 'Mwangaza Demo Owner', 'owner_email' => 'owner@mwangaza.test', 'owner_phone' => '+254700808001',
+                'county' => 'Nairobi', 'address' => 'Ngara, Nairobi', 'domain' => 'mwangaza.blepos.local',
+                'shop_name' => 'Mwangaza Ngara Shop', 'shop_code' => 'MW-NGR', 'register_name' => 'Front Counter',
+                'register_code' => 'MW-TILL-01', 'cashier_email' => 'cashier@mwangaza.test', 'cashier_name' => 'Mwangaza Cashier',
+                'products' => [
+                    ['name' => 'Laundry Detergent 1kg', 'sku' => 'MW-DET-1KG', 'category' => 'Household', 'cost_price' => '180.00', 'selling_price' => '240.00', 'stock' => '70.0000'],
+                    ['name' => 'Bathing Soap Bar', 'sku' => 'MW-SOAP-01', 'category' => 'Personal Care', 'cost_price' => '45.00', 'selling_price' => '65.00', 'stock' => '120.0000'],
+                    ['name' => 'Maize Flour 2kg', 'sku' => 'MW-FLOUR-2KG', 'category' => 'Groceries', 'cost_price' => '125.00', 'selling_price' => '155.00', 'stock' => '90.0000'],
+                ],
+            ],
+            [
+                'name' => 'CityBasket Supermarket', 'trading_name' => 'CityBasket',
+                'code' => 'RTL-DEMO-01', 'slug' => 'citybasket-supermarket', 'business_type' => 'retail', 'industry' => 'retail',
+                'owner_name' => 'CityBasket Demo Owner', 'owner_email' => 'owner@citybasket.test', 'owner_phone' => '+254700909001',
+                'county' => 'Nairobi', 'address' => 'Kasarani, Nairobi', 'domain' => 'citybasket.blepos.local',
+                'shop_name' => 'CityBasket Kasarani', 'shop_code' => 'CB-KAS', 'register_name' => 'Checkout Lane 1',
+                'register_code' => 'CB-TILL-01', 'cashier_email' => 'cashier@citybasket.test', 'cashier_name' => 'CityBasket Cashier',
+                'products' => [
+                    ['name' => 'Long Grain Rice 2kg', 'sku' => 'CB-RICE-2KG', 'category' => 'Groceries', 'cost_price' => '260.00', 'selling_price' => '320.00', 'stock' => '80.0000'],
+                    ['name' => 'Fresh Milk 1L', 'sku' => 'CB-MILK-1L', 'category' => 'Dairy', 'cost_price' => '65.00', 'selling_price' => '80.00', 'stock' => '48.0000'],
+                    ['name' => 'Cooking Oil 1L', 'sku' => 'CB-OIL-1L', 'category' => 'Groceries', 'cost_price' => '230.00', 'selling_price' => '280.00', 'stock' => '54.0000'],
+                ],
+            ],
+            [
+                'name' => 'Bloom Salon, Spa & Barbershop', 'trading_name' => 'Bloom Salon & Spa',
+                'code' => 'SAL-DEMO-01', 'slug' => 'bloom-salon-spa', 'business_type' => 'salon', 'industry' => 'salon',
+                'owner_name' => 'Bloom Demo Owner', 'owner_email' => 'owner@bloom.test', 'owner_phone' => '+254701010001',
+                'county' => 'Nairobi', 'address' => 'Kilimani, Nairobi', 'domain' => 'bloom.blepos.local',
+                'shop_name' => 'Bloom Kilimani Studio', 'shop_code' => 'BL-KIL', 'register_name' => 'Reception Counter',
+                'register_code' => 'BL-TILL-01', 'cashier_email' => 'reception@bloom.test', 'cashier_name' => 'Bloom Receptionist',
+                'products' => [
+                    ['name' => 'Wash, Cut & Style', 'sku' => 'BL-SVC-CUT', 'category' => 'Salon Services', 'unit' => 'service', 'track_stock' => false, 'cost_price' => '0.00', 'selling_price' => '1800.00', 'stock' => '0.0000'],
+                    ['name' => 'Classic Barber Cut', 'sku' => 'BL-SVC-BARBER', 'category' => 'Barber Services', 'unit' => 'service', 'track_stock' => false, 'cost_price' => '0.00', 'selling_price' => '800.00', 'stock' => '0.0000'],
+                    ['name' => 'Deep Tissue Massage 60 min', 'sku' => 'BL-SVC-MASSAGE', 'category' => 'Spa Services', 'unit' => 'service', 'track_stock' => false, 'cost_price' => '0.00', 'selling_price' => '4500.00', 'stock' => '0.0000'],
+                ],
+            ],
+        ];
+    }
+
+    /** @param list<array<string, mixed>> $products */
+    private function seedIndustryCatalog(Tenant $tenant, Shop $shop, array $products): void
+    {
+        foreach ($products as $item) {
+            $category = Category::query()->updateOrCreate(
+                ['tenant_id' => $tenant->id, 'slug' => \Illuminate\Support\Str::slug($item['category'])],
+                ['name' => $item['category'], 'description' => 'Demo '.$item['category'].' items.', 'is_active' => true],
+            );
+            $trackStock = $item['track_stock'] ?? true;
+            $product = Product::query()->updateOrCreate(
+                ['tenant_id' => $tenant->id, 'sku' => $item['sku']],
+                [
+                    'category_id' => $category->id,
+                    'name' => $item['name'],
+                    'unit_of_measure' => $item['unit'] ?? 'piece',
+                    'cost_price' => $item['cost_price'],
+                    'selling_price' => $item['selling_price'],
+                    'tax_rate' => '16.00',
+                    'tax_type' => 'inclusive',
+                    'track_stock' => $trackStock,
+                    'reorder_level' => 5,
+                    'is_active' => true,
+                ],
+            );
+            CatalogItem::withoutGlobalScopes()->updateOrCreate(
+                ['tenant_id' => $tenant->id, 'product_id' => $product->id],
+                ['category_id' => $category->id, 'selling_price' => $item['selling_price'], 'tax_rate' => '16.00', 'tax_type' => 'inclusive', 'is_active' => true],
+            );
+            InventoryStock::query()->updateOrCreate(
+                ['tenant_id' => $tenant->id, 'shop_id' => $shop->id, 'product_id' => $product->id],
+                ['quantity' => $item['stock'], 'reserved_quantity' => '0.0000'],
+            );
+        }
     }
 
     /** @return array<string, mixed> */
@@ -158,6 +271,14 @@ class DemoBusinessesSeeder extends Seeder
             'accounting.view' => ['accounting', 'View accounts and journals'],
             'users.manage' => ['administration', 'Manage staff'],
             'shops.all.manage' => ['administration', 'Manage all shops'],
+            'garage.view' => ['garage', 'View garage operations'],
+            'garage.job.manage' => ['garage', 'Manage garage repair jobs'],
+            'garage.estimate.approve' => ['garage', 'Approve garage estimates'],
+            'garage.part.manage' => ['garage', 'Manage garage parts'],
+            'garage.payment.record' => ['garage', 'Record garage payments'],
+            'garage.mechanic.manage' => ['garage', 'Manage garage mechanics'],
+            'garage.vehicle.manage' => ['garage', 'Manage garage vehicles'],
+            'garage.customer.manage' => ['garage', 'Manage garage customers'],
         ];
         $permissionIds = [];
         foreach ($names as $name => [$group, $description]) {
@@ -374,6 +495,10 @@ class DemoBusinessesSeeder extends Seeder
             $product = Product::query()->updateOrCreate(
                 ['tenant_id' => $tenant->id, 'sku' => $productData['sku']],
                 ['category_id' => $category->id, 'name' => $productData['name'], 'unit_of_measure' => 'piece', 'cost_price' => $productData['cost_price'], 'selling_price' => $productData['selling_price'], 'tax_rate' => '16.00', 'tax_type' => 'inclusive', 'track_stock' => true, 'reorder_level' => 10, 'is_active' => true],
+            );
+            CatalogItem::withoutGlobalScopes()->updateOrCreate(
+                ['tenant_id' => $tenant->id, 'product_id' => $product->id],
+                ['category_id' => $category->id, 'selling_price' => $productData['selling_price'], 'tax_rate' => '16.00', 'tax_type' => 'inclusive', 'is_active' => true],
             );
             InventoryStock::query()->updateOrCreate(
                 ['tenant_id' => $tenant->id, 'shop_id' => $shop->id, 'product_id' => $product->id],

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\CatalogItem;
 use App\Models\InventoryStock;
 use App\Models\Product;
 use App\Models\Shop;
@@ -106,6 +107,36 @@ class TenantCatalogTest extends TestCase
         $this->assertTrue(in_array($editResponse->status(), [403, 404]));
     }
 
+    public function test_catalogue_rejects_an_inventory_product_owned_by_another_tenant(): void
+    {
+        $tenantA = Tenant::factory()->create();
+        $tenantB = Tenant::factory()->create();
+        TenantContext::setTenant($tenantA);
+        $userA = $this->createTenantUserWithPermissions($tenantA, ['catalog.products.manage']);
+
+        TenantContext::setTenant($tenantB);
+        $productB = Product::create([
+            'tenant_id' => $tenantB->id,
+            'name' => 'Tenant B Private Stock',
+            'sku' => 'TENANT-B-STOCK',
+            'cost_price' => 100,
+            'selling_price' => 150,
+            'track_stock' => true,
+        ]);
+
+        TenantContext::setTenant($tenantA);
+        $response = $this->actingAs($userA)->post(route('tenant.products.store'), [
+            'product_id' => $productB->id,
+            'selling_price' => 150,
+            'tax_rate' => 16,
+            'tax_type' => 'inclusive',
+            'is_active' => 1,
+        ]);
+
+        $response->assertSessionHasErrors('product_id');
+        $this->assertDatabaseMissing('catalog_items', ['tenant_id' => $tenantA->id, 'product_id' => $productB->id]);
+    }
+
     public function test_tenant_user_can_create_and_lookup_products(): void
     {
         $tenant = Tenant::factory()->create();
@@ -114,6 +145,7 @@ class TenantCatalogTest extends TestCase
         $user = $this->createTenantUserWithPermissions($tenant, [
             'catalog.products.manage',
             'catalog.categories.manage',
+            'inventory.receive',
         ]);
 
         $category = Category::create([
@@ -122,7 +154,7 @@ class TenantCatalogTest extends TestCase
             'slug' => 'grain-flour',
         ]);
 
-        $storeResponse = $this->actingAs($user)->post(route('tenant.products.store'), [
+        $storeResponse = $this->actingAs($user)->post(route('tenant.inventory.products.store'), [
             'name' => 'Pembe Maize Flour 2kg',
             'sku' => 'PEMBE-2KG',
             'barcode' => '616110123456',
@@ -130,12 +162,10 @@ class TenantCatalogTest extends TestCase
             'cost_price' => 170.00,
             'selling_price' => 210.00,
             'tax_rate' => 16.00,
-            'unit' => 'packet',
             'track_stock' => 1,
-            'is_active' => 1,
         ]);
 
-        $storeResponse->assertRedirect(route('tenant.products.index'));
+        $storeResponse->assertRedirect(route('tenant.inventory.index'));
         $this->assertDatabaseHas('products', [
             'tenant_id' => $tenant->id,
             'sku' => 'PEMBE-2KG',
@@ -153,9 +183,31 @@ class TenantCatalogTest extends TestCase
             'quantity' => 10,
         ]);
 
+        $unlistedLookup = $this->actingAs($user)->getJson(route('tenant.products.lookup', [
+            'barcode' => '616110123456', 'shop_id' => $shop->id,
+        ]));
+        $unlistedLookup->assertOk()->assertJson(['found' => false]);
+
+        $inventoryProductId = Product::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('sku', 'PEMBE-2KG')->value('id');
+        $catalogueResponse = $this->actingAs($user)->post(route('tenant.products.store'), [
+            'product_id' => $inventoryProductId,
+            'category_id' => $category->id,
+            'selling_price' => 215,
+            'tax_rate' => 16,
+            'tax_type' => 'inclusive',
+            'is_active' => 1,
+        ]);
+        $catalogueResponse->assertRedirect(route('tenant.products.index'));
+        $this->assertDatabaseHas('catalog_items', [
+            'tenant_id' => $tenant->id,
+            'product_id' => $inventoryProductId,
+            'selling_price' => '215.00',
+        ]);
+
         // Test barcode lookup endpoint for POS checkout
         $lookupResponse = $this->actingAs($user)->get(route('tenant.products.lookup', [
             'barcode' => '616110123456',
+            'shop_id' => $shop->id,
         ]));
 
         $lookupResponse->assertOk();
@@ -164,7 +216,7 @@ class TenantCatalogTest extends TestCase
             'product' => [
                 'name' => 'Pembe Maize Flour 2kg',
                 'sku' => 'PEMBE-2KG',
-                'selling_price' => '210.00',
+                'selling_price' => '215.00',
             ],
         ]);
     }

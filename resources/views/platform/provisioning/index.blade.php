@@ -11,7 +11,7 @@
 
     <table style="width: 100%; border-collapse: collapse; text-align: left;">
         <thead>
-            <tr style="border-bottom: 2px solid #dce5df; color: #63736b;">
+            <tr style="border-bottom: 2px solid #e4e4e7; color: #63736b;">
                 <th style="padding: 10px 12px;">Run Identifier</th>
                 <th style="padding: 10px 12px;">Tenant</th>
                 <th style="padding: 10px 12px;">Progress</th>
@@ -22,7 +22,7 @@
         </thead>
         <tbody>
             @forelse($runs as $run)
-                <tr style="border-bottom: 1px solid #eef2ef;">
+                <tr style="border-bottom: 1px solid #e4e4e7;">
                     <td style="padding: 12px;"><code>{{ $run->run_identifier }}</code></td>
                     <td style="padding: 12px; font-weight: 600;">
                         <a href="{{ route('platform.tenants.show', $run->tenant) }}">{{ $run->tenant->name }}</a>

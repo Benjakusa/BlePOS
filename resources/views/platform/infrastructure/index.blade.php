@@ -50,7 +50,7 @@
         <h2>Recent Backup Runs & Verification</h2>
         <table style="width: 100%; border-collapse: collapse; margin-top: 12px;">
             <thead>
-                <tr style="border-bottom: 1px solid #e2e8f0;">
+                <tr style="border-bottom: 1px solid #e4e4e7;">
                     <th style="text-align: left; padding: 8px;">Filename</th>
                     <th style="text-align: center; padding: 8px;">Type</th>
                     <th style="text-align: right; padding: 8px;">Size</th>
@@ -61,7 +61,7 @@
             </thead>
             <tbody>
                 @forelse($recentBackups as $backup)
-                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                    <tr style="border-bottom: 1px solid #f4f4f5;">
                         <td style="padding: 8px;"><code>{{ $backup->filename }}</code></td>
                         <td style="text-align: center; padding: 8px;"><span class="badge">{{ strtoupper($backup->backup_type) }}</span></td>
                         <td style="text-align: right; padding: 8px;">{{ number_format($backup->size_bytes / 1048576, 2) }} MB</td>

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\CashierShift;
+use App\Models\CatalogItem;
 use App\Models\Product;
 use App\Models\Register;
 use App\Models\Sale;
@@ -139,6 +140,7 @@ class CorePosAndInventoryTest extends TestCase
             'tax_type' => 'inclusive',
             'track_stock' => true,
         ]);
+        CatalogItem::create(['tenant_id' => $tenant->id, 'product_id' => $productA->id, 'selling_price' => 320, 'tax_rate' => 16, 'tax_type' => 'inclusive', 'is_active' => true]);
         $inventory->receiveStock($productA, $shop, 20, $cashier);
 
         // Open cashier shift
@@ -224,6 +226,7 @@ class CorePosAndInventoryTest extends TestCase
             'selling_price' => 65.00,
             'track_stock' => true,
         ]);
+        CatalogItem::create(['tenant_id' => $tenant->id, 'product_id' => $product->id, 'selling_price' => 65, 'tax_rate' => 0, 'tax_type' => 'inclusive', 'is_active' => true]);
         $inventory->receiveStock($product, $shop, 10, $cashier);
 
         // Make sale of 2 units (stock goes from 10 to 8)

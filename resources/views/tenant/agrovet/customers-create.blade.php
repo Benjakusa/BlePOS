@@ -1,6 +1,7 @@
 @extends('tenant.layout')
 @section('title', 'Add Customer')
 @section('content')
+<div class="industry-dashboard industry-agrovet">
 <div class="card p-4">
     <h2>Register Customer</h2>
     <form method="POST" action="{{ route('tenant.agrovet.customers.store') }}">
@@ -23,5 +24,6 @@
         </div>
         <button type="submit" class="btn btn-primary">Save Customer</button>
     </form>
+</div>
 </div>
 @endsection

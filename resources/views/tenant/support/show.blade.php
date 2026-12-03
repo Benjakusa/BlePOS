@@ -7,7 +7,7 @@
 <div class="panel" style="margin-bottom:16px"><h2>Ticket details</h2><p style="white-space:pre-wrap">{{ $case->description }}</p><small class="muted">Opened {{ $case->created_at->format('d M Y, H:i') }}</small></div>
 <div class="panel" style="margin-bottom:16px"><h2>Conversation</h2>
     @forelse($case->notes as $note)
-        <article style="padding:14px 0;border-bottom:1px solid #e2e8f0"><strong>{{ $note->author_name }}</strong><small class="muted" style="margin-left:8px">{{ $note->created_at->format('d M Y, H:i') }}</small><p style="white-space:pre-wrap;margin-bottom:0">{{ $note->content }}</p></article>
+        <article style="padding:14px 0;border-bottom:1px solid #e4e4e7"><strong>{{ $note->author_name }}</strong><small class="muted" style="margin-left:8px">{{ $note->created_at->format('d M Y, H:i') }}</small><p style="white-space:pre-wrap;margin-bottom:0">{{ $note->content }}</p></article>
     @empty<p class="muted">The support team has not replied yet.</p>@endforelse
 </div>
 @if(! in_array($case->status, ['resolved', 'closed'], true))

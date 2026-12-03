@@ -7,7 +7,7 @@
         <p style="font-size: 13px; color: var(--clr-muted); margin: 4px 0 0 0;">Set printing and graphic design rates independently.</p>
     </div>
     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-        <a href="{{ route('tenant.printing.materials') }}" class="btn btn-secondary">Material Prices</a>
+        <a href="{{ route('tenant.inventory.index') }}" class="btn btn-secondary">Inventory Materials</a>
         <a href="{{ route('tenant.printing.jobs') }}" class="btn btn-secondary">Back to Jobs</a>
     </div>
 </div>

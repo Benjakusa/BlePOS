@@ -26,6 +26,7 @@ class StockMovement extends Model
             'balance_before' => 'decimal:4',
             'balance_after' => 'decimal:4',
             'unit_cost' => 'decimal:2',
+            'expiry_date' => 'date',
         ];
     }
 

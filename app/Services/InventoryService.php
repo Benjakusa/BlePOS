@@ -2,12 +2,17 @@
 
 namespace App\Services;
 
+use App\Models\AgrovetProduct;
+use App\Models\CatalogItem;
+use App\Models\Category;
+use App\Models\GaragePart;
 use App\Models\InventoryStock;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleStockReservation;
 use App\Models\Shop;
 use App\Models\StockMovement;
+use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -25,7 +30,10 @@ class InventoryService
         ?User $user = null,
         ?string $reason = null,
         ?string $referenceType = null,
-        ?string $referenceId = null
+        ?string $referenceId = null,
+        ?string $supplierName = null,
+        ?string $batchNumber = null,
+        ?string $expiryDate = null
     ): StockMovement {
         return DB::transaction(function () use (
             $product,
@@ -35,7 +43,10 @@ class InventoryService
             $user,
             $reason,
             $referenceType,
-            $referenceId
+            $referenceId,
+            $supplierName,
+            $batchNumber,
+            $expiryDate
         ): StockMovement {
             $stock = InventoryStock::withoutGlobalScopes()
                 ->where('tenant_id', $shop->tenant_id)
@@ -78,6 +89,9 @@ class InventoryService
                 'balance_before' => $balanceBefore,
                 'balance_after' => $balanceAfter,
                 'unit_cost' => $product->cost_price,
+                'supplier_name' => $supplierName ?? $product->supplier_name,
+                'batch_number' => $batchNumber ?? $product->batch_number,
+                'expiry_date' => $expiryDate ?? $product->expiry_date,
                 'reference_type' => $referenceType,
                 'reference_id' => $referenceId,
                 'reason' => $reason,
@@ -110,6 +124,14 @@ class InventoryService
                 $product = Product::withoutGlobalScopes()
                     ->where('tenant_id', $sale->tenant_id)
                     ->findOrFail($productId);
+                $isCatalogued = CatalogItem::withoutGlobalScopes()
+                    ->where('tenant_id', $sale->tenant_id)
+                    ->where('product_id', $productId)
+                    ->where('is_active', true)
+                    ->exists();
+                if (! $isCatalogued || ! $product->is_active) {
+                    throw ValidationException::withMessages(['catalogue' => "{$product->name} is not currently available in the Catalogue."]);
+                }
                 if (! $product->track_stock) {
                     continue;
                 }
@@ -235,7 +257,11 @@ class InventoryService
         Shop $shop,
         float $quantity,
         ?User $user = null,
-        ?string $referenceId = null
+        ?string $referenceId = null,
+        ?string $supplierName = null,
+        ?string $batchNumber = null,
+        ?string $expiryDate = null,
+        ?string $reason = null
     ): StockMovement {
         return $this->adjustStock(
             product: $product,
@@ -243,10 +269,64 @@ class InventoryService
             quantityDelta: abs($quantity),
             type: 'receipt',
             user: $user,
-            reason: 'Purchase stock receipt',
+            reason: $reason ?: 'Purchase stock receipt',
             referenceType: 'Purchase',
-            referenceId: $referenceId
+            referenceId: $referenceId,
+            supplierName: $supplierName,
+            batchNumber: $batchNumber,
+            expiryDate: $expiryDate
         );
+    }
+
+    /**
+     * Keep legitimate industry extension projections linked to central Inventory products.
+     */
+    public function syncIndustryProductLinks(Product $product, ?Tenant $tenant = null): void
+    {
+        $tenant ??= Tenant::query()->find($product->tenant_id);
+        if (! $tenant) {
+            return;
+        }
+
+        if ($tenant->industry === 'agrovet') {
+            $categoryName = $product->category_id ? Category::withoutGlobalScopes()->find($product->category_id)?->name : null;
+            foreach (Shop::withoutGlobalScopes()->where('tenant_id', $product->tenant_id)->get() as $shop) {
+                AgrovetProduct::withoutGlobalScopes()->updateOrCreate(
+                    [
+                        'tenant_id' => $product->tenant_id,
+                        'shop_id' => $shop->id,
+                        'inventory_product_id' => $product->id,
+                    ],
+                    [
+                        'name' => $product->name,
+                        'category' => $categoryName,
+                        'unit_base' => $product->unit_of_measure,
+                        'reorder_level' => $product->reorder_level,
+                        'is_active' => $product->is_active,
+                    ],
+                );
+            }
+        }
+
+        if (in_array($tenant->industry, ['auto-garage', 'garage'], true)) {
+            $catalogPrice = $product->catalogItem()->withoutGlobalScopes()->value('selling_price');
+            foreach (Shop::withoutGlobalScopes()->where('tenant_id', $product->tenant_id)->get() as $shop) {
+                GaragePart::withoutGlobalScopes()->updateOrCreate(
+                    [
+                        'tenant_id' => $product->tenant_id,
+                        'shop_id' => $shop->id,
+                        'inventory_product_id' => $product->id,
+                    ],
+                    [
+                        'name' => $product->name,
+                        'sku' => $product->sku,
+                        'reorder_level' => $product->reorder_level,
+                        'cost_price' => $product->cost_price,
+                        'selling_price' => $catalogPrice ?? $product->selling_price,
+                    ],
+                );
+            }
+        }
     }
 
     /**

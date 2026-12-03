@@ -65,7 +65,7 @@
                 </div>
 
                 @if($s->status === 'frozen' && $s->freeze_start && $s->freeze_end)
-                    <div style="font-size: 12px; color: var(--clr-blue); padding: 8px 12px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm);">
+                    <div style="font-size: 12px; color: var(--industry-secondary); padding: 8px 12px; border-radius: 8px; background: transparent; box-shadow: var(--shadow-sm);">
                         Frozen: <strong>{{ $s->freeze_start->toDateString() }}</strong> to <strong>{{ $s->freeze_end->toDateString() }}</strong> (check-in paused)
                     </div>
                 @endif
@@ -196,12 +196,12 @@ async function sendRenewStkPush(subId, url) {
     const amount = parseFloat(amountEl?.value || '0');
     if (!phone) {
         statusEl.textContent = 'Enter a valid M-Pesa phone number.';
-        statusEl.style.color = 'var(--clr-red)';
+        statusEl.style.color = 'var(--industry-primary)';
         return;
     }
     if (!amount || amount <= 0) {
         statusEl.textContent = 'Enter a valid renewal amount.';
-        statusEl.style.color = 'var(--clr-red)';
+        statusEl.style.color = 'var(--industry-primary)';
         return;
     }
 
@@ -222,17 +222,17 @@ async function sendRenewStkPush(subId, url) {
         const data = await res.json();
         if (!res.ok || !data.success) {
             statusEl.textContent = data.customer_message || data.message || 'STK Push failed.';
-            statusEl.style.color = 'var(--clr-red)';
+            statusEl.style.color = 'var(--industry-primary)';
             btn.disabled = false;
             return;
         }
 
         statusEl.textContent = data.customer_message || 'STK Push sent. Waiting for PIN confirmation...';
-        statusEl.style.color = 'var(--clr-blue)';
+        statusEl.style.color = 'var(--industry-secondary)';
         pollRenewStkStatus(subId, data.transaction_id);
     } catch (e) {
         statusEl.textContent = 'Network error sending STK Push.';
-        statusEl.style.color = 'var(--clr-red)';
+        statusEl.style.color = 'var(--industry-primary)';
         btn.disabled = false;
     }
 }
@@ -254,7 +254,7 @@ function pollRenewStkStatus(subId, txId) {
         if (attempts > 40) {
             clearInterval(renewPollTimers[subId]);
             statusEl.textContent = 'Timed out waiting for M-Pesa confirmation. You can enter the receipt manually or retry.';
-            statusEl.style.color = 'var(--clr-warning)';
+            statusEl.style.color = 'var(--industry-highlight)';
             btn.disabled = false;
             return;
         }
@@ -269,12 +269,12 @@ function pollRenewStkStatus(subId, txId) {
                     refInput.value = data.provider_receipt;
                 }
                 statusEl.textContent = 'Payment confirmed! Completing renewal...';
-                statusEl.style.color = 'var(--clr-green)';
+                statusEl.style.color = 'var(--industry-supporting)';
                 form.submit();
             } else if (data.transaction_status === 'failed' || data.transaction_status === 'timed_out') {
                 clearInterval(renewPollTimers[subId]);
                 statusEl.textContent = 'M-Pesa payment was cancelled or failed. Try again.';
-                statusEl.style.color = 'var(--clr-red)';
+                statusEl.style.color = 'var(--industry-primary)';
                 btn.disabled = false;
             }
         } catch (e) {

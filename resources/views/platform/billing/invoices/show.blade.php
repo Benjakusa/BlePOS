@@ -2,8 +2,24 @@
 
 @section('title', 'Invoice ' . $invoice->invoice_number)
 
+@push('styles')
+<style>
+    .platform-invoice-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:20px;min-width:0}
+    .platform-invoice-layout>div,.platform-invoice-layout .panel{min-width:0;max-width:100%}
+    .platform-invoice-table-scroll{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .platform-invoice-items-table{min-width:560px}
+    .platform-invoice-payments-table{min-width:900px}
+    .platform-invoice-header{align-items:flex-start;gap:12px}
+    .platform-invoice-header>div{min-width:0}
+    .platform-invoice-header>div:last-child{display:flex;flex-wrap:wrap;justify-content:flex-end}
+    .platform-invoice-layout input{max-width:100%;min-width:0}
+    @media(max-width:1000px){.platform-invoice-layout{grid-template-columns:minmax(0,1fr)}}
+    @media(max-width:700px){.platform-invoice-header>div:last-child{width:100%;justify-content:flex-start}.platform-invoice-header .btn{flex:1}.platform-invoice-layout .panel{padding:14px}}
+</style>
+@endpush
+
 @section('content')
-<header>
+<header class="platform-invoice-header">
     <div>
         <h1>Invoice <code>{{ $invoice->invoice_number }}</code></h1>
         <div class="muted">Issued to {{ $invoice->tenant->name }} on {{ $invoice->created_at->format('Y-m-d') }}</div>
@@ -35,13 +51,13 @@
     </div>
 @endif
 
-<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px;">
+<div class="platform-invoice-layout">
     <div>
         <div class="panel" style="margin-bottom: 20px;">
             <h2>Invoice Line Items</h2>
-            <table style="width: 100%; border-collapse: collapse; margin-top: 12px;">
+            <div class="platform-invoice-table-scroll" role="region" aria-label="Invoice line items" tabindex="0"><table class="platform-invoice-items-table" style="width: 100%; border-collapse: collapse; margin-top: 12px;">
                 <thead>
-                    <tr style="border-bottom: 2px solid #e2e8f0;">
+                    <tr style="border-bottom: 2px solid #e4e4e7;">
                         <th style="text-align: left; padding: 8px;">Description</th>
                         <th style="text-align: center; padding: 8px;">Quantity</th>
                         <th style="text-align: right; padding: 8px;">Unit Price</th>
@@ -50,7 +66,7 @@
                 </thead>
                 <tbody>
                     @foreach($invoice->items as $item)
-                        <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <tr style="border-bottom: 1px solid #f4f4f5;">
                             <td style="padding: 10px 8px;">{{ $item->description }}</td>
                             <td style="text-align: center; padding: 10px 8px;">{{ $item->quantity }}</td>
                             <td style="text-align: right; padding: 10px 8px;">{{ $invoice->currency }} {{ number_format((float) $item->unit_price, 2) }}</td>
@@ -67,7 +83,7 @@
                         <td colspan="3" style="text-align: right; padding: 8px; color: #64748b;">Kenyan VAT ({{ $invoice->tax_rate }}%):</td>
                         <td style="text-align: right; padding: 8px; font-weight: 600;">{{ $invoice->currency }} {{ number_format((float) $invoice->tax_amount, 2) }}</td>
                     </tr>
-                    <tr style="border-top: 2px solid #e2e8f0; font-size: 16px;">
+                    <tr style="border-top: 2px solid #e4e4e7; font-size: 16px;">
                         <td colspan="3" style="text-align: right; padding: 10px 8px; font-weight: bold;">Total Amount:</td>
                         <td style="text-align: right; padding: 10px 8px; font-weight: bold;">{{ $invoice->currency }} {{ number_format((float) $invoice->total_amount, 2) }}</td>
                     </tr>
@@ -75,19 +91,19 @@
                         <td colspan="3" style="text-align: right; padding: 8px; color: var(--clr-green);">Amount Paid:</td>
                         <td style="text-align: right; padding: 8px; font-weight: 600; color: var(--clr-green);">{{ $invoice->currency }} {{ number_format((float) $invoice->amount_paid, 2) }}</td>
                     </tr>
-                    <tr style="font-size: 16px; border-top: 1px dashed #cbd5e1;">
+                    <tr style="font-size: 16px; border-top: 1px dashed #d4d4d8;">
                         <td colspan="3" style="text-align: right; padding: 10px 8px; font-weight: bold; color: #b45309;">Balance Due:</td>
                         <td style="text-align: right; padding: 10px 8px; font-weight: bold; color: #b45309;">{{ $invoice->currency }} {{ number_format((float) $invoice->amount_due, 2) }}</td>
                     </tr>
                 </tfoot>
-            </table>
+            </table></div>
         </div>
 
         <div class="panel" style="margin-bottom: 20px;">
             <h2>Payment Ledger</h2>
-            <table style="width: 100%; border-collapse: collapse; margin-top: 12px;">
+            <div class="platform-invoice-table-scroll" role="region" aria-label="Payment ledger" tabindex="0"><table class="platform-invoice-payments-table" style="width: 100%; border-collapse: collapse; margin-top: 12px;">
                 <thead>
-                    <tr style="border-bottom: 1px solid #e2e8f0;">
+                    <tr style="border-bottom: 1px solid #e4e4e7;">
                         <th style="text-align: left; padding: 8px;">Reference</th>
                         <th style="text-align: left; padding: 8px;">Method</th>
                         <th style="text-align: right; padding: 8px;">Amount</th>
@@ -99,7 +115,7 @@
                 </thead>
                 <tbody>
                     @forelse($invoice->payments as $payment)
-                        <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <tr style="border-bottom: 1px solid #f4f4f5;">
                             <td style="padding: 8px;"><code>{{ $payment->payment_reference }}</code></td>
                             <td style="padding: 8px;">{{ strtoupper($payment->payment_method) }}</td>
                             <td style="text-align: right; padding: 8px; font-weight: 600;">{{ $payment->currency }} {{ number_format((float) $payment->amount, 2) }}</td>
@@ -148,7 +164,7 @@
                         </tr>
                     @endforelse
                 </tbody>
-            </table>
+            </table></div>
         </div>
 
         @if($invoice->dunningEvents->isNotEmpty())

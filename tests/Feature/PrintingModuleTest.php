@@ -3,11 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\PrintJob;
-use App\Models\PrintMaterial;
-use App\Models\PrintMaterialConsumption;
+use App\Models\InventoryStock;
+use App\Models\Product;
 use App\Models\PrintQuote;
 use App\Models\Shop;
 use App\Models\Tenant;
+use App\Services\Printing\PrintJobService;
 use App\Services\ShopContext;
 use App\Services\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -118,7 +119,7 @@ class PrintingModuleTest extends TestCase
 
     public function test_material_deducted_on_production_start(): void
     {
-        $this->setupTenantAndShop();
+        [$tenant, $shop] = $this->setupTenantAndShop();
         $job = PrintJob::create([
             'customer_name' => 'Dave',
             'customer_phone' => '0700004',
@@ -136,25 +137,15 @@ class PrintingModuleTest extends TestCase
             'is_accepted' => true,
             'accepted_at' => now(),
         ]);
-        $material = PrintMaterial::create([
-            'name' => 'Paper',
-            'unit' => 'ream',
-            'quantity_on_hand' => 10,
-            'reorder_level' => 2,
-            'cost_per_unit' => 500,
-        ]);
-        PrintMaterialConsumption::create([
-            'job_id' => $job->id,
-            'material_id' => $material->id,
-            'quantity_used' => 3,
-            'consumed_at' => now(),
-        ]);
+        $material = Product::create(['tenant_id' => $tenant->id, 'name' => 'Paper', 'sku' => 'PAPER-REAM', 'unit_of_measure' => 'ream', 'cost_price' => 500, 'selling_price' => 0, 'track_stock' => true]);
+        InventoryStock::create(['tenant_id' => $tenant->id, 'shop_id' => $shop->id, 'product_id' => $material->id, 'quantity' => 10]);
 
-        // Simulate production start
-        foreach (PrintMaterialConsumption::where('job_id', $job->id)->get() as $c) {
-            PrintMaterial::where('id', $c->material_id)->decrement('quantity_on_hand', $c->quantity_used);
-        }
-        $this->assertEquals(7, (int) PrintMaterial::find($material->id)->quantity_on_hand);
+        app(PrintJobService::class)->startProduction($job, [[
+            'inventory_item_id' => $material->id,
+            'quantity_used' => 3,
+            'unit' => 'ream',
+        ]]);
+        $this->assertEquals(7, (float) InventoryStock::where('product_id', $material->id)->value('quantity'));
     }
 
     public function test_deposit_and_balance_reconcile_total(): void

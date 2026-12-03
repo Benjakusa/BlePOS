@@ -34,7 +34,7 @@
                 <div style="border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow-sm);">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
                         <strong>Shortcode: {{ $cred->shortcode }}</strong>
-                        <span style="font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #92400e;">{{ strtoupper($cred->environment) }}</span>
+                        <span style="font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #92400e; color: #fff;">{{ strtoupper($cred->environment) }}</span>
                     </div>
                     <div style="font-size: 12px; color: #475569; background: transparent; padding: 10px 12px; border-radius: 8px; display: flex; flex-direction: column; gap: 6px; box-shadow: var(--shadow-sm);">
                         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">

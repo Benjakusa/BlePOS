@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\PharmacyBatch;
 use App\Models\PharmacyDispensingLog;
 use App\Models\PharmacyPrescription;
+use App\Models\InventoryStock;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\Shop;
@@ -24,10 +25,34 @@ class PharmacyService
      *
      * @param  array{batch_number: string, expiry_date: string, supplier_name?: ?string, manufacturing_date?: ?string, initial_quantity: numeric|string, unit_cost?: numeric|string, is_quarantined?: bool, quarantine_reason?: ?string}  $data
      */
-    public function recordBatch(Shop $shop, Product $product, array $data, ?User $user = null): PharmacyBatch
+    public function recordBatch(Shop $shop, Product $product, array $data, ?User $user = null, bool $adjustInventory = true): PharmacyBatch
     {
-        return DB::transaction(function () use ($shop, $product, $data, $user): PharmacyBatch {
+        return DB::transaction(function () use ($shop, $product, $data, $user, $adjustInventory): PharmacyBatch {
+            abort_unless((int) $product->tenant_id === (int) $shop->tenant_id, 404);
             $initialQty = (float) $data['initial_quantity'];
+            if ($initialQty <= 0) {
+                throw ValidationException::withMessages(['initial_quantity' => 'Batch quantity must be greater than zero.']);
+            }
+
+            if (! $adjustInventory) {
+                $stock = InventoryStock::withoutGlobalScopes()
+                    ->where('tenant_id', $shop->tenant_id)
+                    ->where('shop_id', $shop->id)
+                    ->where('product_id', $product->id)
+                    ->lockForUpdate()
+                    ->first();
+                $batchedQuantity = (float) PharmacyBatch::withoutGlobalScopes()
+                    ->where('tenant_id', $shop->tenant_id)
+                    ->where('shop_id', $shop->id)
+                    ->where('product_id', $product->id)
+                    ->sum('current_quantity');
+                $unbatchedQuantity = max(0, (float) ($stock?->quantity ?? 0) - $batchedQuantity);
+                if ($initialQty > $unbatchedQuantity + 0.00001) {
+                    throw ValidationException::withMessages([
+                        'initial_quantity' => "Only {$unbatchedQuantity} unbatched units are available in Inventory to link.",
+                    ]);
+                }
+            }
 
             $batch = PharmacyBatch::query()->create([
                 'tenant_id' => $shop->tenant_id,
@@ -45,7 +70,7 @@ class PharmacyService
             ]);
 
             // Adjust shop inventory balance for this product if not quarantined
-            if ($initialQty > 0 && ! $batch->is_quarantined) {
+            if ($adjustInventory && ! $batch->is_quarantined) {
                 $this->inventoryService->adjustStock(
                     product: $product,
                     shop: $shop,
@@ -95,7 +120,9 @@ class PharmacyService
         }
 
         if (! $batch) {
-            throw ValidationException::withMessages(['batch' => "Dispensing blocked: no available, non-quarantined batch exists for {$product->name}."]);
+            throw ValidationException::withMessages([
+                'batch' => "Dispensing blocked: {$product->name} has no available, non-quarantined pharmacy batch. Record the supplier's actual batch and expiry in Pharmacy Operations. If its stock is already in Inventory, link it as existing stock so it is not counted twice.",
+            ]);
         }
         if ((float) $batch->current_quantity < $quantity) {
             throw ValidationException::withMessages(['batch' => "Dispensing blocked: batch #{$batch->batch_number} has insufficient quantity."]);

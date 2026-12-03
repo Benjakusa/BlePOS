@@ -107,7 +107,7 @@
     <div class="card p-4" style="display: flex; flex-direction: column; justify-content: space-between;">
         <div>
             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
-                <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(234, 179, 8, 0.1); color: #d97706; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                <div style="width: 40px; height: 40px; border-radius: 10px; background: #b45309; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 20px;">
                     <i class="bi bi-cpu"></i>
                 </div>
                 <span class="badge badge-warning">Processor Mandate</span>
@@ -128,7 +128,7 @@
     <div class="card p-4" style="display: flex; flex-direction: column; justify-content: space-between;">
         <div>
             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
-                <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(99, 102, 241, 0.1); color: #6366f1; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                <div style="width: 40px; height: 40px; border-radius: 10px; background: transparent; box-shadow: var(--shadow-sm); color: var(--industry-secondary); display: flex; align-items: center; justify-content: center; font-size: 20px;">
                     <i class="bi bi-speedometer2"></i>
                 </div>
                 <span class="badge">99.9% Availability</span>

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\CashierShift;
+use App\Models\CatalogItem;
 use App\Models\InventoryStock;
 use App\Models\MpesaCredential;
 use App\Models\MpesaTransaction;
@@ -67,6 +68,14 @@ class PosMpesaSettlementTest extends TestCase
             'tax_rate' => '0.00',
             'tax_type' => 'none',
             'track_stock' => true,
+            'is_active' => true,
+        ]);
+        CatalogItem::create([
+            'tenant_id' => $this->shop->tenant_id,
+            'product_id' => $this->product->id,
+            'selling_price' => '500.00',
+            'tax_rate' => '0.00',
+            'tax_type' => 'inclusive',
             'is_active' => true,
         ]);
         app(InventoryService::class)->receiveStock($this->product, $this->shop, 10, $this->cashier, 'STK-OPENING');

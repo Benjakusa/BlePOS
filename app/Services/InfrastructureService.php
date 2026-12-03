@@ -10,6 +10,8 @@ use App\Models\Tenant;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -35,17 +37,9 @@ class InfrastructureService
 
             $connection = DB::getDefaultConnection();
             $driver = config("database.connections.{$connection}.driver");
-            $tableCount = match ($driver) {
-                'sqlite' => (int) DB::scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"),
-                'mysql' => (int) DB::scalar('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()'),
-                'pgsql' => (int) DB::scalar("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'"),
-                default => null,
-            };
 
             $details = [
-                'connection' => $connection,
                 'driver' => $driver,
-                'tables_count' => $tableCount,
                 'ping' => 'OK',
             ];
 
@@ -55,9 +49,7 @@ class InfrastructureService
         } catch (\Throwable $e) {
             $latency = round((microtime(true) - $start) * 1000, 2);
             $status = 'unhealthy';
-            $details = [
-                'error' => $e->getMessage(),
-            ];
+            $details = ['error' => 'database_query_failed'];
         }
 
         return [
@@ -79,28 +71,33 @@ class InfrastructureService
         $status = 'healthy';
         $details = [];
 
+        $probeKey = 'platform_probe_'.Str::random(24);
+        $verified = false;
         try {
-            $probeKey = 'platform_probe_'.Str::random(10);
             Cache::put($probeKey, 'alive', 10);
-            $val = Cache::get($probeKey);
-            Cache::forget($probeKey);
-
+            $verified = Cache::get($probeKey) === 'alive';
             $latency = round((microtime(true) - $start) * 1000, 2);
-
             $details = [
                 'store' => config('cache.default'),
-                'read_write' => $val === 'alive' ? 'OK' : 'FAIL',
+                'read_write' => $verified ? 'OK' : 'FAIL',
             ];
 
-            if ($val !== 'alive' || $latency > 200) {
+            if (! $verified) {
+                $status = 'unhealthy';
+            } elseif ($latency > 200) {
                 $status = 'degraded';
             }
-        } catch (\Throwable $e) {
+        } catch (\Throwable) {
             $latency = round((microtime(true) - $start) * 1000, 2);
             $status = 'unhealthy';
-            $details = [
-                'error' => $e->getMessage(),
-            ];
+            $details = ['error' => 'cache_operation_failed'];
+        } finally {
+            try {
+                Cache::forget($probeKey);
+            } catch (\Throwable) {
+                $status = 'unhealthy';
+                $details['cleanup'] = 'failed';
+            }
         }
 
         return [
@@ -122,33 +119,52 @@ class InfrastructureService
         $status = 'healthy';
         $details = [];
 
+        $diskName = (string) config('filesystems.default');
+        $path = '.health-checks/'.Str::uuid().'.tmp';
+        $disk = null;
+        $writeAttempted = false;
         try {
-            $storagePath = storage_path('framework');
-            $isWritable = is_writable($storagePath);
-            $freeSpaceBytes = @disk_free_space($storagePath) ?: 0;
-            $totalSpaceBytes = @disk_total_space($storagePath) ?: 0;
+            $disk = Storage::disk($diskName);
+            $payload = Str::random(48);
+            $writeAttempted = true;
+            $written = $disk->put($path, $payload);
+            $readBack = $written ? $disk->get($path) : null;
+            if (! $written || ! is_string($readBack) || ! hash_equals($payload, $readBack)) {
+                throw new \RuntimeException('Storage read/write verification failed.');
+            }
 
+            $diskConfig = config("filesystems.disks.{$diskName}", []);
+            $root = ($diskConfig['driver'] ?? null) === 'local' ? ($diskConfig['root'] ?? null) : null;
+            $freeSpaceBytes = $root && is_dir($root) ? (@disk_free_space($root) ?: 0) : 0;
+            $totalSpaceBytes = $root && is_dir($root) ? (@disk_total_space($root) ?: 0) : 0;
             $latency = round((microtime(true) - $start) * 1000, 2);
 
-            $freeSpaceGb = round($freeSpaceBytes / 1073741824, 2);
-            $totalSpaceGb = round($totalSpaceBytes / 1073741824, 2);
-
             $details = [
-                'path' => $storagePath,
-                'writable' => $isWritable,
-                'free_gb' => $freeSpaceGb,
-                'total_gb' => $totalSpaceGb,
+                'disk' => $diskName,
+                'read_write' => 'OK',
+                'free_gb' => round($freeSpaceBytes / 1073741824, 2),
+                'total_gb' => round($totalSpaceBytes / 1073741824, 2),
             ];
 
-            if (! $isWritable || ($totalSpaceBytes > 0 && ($freeSpaceBytes / $totalSpaceBytes) < 0.05)) {
+            if ($totalSpaceBytes > 0 && ($freeSpaceBytes / $totalSpaceBytes) < 0.05) {
                 $status = 'degraded';
             }
-        } catch (\Throwable $e) {
+        } catch (\Throwable) {
             $latency = round((microtime(true) - $start) * 1000, 2);
             $status = 'unhealthy';
-            $details = [
-                'error' => $e->getMessage(),
-            ];
+            $details = ['error' => 'storage_operation_failed'];
+        } finally {
+            if ($writeAttempted && $disk !== null) {
+                try {
+                    if (! $disk->delete($path)) {
+                        $status = 'unhealthy';
+                        $details['cleanup'] = 'failed';
+                    }
+                } catch (\Throwable) {
+                    $status = 'unhealthy';
+                    $details['cleanup'] = 'failed';
+                }
+            }
         }
 
         return [
@@ -171,7 +187,8 @@ class InfrastructureService
         $details = [];
 
         try {
-            $failedCount = DB::table('failed_jobs')->count();
+            $failedLimit = (int) config('health.failed_jobs_max', 25);
+            $failedCount = DB::table('failed_jobs')->limit($failedLimit + 1)->get(['id'])->count();
             $pendingCount = Queue::size();
             $connection = config('queue.default');
 
@@ -183,15 +200,32 @@ class InfrastructureService
                 'pending_jobs_count' => $pendingCount,
             ];
 
-            if ($failedCount > 25 || $pendingCount > 1000) {
+            if ($connection === 'sync') {
+                $details['worker_status'] = 'not_required';
+            } else {
+                $lastProcessedAt = Cache::get('health.queue.last_processed_at');
+                $schedulerAt = Cache::get('health.scheduler.last_ran_at');
+                $staleAfter = (int) config('health.worker_heartbeat_stale_after_seconds', 180);
+                $workerAge = $lastProcessedAt ? now()->timestamp - (int) $lastProcessedAt : null;
+                $details['worker_status'] = $workerAge !== null && $workerAge <= $staleAfter ? 'active' : 'stale';
+                $details['worker_heartbeat_age_seconds'] = $workerAge;
+
+                if ($workerAge !== null && $workerAge > $staleAfter) {
+                    $status = 'unhealthy';
+                } elseif ($workerAge === null && $schedulerAt && (now()->timestamp - (int) $schedulerAt) <= $staleAfter) {
+                    $status = 'degraded';
+                } elseif ($workerAge === null) {
+                    $status = 'degraded';
+                }
+            }
+
+            if ($status !== 'unhealthy' && ($failedCount > $failedLimit || $pendingCount > (int) config('health.queue_max_pending', 1000))) {
                 $status = 'degraded';
             }
-        } catch (\Throwable $e) {
+        } catch (\Throwable) {
             $latency = round((microtime(true) - $start) * 1000, 2);
             $status = 'unhealthy';
-            $details = [
-                'error' => $e->getMessage(),
-            ];
+            $details = ['error' => 'queue_probe_failed'];
         }
 
         return [
@@ -202,38 +236,146 @@ class InfrastructureService
         ];
     }
 
+    /** Check whether the Laravel scheduler heartbeat is recent. */
+    public function probeScheduler(): array
+    {
+        $start = microtime(true);
+
+        try {
+            $lastRunAt = Cache::get('health.scheduler.last_ran_at');
+            $age = $lastRunAt ? now()->timestamp - (int) $lastRunAt : null;
+            $staleAfter = (int) config('health.scheduler_heartbeat_stale_after_seconds', 150);
+            $status = $age !== null && $age <= $staleAfter ? 'healthy' : 'unhealthy';
+
+            return [
+                'subsystem' => 'scheduler',
+                'status' => $status,
+                'latency_ms' => round((microtime(true) - $start) * 1000, 2),
+                'details' => [
+                    'heartbeat_age_seconds' => $age,
+                    'stale_after_seconds' => $staleAfter,
+                ],
+            ];
+        } catch (\Throwable) {
+            return [
+                'subsystem' => 'scheduler',
+                'status' => 'unhealthy',
+                'latency_ms' => round((microtime(true) - $start) * 1000, 2),
+                'details' => ['error' => 'scheduler_heartbeat_unavailable'],
+            ];
+        }
+    }
+
+    /** Check M-Pesa endpoint reachability without authenticating or creating a transaction. */
+    public function probeMpesaEndpoint(): array
+    {
+        $start = microtime(true);
+        if (! config('health.mpesa_probe_enabled', true)) {
+            return [
+                'subsystem' => 'mpesa_endpoint',
+                'status' => 'not_configured',
+                'latency_ms' => 0,
+                'details' => ['probe' => 'disabled'],
+            ];
+        }
+
+        $sandbox = (bool) config('services.mpesa.sandbox_mode', true);
+        $url = (string) config($sandbox ? 'services.mpesa.sandbox_base_url' : 'services.mpesa.production_base_url', '');
+        if ($url === '') {
+            return [
+                'subsystem' => 'mpesa_endpoint',
+                'status' => 'not_configured',
+                'latency_ms' => 0,
+                'details' => ['probe' => 'no_endpoint_configured'],
+            ];
+        }
+
+        try {
+            $response = Http::timeout(3)->acceptJson()->get($url);
+            $reachable = $response->status() < 500;
+
+            return [
+                'subsystem' => 'mpesa_endpoint',
+                'status' => $reachable ? 'healthy' : 'degraded',
+                'latency_ms' => round((microtime(true) - $start) * 1000, 2),
+                'details' => [
+                    'environment' => $sandbox ? 'sandbox' : 'production',
+                    'http_status' => $response->status(),
+                    'connectivity' => $reachable ? 'reachable' : 'server_error',
+                ],
+            ];
+        } catch (\Throwable) {
+            return [
+                'subsystem' => 'mpesa_endpoint',
+                'status' => 'degraded',
+                'latency_ms' => round((microtime(true) - $start) * 1000, 2),
+                'details' => ['connectivity' => 'unavailable'],
+            ];
+        }
+    }
+
+    /** Public readiness checks intentionally expose statuses only, never diagnostic details. */
+    public function readinessChecks(): array
+    {
+        $checks = [
+            'database' => $this->probeDatabase(),
+            'cache' => $this->probeCache(),
+            'storage' => $this->probeStorage(),
+        ];
+
+        if (config('health.queue_required', false)) {
+            $checks['queues'] = $this->probeQueues();
+        }
+
+        return [
+            'checks' => collect($checks)->map(fn (array $check): array => [
+                'status' => $check['status'],
+                'latency_ms' => $check['latency_ms'],
+            ])->all(),
+        ];
+    }
+
     /** Alert when production backup artifacts or sandbox restore drills are stale. */
     public function probeRecoveryReadiness(): array
     {
         $start = microtime(true);
-        $latestBackup = PlatformBackupRun::query()->where('status', 'verified')->latest('completed_at')->first();
-        $latestRestore = PlatformRestoreRequest::query()->where('status', 'test_restored')->latest('executed_at')->first();
-        $backupAgeHours = $latestBackup?->completed_at?->diffInHours(now());
-        $restoreAgeDays = $latestRestore?->executed_at?->diffInDays(now());
-        $status = 'healthy';
-        $warnings = [];
+        try {
+            $latestBackup = PlatformBackupRun::query()->where('status', 'verified')->latest('completed_at')->first();
+            $latestRestore = PlatformRestoreRequest::query()->where('status', 'test_restored')->latest('executed_at')->first();
+            $backupAgeHours = $latestBackup?->completed_at?->diffInHours(now());
+            $restoreAgeDays = $latestRestore?->executed_at?->diffInDays(now());
+            $status = 'healthy';
+            $warnings = [];
 
-        if ($backupAgeHours === null || $backupAgeHours > 24) {
-            $status = 'degraded';
-            $warnings[] = $latestBackup ? 'latest_backup_is_older_than_24_hours' : 'no_verified_backup_exists';
-        }
-        if ($restoreAgeDays === null || $restoreAgeDays > 30) {
-            $status = 'degraded';
-            $warnings[] = $latestRestore ? 'restore_drill_is_older_than_30_days' : 'no_successful_restore_drill_exists';
-        }
+            if ($backupAgeHours === null || $backupAgeHours > 24) {
+                $status = 'degraded';
+                $warnings[] = $latestBackup ? 'latest_backup_is_older_than_24_hours' : 'no_verified_backup_exists';
+            }
+            if ($restoreAgeDays === null || $restoreAgeDays > 30) {
+                $status = 'degraded';
+                $warnings[] = $latestRestore ? 'restore_drill_is_older_than_30_days' : 'no_successful_restore_drill_exists';
+            }
 
-        return [
-            'subsystem' => 'backup_recovery',
-            'status' => $status,
-            'latency_ms' => round((microtime(true) - $start) * 1000, 2),
-            'details' => [
-                'latest_backup_at' => $latestBackup?->completed_at?->toIso8601String(),
-                'backup_age_hours' => $backupAgeHours,
-                'latest_restore_drill_at' => $latestRestore?->executed_at?->toIso8601String(),
-                'restore_drill_age_days' => $restoreAgeDays,
-                'warnings' => $warnings,
-            ],
-        ];
+            return [
+                'subsystem' => 'backup_recovery',
+                'status' => $status,
+                'latency_ms' => round((microtime(true) - $start) * 1000, 2),
+                'details' => [
+                    'latest_backup_at' => $latestBackup?->completed_at?->toIso8601String(),
+                    'backup_age_hours' => $backupAgeHours,
+                    'latest_restore_drill_at' => $latestRestore?->executed_at?->toIso8601String(),
+                    'restore_drill_age_days' => $restoreAgeDays,
+                    'warnings' => $warnings,
+                ],
+            ];
+        } catch (\Throwable) {
+            return [
+                'subsystem' => 'backup_recovery',
+                'status' => 'unhealthy',
+                'latency_ms' => round((microtime(true) - $start) * 1000, 2),
+                'details' => ['error' => 'recovery_probe_failed'],
+            ];
+        }
     }
 
     /**
@@ -241,15 +383,19 @@ class InfrastructureService
      *
      * @return array{overall: string, probes: array<string, array{subsystem: string, status: string, latency_ms: float, details: array<string, mixed>}>}
      */
-    public function runAllProbes(): array
+    public function runAllProbes(bool $includeExternal = false): array
     {
         $probes = [
             'database' => $this->probeDatabase(),
             'cache' => $this->probeCache(),
             'storage' => $this->probeStorage(),
             'queues' => $this->probeQueues(),
+            'scheduler' => $this->probeScheduler(),
             'backup_recovery' => $this->probeRecoveryReadiness(),
         ];
+        if ($includeExternal) {
+            $probes['mpesa_endpoint'] = $this->probeMpesaEndpoint();
+        }
 
         $overall = 'healthy';
         $now = now();
@@ -261,19 +407,58 @@ class InfrastructureService
                 $overall = 'degraded';
             }
 
-            PlatformHealthProbe::query()->create([
-                'subsystem' => $probe['subsystem'],
-                'status' => $probe['status'],
-                'latency_ms' => $probe['latency_ms'],
-                'details' => $probe['details'],
-                'probed_at' => $now,
-            ]);
+            try {
+                PlatformHealthProbe::query()->create([
+                    'subsystem' => $probe['subsystem'],
+                    'status' => $probe['status'],
+                    'latency_ms' => $probe['latency_ms'],
+                    'details' => $probe['details'],
+                    'probed_at' => $now,
+                ]);
+            } catch (\Throwable) {
+                // Probe results remain available to the caller even if the history table is unavailable.
+            }
         }
+
+        $this->notifyHealthStatus($overall, $probes);
 
         return [
             'overall' => $overall,
             'probes' => $probes,
         ];
+    }
+
+    /** Send rate-limited alerts through the configured Laravel log channel. */
+    private function notifyHealthStatus(string $overall, array $probes): void
+    {
+        if ($overall === 'healthy') {
+            return;
+        }
+
+        $affected = collect($probes)
+            ->filter(fn (array $probe): bool => in_array($probe['status'], ['degraded', 'unhealthy'], true))
+            ->keys()
+            ->sort()
+            ->values()
+            ->all();
+        $dedupeKey = 'health.alert.'.hash('sha256', $overall.'|'.implode('|', $affected));
+        try {
+            if (! Cache::add($dedupeKey, true, now()->addMinutes(5))) {
+                return;
+            }
+        } catch (\Throwable) {
+            // Logging still records the event if the cache is unavailable.
+        }
+
+        $message = 'BlePOS health status is '.$overall.'.';
+        $context = ['status' => $overall, 'affected_checks' => $affected];
+        $level = $overall === 'unhealthy' ? 'critical' : 'warning';
+
+        try {
+            Log::channel((string) config('health.alert_channel', 'slack'))->log($level, $message, $context);
+        } catch (\Throwable) {
+            Log::log($level, $message, $context);
+        }
     }
 
     /**

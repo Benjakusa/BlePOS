@@ -8,20 +8,20 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Courier New', Courier, monospace, sans-serif; }
-        body { background: #f1f5f9; display: flex; justify-content: center; padding: 24px; color: #0f172a; }
-        .slip-container { width: 380px; background: #fff; padding: 24px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); border: 1px solid #e2e8f0; border-radius: 8px; }
+        body { background: #f4f4f5; display: flex; justify-content: center; padding: 24px; color: #0f172a; }
+        .slip-container { width: 380px; background: #fff; padding: 24px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); border: 1px solid #e4e4e7; border-radius: 8px; }
         .actions-bar { width: 380px; margin-bottom: 16px; display: flex; justify-content: space-between; }
         .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 6px; font-size: 0.85rem; font-family: inherit; cursor: pointer; text-decoration: none; border: none; }
         .btn-primary { background: #2563eb; color: #fff; }
-        .btn-secondary { background: #e2e8f0; color: #334155; }
+        .btn-secondary { background: #e4e4e7; color: #334155; }
         .header { text-align: center; border-bottom: 2px dashed #94a3b8; padding-bottom: 12px; margin-bottom: 12px; }
         .header h1 { font-size: 1.25rem; font-weight: 700; text-transform: uppercase; }
-        .barcode-box { text-align: center; margin: 14px 0; padding: 8px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 4px; }
+        .barcode-box { text-align: center; margin: 14px 0; padding: 8px; background: #f4f4f5; border: 1px dashed #d4d4d8; border-radius: 4px; }
         .barcode { font-size: 1.8rem; letter-spacing: 5px; font-weight: 900; font-family: monospace; }
         .row-item { display: flex; justify-content: space-between; font-size: 0.825rem; margin-bottom: 6px; }
-        .divider { border-top: 1px dashed #cbd5e1; margin: 10px 0; }
+        .divider { border-top: 1px dashed #d4d4d8; margin: 10px 0; }
         .double-divider { border-top: 2px dashed #475569; margin: 12px 0; }
-        .party-box { padding: 10px; background: #f8fafc; border-radius: 6px; margin-bottom: 8px; font-size: 0.8rem; }
+        .party-box { padding: 10px; background: #f4f4f5; border-radius: 6px; margin-bottom: 8px; font-size: 0.8rem; }
         @media print {
             body { background: #fff; padding: 0; }
             .actions-bar { display: none !important; }

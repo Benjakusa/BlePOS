@@ -1,6 +1,7 @@
 @extends('tenant.layout')
 @section('title', 'Agrovet Customers')
 @section('content')
+<div class="industry-dashboard industry-agrovet">
 <div class="page-header d-flex justify-content-between align-items-center mb-3">
     <h1 class="page-title">Farmers & Customers</h1>
     <a href="{{ route('tenant.agrovet.customers.create') }}" class="btn btn-primary">Add Customer</a>
@@ -28,5 +29,6 @@
         </tbody>
     </table>
     {{ $customers->links() }}
+</div>
 </div>
 @endsection

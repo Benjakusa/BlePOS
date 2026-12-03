@@ -39,6 +39,15 @@
             <x-input type="number" step="0.01" min="0" name="cost_price" label="Unit Cost Price (KES)" value="0.00" required />
         </div>
 
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">
+            <x-input name="supplier_name" label="Supplier" />
+            <x-input name="batch_number" label="{{ $tenant->industry === 'pharmacy' ? 'Medicine batch number' : 'Batch / lot number' }}" :required="$tenant->industry === 'pharmacy'" />
+            <x-input type="date" name="expiry_date" label="Expiry date" :required="$tenant->industry === 'pharmacy'" />
+        </div>
+        @if($tenant->industry === 'pharmacy')
+            <p class="muted">Pharmacy receipts also create a medicine batch record. Enter the supplier's actual batch number and expiry date.</p>
+        @endif
+
         <x-input name="reference_number" label="Supplier Invoice / Delivery Note #" placeholder="e.g. INV-98421" />
 
         <x-input type="textarea" name="notes" label="Notes" rows="2" placeholder="Optional notes" />

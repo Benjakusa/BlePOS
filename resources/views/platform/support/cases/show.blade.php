@@ -67,7 +67,7 @@
                 @endforelse
             </div>
 
-            <form method="POST" action="{{ route('platform.support.cases.notes.store', $case) }}" class="form" style="margin-top: 18px; border-top: 1px solid #e2e8f0; padding-top: 14px; display: flex; flex-direction: column; gap: 12px;">
+            <form method="POST" action="{{ route('platform.support.cases.notes.store', $case) }}" class="form" style="margin-top: 18px; border-top: 1px solid #e4e4e7; padding-top: 14px; display: flex; flex-direction: column; gap: 12px;">
                 @csrf
                 <x-input type="textarea" name="content" label="Add Case Note / Reply" rows="3" required placeholder="Type notes or updates here..." />
 

@@ -12,6 +12,9 @@ use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\PharmacyService;
+use App\Services\InventoryService;
+use App\Services\ShopContext;
+use App\Services\TenantContext;
 use Database\Seeders\PharmacyDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -105,6 +108,87 @@ class PharmacyCheckoutSafetyTest extends TestCase
             'quantity' => 1,
         ]);
         $this->assertSame(1, PharmacyDispensingLog::withoutGlobalScopes()->where('sale_id', $response->json('sale_id'))->count());
+    }
+
+    public function test_linking_a_real_batch_to_existing_inventory_does_not_double_count_stock(): void
+    {
+        TenantContext::setTenant($this->tenant);
+        ShopContext::setShop($this->shop);
+        $product = Product::withoutGlobalScopes()->create([
+            'tenant_id' => $this->tenant->id,
+            'name' => 'Diclofenac Test Product',
+            'sku' => 'AFY-DICLO-TEST',
+            'cost_price' => 100,
+            'selling_price' => 160,
+            'track_stock' => true,
+            'is_active' => true,
+        ]);
+        app(InventoryService::class)->receiveStock($product, $this->shop, 10, $this->pharmacist, 'EXISTING-STOCK');
+
+        $batch = app(PharmacyService::class)->recordBatch($this->shop, $product, [
+            'batch_number' => 'DICLO-REAL-LOT-01',
+            'expiry_date' => now()->addYear()->toDateString(),
+            'initial_quantity' => 10,
+            'unit_cost' => 100,
+        ], $this->pharmacist, adjustInventory: false);
+
+        $this->assertSame('10.0000', (string) InventoryStock::withoutGlobalScopes()
+            ->where('tenant_id', $this->tenant->id)->where('shop_id', $this->shop->id)->where('product_id', $product->id)->value('quantity'));
+        $this->assertSame('10.0000', (string) $batch->fresh()->current_quantity);
+    }
+
+    public function test_new_pharmacy_batch_receipt_updates_batch_and_shared_inventory_once(): void
+    {
+        TenantContext::setTenant($this->tenant);
+        ShopContext::setShop($this->shop);
+        $product = Product::withoutGlobalScopes()->create([
+            'tenant_id' => $this->tenant->id,
+            'name' => 'Batch Intake Test Product',
+            'sku' => 'AFY-BATCH-TEST',
+            'cost_price' => 80,
+            'selling_price' => 120,
+            'track_stock' => true,
+            'is_active' => true,
+        ]);
+
+        $batch = app(PharmacyService::class)->recordBatch($this->shop, $product, [
+            'batch_number' => 'INTAKE-REAL-LOT-02',
+            'expiry_date' => now()->addYear()->toDateString(),
+            'initial_quantity' => 7,
+            'unit_cost' => 80,
+        ], $this->pharmacist);
+
+        $this->assertSame('7.0000', (string) InventoryStock::withoutGlobalScopes()
+            ->where('tenant_id', $this->tenant->id)->where('shop_id', $this->shop->id)->where('product_id', $product->id)->value('quantity'));
+        $this->assertSame('7.0000', (string) $batch->fresh()->current_quantity);
+        $this->assertDatabaseHas('stock_movements', ['product_id' => $product->id, 'type' => 'batch_intake']);
+    }
+
+    public function test_inventory_receipt_for_pharmacy_creates_a_batch_record(): void
+    {
+        $product = $this->product('AFY-OTC-001');
+        $before = (float) InventoryStock::withoutGlobalScopes()->where('tenant_id', $this->tenant->id)
+            ->where('shop_id', $this->shop->id)->where('product_id', $product->id)->value('quantity');
+
+        $this->actingAs($this->pharmacist, 'web')
+            ->post(route('tenant.inventory.receive.store'), [
+                'product_id' => $product->id,
+                'shop_id' => $this->shop->id,
+                'quantity' => 3,
+                'cost_price' => 90,
+                'supplier_name' => 'Licensed Test Supplier',
+                'batch_number' => 'AFY-RECEIVE-LOT-01',
+                'expiry_date' => now()->addYear()->toDateString(),
+                'reference_number' => 'SUPPLIER-INV-001',
+            ])
+            ->assertRedirect(route('tenant.inventory.index', ['shop_id' => $this->shop->id]));
+
+        $batch = PharmacyBatch::withoutGlobalScopes()->where('tenant_id', $this->tenant->id)
+            ->where('shop_id', $this->shop->id)->where('product_id', $product->id)
+            ->where('batch_number', 'AFY-RECEIVE-LOT-01')->firstOrFail();
+        $this->assertSame('3.0000', (string) $batch->current_quantity);
+        $this->assertSame($before + 3, (float) InventoryStock::withoutGlobalScopes()->where('tenant_id', $this->tenant->id)
+            ->where('shop_id', $this->shop->id)->where('product_id', $product->id)->value('quantity'));
     }
 
     public function test_checkout_cannot_claim_another_user_as_the_controlled_drug_pharmacist(): void

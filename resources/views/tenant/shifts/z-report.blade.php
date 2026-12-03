@@ -14,7 +14,7 @@
             font-family: 'Courier New', Courier, monospace, -apple-system, BlinkMacSystemFont, sans-serif;
         }
         body {
-            background: #f1f5f9;
+            background: #f4f4f5;
             display: flex;
             justify-content: center;
             padding: 24px;
@@ -25,7 +25,7 @@
             background: #fff;
             padding: 24px;
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-            border: 1px solid #e2e8f0;
+            border: 1px solid #e4e4e7;
             border-radius: 8px;
         }
         .actions-bar {
@@ -51,7 +51,7 @@
             color: #fff;
         }
         .btn-secondary {
-            background: #e2e8f0;
+            background: #e4e4e7;
             color: #334155;
         }
         .header {
@@ -77,7 +77,7 @@
             margin-bottom: 5px;
         }
         .divider {
-            border-top: 1px dashed #cbd5e1;
+            border-top: 1px dashed #d4d4d8;
             margin: 10px 0;
         }
         .double-divider {

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Product extends Model
 {
@@ -28,8 +29,34 @@ class Product extends Model
             'track_stock' => 'boolean',
             'is_reusable' => 'boolean',
             'is_active' => 'boolean',
+            'expiry_date' => 'date',
             'metadata' => 'array',
         ];
+    }
+
+    public function catalogItem(): HasOne
+    {
+        return $this->hasOne(CatalogItem::class);
+    }
+
+    public function agrovetProducts(): HasMany
+    {
+        return $this->hasMany(AgrovetProduct::class, 'inventory_product_id');
+    }
+
+    public function garageParts(): HasMany
+    {
+        return $this->hasMany(GaragePart::class, 'inventory_product_id');
+    }
+
+    public function printMaterials(): HasMany
+    {
+        return $this->hasMany(PrintMaterial::class, 'inventory_product_id');
+    }
+
+    public function isInCatalog(): bool
+    {
+        return $this->catalogItem()->where('is_active', true)->exists();
     }
 
     public function category(): BelongsTo

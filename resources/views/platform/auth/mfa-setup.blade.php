@@ -16,7 +16,7 @@
 </div>
 
 {{-- Manual key --}}
-<div style="background:#F6F8FB;padding:12px 14px;border-radius:10px;font-size:12px;margin-bottom:24px;text-align:center;">
+<div style="background:#f4f4f5;padding:12px 14px;border-radius:10px;font-size:12px;margin-bottom:24px;text-align:center;">
     <span style="color:#64748B;">Manual setup key: </span>
     <code style="font-weight:600;font-size:13px;color:#0F172A;user-select:all;">{{ $secret }}</code>
 </div>

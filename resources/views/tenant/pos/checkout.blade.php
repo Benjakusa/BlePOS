@@ -70,9 +70,9 @@
     .cat-pill.active { color: var(--clr-green); }
     .product-cards-grid {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        grid-auto-rows: minmax(120px, auto);
-        gap: 6px;
+        grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+        grid-auto-rows: minmax(232px, auto);
+        gap: 10px;
         overflow-y: auto;
         overflow-x: hidden;
         padding: 0 4px 2px 0;
@@ -85,18 +85,18 @@
     .product-card-btn {
         border: none;
         border-radius: 10px;
-        padding: 5px;
+        padding: 9px;
         background: var(--clr-surface);
         box-shadow: var(--shadow-sm);
         cursor: pointer;
         text-align: left;
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
-        gap: 2px;
+        justify-content: flex-start;
+        gap: 7px;
         min-width: 0;
         width: 100%;
-        min-height: 120px;
+        min-height: 232px;
         box-sizing: border-box;
         overflow: hidden;
         transition: box-shadow var(--dur-fast), transform var(--dur-fast);
@@ -107,7 +107,10 @@
     }
     .product-card-thumb {
         width: 100%;
-        height: 64px;
+        height: 128px;
+        min-height: 128px;
+        flex: 0 0 128px;
+        aspect-ratio: 4 / 3;
         border-radius: 8px;
         background: var(--clr-header-tint);
         overflow: hidden;
@@ -115,7 +118,7 @@
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
-        padding: 4px;
+        padding: 8px;
     }
     .product-card-thumb img {
         width: 100%;
@@ -126,7 +129,7 @@
     .product-card-body {
         min-width: 0;
         width: 100%;
-        overflow: hidden;
+        flex: 1 0 auto;
     }
     .product-card-name {
         font-size: 12px;
@@ -156,6 +159,15 @@
         overflow: hidden;
         text-overflow: ellipsis;
     }
+    .product-card-stock {
+        display: block;
+        color: var(--industry-supporting, #176b3a);
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.25;
+        white-space: normal;
+    }
+    .product-card-stock.unavailable { color: var(--industry-highlight, #b94d00); }
     .pos-cart {
         min-height: 0;
         overflow-y: auto;
@@ -181,9 +193,10 @@
         overflow: visible !important;
     }
     .totals-line { display: flex; justify-content: space-between; padding: 5px 0; font-size: 13.5px; }
-    .totals-grand { font-size: 18px; font-weight: 700; color: var(--clr-green, #16a34a); border-top: 2px dashed var(--clr-border, #cbd5e1); padding-top: 10px; margin-top: 8px; }
+    .totals-grand { font-size: 18px; font-weight: 700; color: var(--clr-green, #16a34a); border-top: 2px dashed var(--clr-border, #d4d4d8); padding-top: 10px; margin-top: 8px; }
     .qty-btn { width: 28px; height: 28px; border: none; background: transparent; box-shadow: var(--shadow-sm); border-radius: var(--radius-sm, 6px); cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
     .qty-btn:hover { background: transparent; box-shadow: var(--shadow-md); }
+    .qty-input { width: 72px; min-height: 32px; padding: 4px 6px; border: 1px solid var(--clr-border, #d4d4d8); border-radius: var(--radius-sm, 6px); background: var(--clr-surface, #fff); color: var(--clr-text, #0f172a); text-align: center; font: inherit; }
     .modal-overlay { display: none; position: fixed; inset: 0; z-index: 999; align-items: center; justify-content: center; }
     .modal-box { background: var(--clr-surface, #fff); border-radius: var(--radius-card, 12px); padding: 24px; width: 100%; max-width: 480px; box-shadow: var(--shadow-lg); }
 
@@ -198,7 +211,7 @@
         .pos-grid { gap: 8px; }
         .category-filter-toggle .filter-button-label { display: none; }
         .product-cards-grid { gap: 6px; }
-        .product-card-btn { padding: 5px; }
+        .product-card-btn { padding: 8px; }
     }
 </style>
 @endpush
@@ -449,6 +462,7 @@
     let cart = [];
     let activeCategoryId = '';
     let searchQuery = '';
+    const catalogProducts = new Map();
     let mpesaIdempotencyKey = null;
     let mpesaPolling = false;
 
@@ -484,6 +498,7 @@
     async function fetchCatalog() {
         try {
             const params = new URLSearchParams();
+            params.append('shop_id', shopId);
             if (activeCategoryId) params.append('category_id', activeCategoryId);
             if (searchQuery) params.append('q', searchQuery);
 
@@ -505,27 +520,39 @@
     }
 
     function renderProductCards(products) {
+        catalogProducts.clear();
         cardsContainer.innerHTML = products.map(p => {
+            catalogProducts.set(String(p.id), p);
             const thumb = p.image_url
                 ? `<img src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.name)}" loading="lazy">`
                 : `<i class="bi bi-box-seam" style="font-size: 24px; color: #94a3b8;"></i>`;
+            const stockLabel = p.track_stock
+                ? `${Number(p.available_quantity || 0).toLocaleString(undefined, { maximumFractionDigits: 3 })} ${escapeHtml(p.unit_of_measure || 'units')} available`
+                : 'Stock not tracked';
             return `
-                <button type="button" class="product-card-btn" title="${escapeHtml(p.name)}" onclick='addToCart(${JSON.stringify(p)})'>
+                <button type="button" class="product-card-btn" title="${escapeHtml(p.name)}" data-product-id="${Number(p.id)}">
                     <div class="product-card-thumb">${thumb}</div>
                     <div class="product-card-body">
                         <div class="product-card-name">${escapeHtml(p.name)}</div>
                         <span class="product-card-cat">${escapeHtml(p.category_name)}</span>
                     </div>
+                    <span class="product-card-stock">${stockLabel}</span>
                     <div class="product-card-price">KES ${parseFloat(p.selling_price).toFixed(2)}</div>
                 </button>
             `;
         }).join('');
+        cardsContainer.querySelectorAll('[data-product-id]').forEach(card => {
+            card.addEventListener('click', () => {
+                const product = catalogProducts.get(card.dataset.productId);
+                if (product) addToCart(product);
+            });
+        });
     }
 
     async function lookupBarcode(code) {
         if (!code.trim()) return;
         try {
-            const res = await fetch(`{{ route('tenant.products.lookup') }}?barcode=${encodeURIComponent(code.trim())}`);
+            const res = await fetch(`{{ route('tenant.products.lookup') }}?barcode=${encodeURIComponent(code.trim())}&shop_id=${shopId}`);
             const data = await res.json();
             const matchedBarcode = String(data.product?.barcode ?? '').trim() === code.trim();
             const matchedSku = String(data.product?.sku ?? '').trim().toLowerCase() === code.trim().toLowerCase();
@@ -543,6 +570,11 @@
     }
 
     function addToCart(product) {
+        if (product.track_stock && Number(product.available_quantity || 0) <= 0) {
+            alert('This product is out of stock.');
+            fetchCatalog();
+            return;
+        }
         mpesaIdempotencyKey = null;
         const prescriptionId = product.requires_prescription ? prompt('Enter the active prescription ID for ' + product.name + ':') : null;
         if (product.requires_prescription && !prescriptionId) return;
@@ -550,6 +582,10 @@
         if (product.is_controlled_substance && !pharmacistUserId) return;
         const existing = cart.find(i => i.id === product.id);
         if (existing) {
+            if (existing.track_stock && existing.qty + 1 > existing.available_quantity) {
+                alert(`Only ${existing.available_quantity} ${existing.unit_of_measure} available for ${existing.name}.`);
+                return;
+            }
             existing.qty += 1;
         } else {
             cart.push({
@@ -559,6 +595,9 @@
                 price: parseFloat(product.selling_price),
                 tax_rate: String(product.tax_rate || '0'),
                 tax_type: product.tax_type || 'none',
+                track_stock: Boolean(product.track_stock),
+                available_quantity: product.track_stock ? Number(product.available_quantity) : null,
+                unit_of_measure: product.unit_of_measure || 'units',
                 prescription_id: prescriptionId ? parseInt(prescriptionId, 10) : null,
                 pharmacist_user_id: pharmacistUserId ? parseInt(pharmacistUserId, 10) : null,
                 qty: 1
@@ -572,8 +611,31 @@
         mpesaIdempotencyKey = null;
         const item = cart.find(i => i.id === id);
         if (!item) return;
+        if (delta > 0 && item.track_stock && item.qty + delta > item.available_quantity) {
+            alert(`Only ${item.available_quantity} ${item.unit_of_measure} available for ${item.name}.`);
+            return;
+        }
         item.qty += delta;
         if (item.qty <= 0) cart = cart.filter(i => i.id !== id);
+        renderCart();
+    };
+
+    window.setQty = function(id, value) {
+        const item = cart.find(i => i.id === id);
+        if (!item) return;
+        const quantity = Number(value);
+        if (!Number.isFinite(quantity) || quantity < 0.001) {
+            alert('Quantity must be at least 0.001.');
+            renderCart();
+            return;
+        }
+        if (item.track_stock && quantity > item.available_quantity) {
+            alert(`Only ${item.available_quantity} ${item.unit_of_measure} available for ${item.name}.`);
+            renderCart();
+            return;
+        }
+        mpesaIdempotencyKey = null;
+        item.qty = Math.round(quantity * 10000) / 10000;
         renderCart();
     };
 
@@ -647,11 +709,11 @@
         payBtn.disabled = false;
         cartRows.innerHTML = cart.map(item => `
             <tr>
-                <td title="${escapeHtml(item.name)}"><strong>${escapeHtml(item.name)}</strong><br><small class="muted">${escapeHtml(item.sku)}</small></td>
+                <td title="${escapeHtml(item.name)}"><strong>${escapeHtml(item.name)}</strong><br><small class="muted">${escapeHtml(item.sku)}</small>${item.track_stock ? `<br><small class="muted">${Number(item.available_quantity).toLocaleString(undefined, { maximumFractionDigits: 3 })} ${escapeHtml(item.unit_of_measure)} available</small>` : ''}</td>
                 <td style="text-align: center;">
                     <button type="button" class="qty-btn" onclick="updateQty(${item.id}, -1)">-</button>
-                    <span style="display: inline-block; width: 28px; text-align: center; font-weight: 600;">${item.qty}</span>
-                    <button type="button" class="qty-btn" onclick="updateQty(${item.id}, 1)">+</button>
+                    <input class="qty-input" type="number" min="0.001" step="0.001" value="${item.qty}" onchange="setQty(${item.id}, this.value)" aria-label="Quantity for ${escapeHtml(item.name)}" ${item.track_stock ? `max="${item.available_quantity}"` : ''}>
+                    <button type="button" class="qty-btn" onclick="updateQty(${item.id}, 1)" ${item.track_stock && item.qty >= item.available_quantity ? 'disabled title="Maximum available quantity reached"' : ''}>+</button>
                 </td>
                 <td style="text-align: right;">${Number(item.price).toFixed(2)}</td>
                 <td style="text-align: right;">${Number(item.tax_rate).toFixed(1)}%</td>
@@ -706,8 +768,8 @@
                     return;
                 }
                 if (['failed', 'timed_out'].includes(result.transaction_status)) {
-                    stkStatus.style.background = '#fef3c7';
-                    stkStatus.style.color = '#92400e';
+                    stkStatus.style.background = '#92400e';
+                    stkStatus.style.color = '#ffffff';
                     stkStatus.textContent = result.transaction_status === 'timed_out'
                         ? 'No confirmation arrived. Check M-Pesa before retrying; this checkout remains open.'
                         : 'M-Pesa did not complete this payment. You can retry this checkout.';
@@ -813,7 +875,7 @@
         sendStkBtn.disabled = true;
         if (!mpesaIdempotencyKey) mpesaIdempotencyKey = crypto.randomUUID();
         stkStatus.style.display = 'block';
-        stkStatus.style.background = '#f1f5f9';
+        stkStatus.style.background = '#f4f4f5';
         stkStatus.style.color = '#334155';
         stkStatus.textContent = 'Sending STK Push prompt to ' + phone + '...';
 

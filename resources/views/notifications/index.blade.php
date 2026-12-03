@@ -11,7 +11,7 @@
 <div class="panel">
     @forelse($notifications as $notification)
         @php($data = $notification->data)
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid #e2e8f0;{{ $notification->read_at ? 'opacity:.72' : '' }}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid #e4e4e7;{{ $notification->read_at ? 'opacity:.72' : '' }}">
             <div><strong>{{ $data['title'] ?? 'Notification' }}</strong><p style="margin:4px 0">{{ $data['message'] ?? '' }}</p><small class="muted">{{ $notification->created_at->diffForHumans() }}</small></div>
             @if(! $notification->read_at)
                 <form method="post" action="{{ route($platform ? 'platform.notifications.read' : 'tenant.notifications.read', $notification->id) }}">@csrf<button class="btn btn-primary btn-sm" type="submit">Open</button></form>

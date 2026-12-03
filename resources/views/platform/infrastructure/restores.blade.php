@@ -39,7 +39,7 @@
         <h2>Restore Requests & Execution Ledger</h2>
         <table style="width: 100%; border-collapse: collapse; margin-top: 12px;">
             <thead>
-                <tr style="border-bottom: 1px solid #e2e8f0;">
+                <tr style="border-bottom: 1px solid #e4e4e7;">
                     <th style="text-align: left; padding: 8px;">ID</th>
                     <th style="text-align: left; padding: 8px;">Tenant</th>
                     <th style="text-align: left; padding: 8px;">Backup File</th>
@@ -50,7 +50,7 @@
             </thead>
             <tbody>
                 @forelse($restores as $restore)
-                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                    <tr style="border-bottom: 1px solid #f4f4f5;">
                         <td style="padding: 8px;">#{{ $restore->id }}</td>
                         <td style="padding: 8px;"><strong>{{ $restore->tenant->name }}</strong></td>
                         <td style="padding: 8px;"><code>{{ $restore->backupRun->filename }}</code></td>

@@ -43,7 +43,7 @@
     <h3>Branch Locations & Registers</h3>
     <table style="width: 100%; border-collapse: collapse; text-align: left; margin-top: 10px;">
         <thead>
-            <tr style="border-bottom: 2px solid #dce5df; color: #63736b;">
+            <tr style="border-bottom: 2px solid #e4e4e7; color: #63736b;">
                 <th style="padding: 8px 12px;">Shop Name</th>
                 <th style="padding: 8px 12px;">Shop Code</th>
                 <th style="padding: 8px 12px;">Registers</th>
@@ -52,7 +52,7 @@
         </thead>
         <tbody>
             @forelse($tenant->shops as $shop)
-                <tr style="border-bottom: 1px solid #eef2ef;">
+                <tr style="border-bottom: 1px solid #e4e4e7;">
                     <td style="padding: 10px 12px; font-weight: 600;">{{ $shop->name }}</td>
                     <td style="padding: 10px 12px;"><code>{{ $shop->code }}</code></td>
                     <td style="padding: 10px 12px;">{{ $shop->registers->pluck('name')->join(', ') ?: 'None' }}</td>
@@ -69,7 +69,7 @@
     <h3>Provisioning Runs</h3>
     <table style="width: 100%; border-collapse: collapse; text-align: left; margin-top: 10px;">
         <thead>
-            <tr style="border-bottom: 2px solid #dce5df; color: #63736b;">
+            <tr style="border-bottom: 2px solid #e4e4e7; color: #63736b;">
                 <th style="padding: 8px 12px;">Run Identifier</th>
                 <th style="padding: 8px 12px;">Progress</th>
                 <th style="padding: 8px 12px;">Status</th>
@@ -79,7 +79,7 @@
         </thead>
         <tbody>
             @forelse($provisioningRuns as $run)
-                <tr style="border-bottom: 1px solid #eef2ef;">
+                <tr style="border-bottom: 1px solid #e4e4e7;">
                     <td style="padding: 10px 12px;"><code>{{ $run->run_identifier }}</code></td>
                     <td style="padding: 10px 12px;">Step {{ $run->current_step }} of {{ $run->total_steps }}</td>
                     <td style="padding: 10px 12px;">
@@ -135,7 +135,7 @@
         </div>
 
         @if(auth('platform')->user()->hasPermission('platform.billing.subscriptions.manage'))
-            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; border-top: 1px solid #e2e8f0; padding-top: 12px;">
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; border-top: 1px solid #e4e4e7; padding-top: 12px;">
                 <span class="muted" style="font-size: 13px; align-self: center;">Status Transition:</span>
                 <form action="{{ route('platform.tenants.subscription.transition', [$tenant, $subscription]) }}" method="POST" style="display: inline;">
                     @csrf
@@ -168,7 +168,7 @@
     @endif
 
     @if(auth('platform')->user()->hasPermission('platform.billing.subscriptions.manage'))
-        <div style="border-top: 1px solid #e2e8f0; padding-top: 14px;">
+        <div style="border-top: 1px solid #e4e4e7; padding-top: 14px;">
             <h4 style="margin: 0 0 10px; font-size: 14px;">{{ $subscription ? 'Change Subscription Plan' : 'Assign Subscription Plan' }}</h4>
             <form action="{{ route('platform.tenants.subscription.assign', $tenant) }}" method="POST" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start;">
                 @csrf
