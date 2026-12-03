@@ -47,6 +47,10 @@
 .sango-hardware-card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .sango-hardware-card h4 { margin: 0; padding: 20px 22px; color: #0f2345; font-size: 18px; }
 
+@media (max-width: 1199px) {
+  .services-section-two .upper-box { margin-right: 0; margin-left: 0; }
+}
+
 @media (max-width: 1023px) {
   .main-header .header-upper .auto-container { padding-right: 22px; padding-left: 22px; }
   .main-header .header-upper .outer-box .btn-box { display: none; }
