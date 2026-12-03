@@ -13,6 +13,11 @@
 .sango-screen-shot { display: block; width: 100%; height: auto; border: 1px solid rgba(15, 35, 69, .12); border-radius: 5px; background: #fff; box-shadow: 0 14px 34px rgba(15, 35, 69, .16); }
 .sango-dashboard-shot img { width: 100%; max-height: 430px; object-fit: cover; object-position: top left; }
 .banner-section .slide { background-position: center 24%; background-size: cover; }
+.banner-section .content-column { width: 100%; max-width: 960px; margin: 0 auto; text-align: center; }
+.banner-section .content-column h1 { max-width: 900px; margin-right: auto; margin-left: auto; }
+.banner-section .content-column .text { max-width: 740px; margin-right: auto; margin-left: auto; }
+.banner-section .content-column .btns-box { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.banner-section .content-column .theme-btn { margin: 0; }
 .banner-section-two .image img { max-height: 420px; object-fit: cover; object-position: top left; }
 .about-section-two .image-column .inner-column .image img { width: 100%; max-height: 470px; object-fit: cover; object-position: top left; }
 .case-block .inner-box .image img.sango-screen-shot,
