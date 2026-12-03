@@ -98,6 +98,38 @@
 <script src="{{ asset('sangopos-template/assets/js/nav-tool.js') }}"></script>
 <script src="{{ asset('sangopos-template/assets/js/jquery-ui.js') }}"></script>
 <script src="{{ asset('sangopos-template/assets/js/script.js') }}"></script>
+<script>
+(() => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (/sangopos/i.test(node.nodeValue) && !node.parentElement.closest('.sango-brand-pos, script, style, noscript, textarea')) {
+            textNodes.push(node);
+        }
+    }
+
+    textNodes.forEach((node) => {
+        const text = node.nodeValue;
+        const pattern = /sangopos/gi;
+        const fragment = document.createDocumentFragment();
+        let lastIndex = 0;
+        let match;
+
+        while ((match = pattern.exec(text)) !== null) {
+            fragment.append(document.createTextNode(text.slice(lastIndex, match.index) + match[0].slice(0, -3)));
+            const yellowPos = document.createElement('span');
+            yellowPos.className = 'sango-brand-pos';
+            yellowPos.textContent = match[0].slice(-3);
+            fragment.append(yellowPos);
+            lastIndex = pattern.lastIndex;
+        }
+
+        fragment.append(document.createTextNode(text.slice(lastIndex)));
+        node.parentNode.replaceChild(fragment, node);
+    });
+})();
+</script>
 @stack('scripts')
 </body>
 </html>

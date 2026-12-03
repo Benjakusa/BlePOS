@@ -3,7 +3,8 @@
 .sango-logo-lockup { display: inline-flex !important; align-items: center; gap: 9px; }
 .sango-logo-lockup img { flex: 0 0 auto; width: 47px !important; height: 47px !important; object-fit: contain; }
 .sango-logo-lockup > span { color: #0f2345; font: 800 20px/1.1 Montserrat, sans-serif; letter-spacing: -.45px; white-space: nowrap; }
-.sango-logo-lockup > span > .sango-brand-pos { color: #ffeb00; font: inherit; text-shadow: 0 1px 1px rgba(15, 35, 69, .65); }
+.sango-brand-pos { color: #ffeb00; font: inherit; }
+.sango-logo-lockup > span > .sango-brand-pos { text-shadow: 0 1px 1px rgba(15, 35, 69, .65); }
 .main-header .btn-box .theme-btn, .sticky-header .theme-btn { white-space: nowrap; }
 .main-header .header-top .sango-signin-link { display: inline-flex; align-items: center; gap: 7px; color: #fff; font-size: 13px; font-weight: 700; }
 .main-header .header-top .sango-signin-link .fa { font-size: 16px; }
