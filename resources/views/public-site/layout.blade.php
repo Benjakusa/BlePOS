@@ -30,7 +30,7 @@
                         </ul>
                     </div>
                     <div class="top-right pull-right">
-                        <ul class="social-box"><li><a href="{{ route('tenant.login') }}" class="sango-signin-link" aria-label="Sign in to SangoPOS"><span class="fa fa-user" aria-hidden="true"></span><span>Sign in</span></a></li></ul>
+                        <ul class="social-box"><li><a href="{{ route('public.sign-in') }}" class="sango-signin-link" aria-label="Sign in to SangoPOS"><span class="fa fa-user" aria-hidden="true"></span><span>Sign in</span></a></li></ul>
                     </div>
                 </div>
             </div>
@@ -66,7 +66,7 @@
                 <div class="logo"><a class="sango-logo-lockup" href="{{ route('home') }}"><img src="{{ asset('Assets/Logo white.png') }}" alt=""><span>Sango<span class="sango-brand-pos">POS</span></span></a></div>
                 <div class="content-box"><h2>About SangoPOS</h2><p class="text">SangoPOS connects point of sale, inventory, payments and business workflows for growing businesses.</p><a href="{{ route('public.contact') }}" class="theme-btn btn-style-two"><span class="txt">Get Started</span></a></div>
                 <nav class="sango-info-nav" aria-label="Public site navigation"><ul><li><a href="{{ route('home') }}">Home</a></li><li><a href="{{ route('public.about') }}">About</a></li><li><a href="{{ route('public.solutions') }}">Solutions</a></li><li><a href="{{ route('public.contact') }}">Contact us</a></li></ul></nav>
-                <div class="contact-info"><h2>Contact Info</h2><ul class="list-style-one">@if(config('public_site.location'))<li><span class="icon fa fa-location-arrow"></span>{{ config('public_site.location') }}</li>@endif @if(config('public_site.phone'))<li><span class="icon fa fa-phone"></span>{{ config('public_site.phone') }}</li>@endif @if(config('public_site.email'))<li><span class="icon fa fa-envelope"></span>{{ config('public_site.email') }}</li>@endif <li><span class="icon fa fa-sign-in"></span><a href="{{ route('tenant.login') }}">Sign in to SangoPOS</a></li></ul></div>
+                <div class="contact-info"><h2>Contact Info</h2><ul class="list-style-one">@if(config('public_site.location'))<li><span class="icon fa fa-location-arrow"></span>{{ config('public_site.location') }}</li>@endif @if(config('public_site.phone'))<li><span class="icon fa fa-phone"></span>{{ config('public_site.phone') }}</li>@endif @if(config('public_site.email'))<li><span class="icon fa fa-envelope"></span>{{ config('public_site.email') }}</li>@endif <li><span class="icon fa fa-sign-in"></span><a href="{{ route('public.sign-in') }}">Sign in to SangoPOS</a></li></ul></div>
             </div></div></div>
         </div></div>
     </div>
@@ -87,7 +87,7 @@
                     @if(config('public_site.phone'))<li><span class="icon flaticon-phone-call"></span><strong>Phone</strong><a href="tel:{{ preg_replace('/[^+\d]/', '', config('public_site.phone')) }}">{{ config('public_site.phone') }}</a></li>@endif
                     @if(config('public_site.email'))<li><span class="icon flaticon-email-1"></span><strong>E-Mail</strong><a href="mailto:{{ config('public_site.email') }}">{{ config('public_site.email') }}</a></li>@endif
                 </ul></div></div>
-                <div class="footer-column col-lg-6 col-md-6 col-sm-12"><div class="footer-widget contact-widget sango-explore-widget"><h5>Explore SangoPOS</h5><ul class="footer-nav"><li><a href="{{ route('public.about') }}">About</a></li><li><a href="{{ route('public.solutions') }}">Solutions</a></li><li><a href="{{ route('public.contact') }}">Get Started</a></li><li><a href="{{ route('tenant.login') }}">Sign in</a></li></ul></div></div>
+                <div class="footer-column col-lg-6 col-md-6 col-sm-12"><div class="footer-widget contact-widget sango-explore-widget"><h5>Explore SangoPOS</h5><ul class="footer-nav"><li><a href="{{ route('public.about') }}">About</a></li><li><a href="{{ route('public.solutions') }}">Solutions</a></li><li><a href="{{ route('public.contact') }}">Get Started</a></li><li><a href="{{ route('public.sign-in') }}">Sign in</a></li></ul></div></div>
             </div></div>
         </div></div><div class="footer-bottom"><div class="auto-container"><div class="row clearfix"><div class="column col-lg-6 col-md-12 col-sm-12"><div class="copyright">Copyright &copy; SangoPOS {{ date('Y') }}. All Rights Reserved.</div></div><div class="column col-lg-6 col-md-12 col-sm-12"><ul class="footer-nav"><li><a href="{{ route('public.about') }}">About Us</a></li><li><a href="{{ route('public.solutions') }}">Solutions</a></li></ul></div></div></div></div></div>
     </footer>

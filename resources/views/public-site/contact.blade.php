@@ -28,7 +28,7 @@
         </form>
     </div></section>
 
-    <section class="call-to-action-section" style="background-image:url('{{ asset('sangopos-template/assets/images/background/pattern-3.png') }}')"><div class="auto-container"><div class="row clearfix"><div class="heading-column col-lg-8 col-md-12 col-sm-12"><div class="inner-column"><h2>Already using SangoPOS?</h2></div></div><div class="button-column col-lg-4 col-md-12 col-sm-12"><div class="inner-column"><a href="{{ route('tenant.login') }}" class="theme-btn btn-style-two"><span class="txt">Sign in</span></a></div></div></div></div></section>
+    <section class="call-to-action-section" style="background-image:url('{{ asset('sangopos-template/assets/images/background/pattern-3.png') }}')"><div class="auto-container"><div class="row clearfix"><div class="heading-column col-lg-8 col-md-12 col-sm-12"><div class="inner-column"><h2>Already using SangoPOS?</h2></div></div><div class="button-column col-lg-4 col-md-12 col-sm-12"><div class="inner-column"><a href="{{ route('public.sign-in') }}" class="theme-btn btn-style-two"><span class="txt">Sign in</span></a></div></div></div></div></section>
 </main>
 @push('scripts')
 <script>

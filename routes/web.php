@@ -89,6 +89,9 @@ Route::prefix('')->name('public.')->group(function (): void {
     Route::view('/contact', 'public-site.contact')
         ->withoutMiddleware([StartBleposSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])
         ->name('contact');
+    Route::view('/sign-in', 'public-site.sign-in')
+        ->withoutMiddleware([StartBleposSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])
+        ->name('sign-in');
 });
 
 Route::post('/api/mpesa/callback/{token}', [MpesaCallbackController::class, 'handle'])
