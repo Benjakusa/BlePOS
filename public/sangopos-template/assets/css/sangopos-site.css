@@ -38,7 +38,6 @@
 .sango-contact-links a { display: block; margin: 14px 0; color: #0f2345; font-weight: 700; }
 .sango-contact-links .icon { margin-right: 10px; color: #0ea5e9; }
 .sango-start-link { margin-left: 10px; }
-.sango-mobile-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 18px 24px 30px; }
 .sango-contact-form-section { padding: 74px 0; background: #f4f8fc; }
 .sango-contact-form { max-width: 900px; margin: 0 auto; padding: 34px; border-radius: 6px; background: #fff; box-shadow: 0 14px 40px rgba(15, 35, 69, .1); }
 .sango-contact-form label { display: block; margin: 0 0 8px; color: #0f2345; font-weight: 700; }
@@ -76,6 +75,7 @@
 @media (max-width: 1023px) {
   .main-header .header-upper .auto-container { padding-right: 22px; padding-left: 22px; }
   .main-header .header-upper .outer-box .btn-box { display: none; }
+  .sticky-header .sango-start-link { display: none !important; }
   .main-header .nav-outer { min-height: 58px; }
   .main-header .outer-box { right: 58px; left: auto; width: auto; }
   .main-header .outer-box .nav-btn { margin: 10px 0 0; }
@@ -85,7 +85,6 @@
   .mobile-menu .menu-box { overflow-y: auto; }
   .mobile-menu .menu-box .menu-outer a { white-space: normal; }
   .mobile-menu .menu-box .nav-logo img { max-width: 170px; max-height: 62px; object-fit: contain; }
-  .sango-mobile-actions .theme-btn { margin: 0; }
 }
 
 @media (max-width: 767px) {
@@ -155,7 +154,6 @@
   .case-block .inner-box .image img.sango-screen-shot,
   .news-block-three .inner-box .image img.sango-screen-shot { aspect-ratio: 4 / 3; }
   .contact-info-section .info-column { margin-bottom: 24px; }
-  .sango-mobile-actions { padding-right: 22px; padding-left: 22px; }
 }
 
 @media (max-width: 479px) {
