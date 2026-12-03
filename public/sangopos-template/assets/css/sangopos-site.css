@@ -43,6 +43,10 @@
 .news-block-three .inner-box .image img.sango-screen-shot { border: 0; border-radius: 0; box-shadow: none; }
 .sango-contact-links a { display: block; margin: 14px 0; color: #0f2345; font-weight: 700; }
 .sango-contact-links .icon { margin-right: 10px; color: #0ea5e9; }
+.sango-whatsapp-widget { position: fixed; z-index: 120; right: 20px; bottom: 72px; display: flex; align-items: center; gap: 10px; padding: 13px 18px; border-radius: 999px; background: #25d366; box-shadow: 0 8px 24px rgba(15, 35, 69, .24); color: #fff; font-size: 15px; font-weight: 700; opacity: 0; visibility: hidden; transform: translateY(12px); transition: opacity .25s ease, transform .25s ease, visibility .25s ease; }
+.sango-whatsapp-widget.is-visible { opacity: 1; visibility: visible; transform: translateY(0); }
+.sango-whatsapp-widget:hover, .sango-whatsapp-widget:focus { background: #1fb956; color: #fff; }
+.sango-whatsapp-widget .fa-whatsapp { font-size: 22px; }
 .sango-start-link { margin-left: 10px; }
 .sango-contact-form-section { padding: 74px 0; background: #f4f8fc; }
 .sango-contact-form { max-width: 900px; margin: 0 auto; padding: 34px; border-radius: 6px; background: #fff; box-shadow: 0 14px 40px rgba(15, 35, 69, .1); }
@@ -186,6 +190,7 @@
   .banner-section .content-column .title { font-size: 19px; }
   .experiance-tabs .tab-btns .tab-btn { max-width: 100%; width: 50%; min-height: 54px; }
   .main-footer .footer-bottom .copyright { font-size: 11px; }
+  .sango-whatsapp-widget { right: 16px; bottom: 66px; padding: 12px 15px; font-size: 14px; }
 }
 
 @media (max-width: 599px) {

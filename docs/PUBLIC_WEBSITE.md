@@ -9,7 +9,7 @@ The home page's **Tools for your daily operations** section uses independently e
 ## Navigation and actions
 
 - **Sign in** links to the existing tenant login at `/tenant/login`.
-- **Get Started** links to Contact. Prospective customers can request onboarding by emailing `info@lakenodetech.com`, messaging WhatsApp at `+254 722 839 617`, or submitting the contact form. Form submissions are emailed to the configured public contact address, and replies go to the prospective customer's email address.
+- **Get Started** links to Contact. Prospective customers can request onboarding by emailing `info@lakenodetech.com`, using the floating WhatsApp chat widget, or submitting the contact form. The widget appears after 10 seconds and opens a prefilled WhatsApp chat to the configured number. Form submissions are emailed to the configured public contact address, and replies go to the prospective customer's email address.
 - Platform administrators continue to use `/platform-console/login`.
 
 The configured public company contact details are:

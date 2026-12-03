@@ -75,7 +75,6 @@
                 <div class="footer-column col-lg-6 col-md-6 col-sm-12"><div class="footer-widget contact-widget"><h5>Contact Us</h5><ul>
                     @if(config('public_site.location'))<li><span class="icon flaticon-placeholder-2"></span><strong>Address</strong>{{ config('public_site.location') }}</li>@endif
                     @if(config('public_site.phone'))<li><span class="icon flaticon-phone-call"></span><strong>Phone</strong><a href="tel:{{ preg_replace('/[^+\d]/', '', config('public_site.phone')) }}">{{ config('public_site.phone') }}</a></li>@endif
-                    @if($whatsappNumber)<li><span class="icon fa fa-whatsapp"></span><strong>Onboarding</strong><a href="https://wa.me/{{ $whatsappNumber }}?text={{ rawurlencode('Hello, I would like to learn about SangoPOS onboarding.') }}" target="_blank" rel="noopener noreferrer">Message us on WhatsApp</a></li>@endif
                     @if(config('public_site.email'))<li><span class="icon flaticon-email-1"></span><strong>E-Mail</strong><a href="mailto:{{ config('public_site.email') }}">{{ config('public_site.email') }}</a></li>@endif
                 </ul></div></div>
                 <div class="footer-column col-lg-6 col-md-6 col-sm-12"><div class="footer-widget contact-widget sango-explore-widget"><h5>Explore SangoPOS</h5><ul class="footer-nav"><li><a href="{{ route('public.about') }}">About</a></li><li><a href="{{ route('public.solutions') }}">Solutions</a></li><li><a href="{{ route('public.contact') }}">Get Started</a></li><li><a href="{{ route('tenant.login') }}">Sign in</a></li></ul></div></div>
@@ -84,6 +83,11 @@
     </footer>
 </div>
 <div class="scroll-to-top scroll-to-target" data-target="html"><span class="fa fa-arrow-up"></span></div>
+@if($whatsappNumber)
+<a class="sango-whatsapp-widget" href="https://wa.me/{{ $whatsappNumber }}?text={{ rawurlencode('Hello, I would like to learn about SangoPOS onboarding.') }}" target="_blank" rel="noopener noreferrer" aria-label="Chat with SangoPOS onboarding on WhatsApp">
+    <span class="fa fa-whatsapp" aria-hidden="true"></span><span>Chat with us</span>
+</a>
+@endif
 <script src="{{ asset('sangopos-template/assets/js/jquery.js') }}"></script>
 <script src="{{ asset('sangopos-template/assets/js/popper.min.js') }}"></script>
 <script src="{{ asset('sangopos-template/assets/js/bootstrap.min.js') }}"></script>
@@ -130,6 +134,11 @@
     });
 })();
 </script>
+@if($whatsappNumber)
+<script>
+window.setTimeout(() => document.querySelector('.sango-whatsapp-widget')?.classList.add('is-visible'), 10000);
+</script>
+@endif
 @stack('scripts')
 </body>
 </html>
