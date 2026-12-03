@@ -8,7 +8,7 @@ The home page's **Tools for your daily operations** section uses independently e
 
 ## Navigation and actions
 
-- **Sign in** opens a role chooser: Tenant goes to `/tenant/login`, while Admin goes to `/platform-console/login`.
+- **Sign in** opens a standalone role chooser: Tenant goes to `/tenant/login`, while Admin goes to `/platform-console/login`. Choosing either portal plays the lake loader before its login screen.
 - **Get Started** links to Contact. Prospective customers can request onboarding by emailing `info@lakenodetech.com`, using the floating WhatsApp chat widget, or submitting the contact form. The form collects their selected industry, business location, and message; submissions are emailed to the configured public contact address, with replies directed to the prospective customer's email. The widget appears after 10 seconds and opens a prefilled WhatsApp chat to the configured number.
 - Platform administrators continue to use `/platform-console/login`.
 

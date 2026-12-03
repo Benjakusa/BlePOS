@@ -49,13 +49,6 @@
 .sango-whatsapp-widget .fa-whatsapp { font-size: 22px; }
 .sango-start-link { margin-left: 10px; }
 .sango-contact-form-section { padding: 74px 0; background: #f4f8fc; }
-.sango-signin-choice-section { padding: 76px 0; background: #f4f8fc; }
-.sango-signin-choice { display: flex; min-height: 290px; height: calc(100% - 24px); margin: 0 0 24px; padding: 32px 26px; flex-direction: column; align-items: center; justify-content: center; border: 1px solid #d9e5ef; border-radius: 6px; background: #fff; box-shadow: 0 12px 30px rgba(15, 35, 69, .09); color: #0f2345; text-align: center; transition: transform .2s ease, box-shadow .2s ease; }
-.sango-signin-choice:hover, .sango-signin-choice:focus { transform: translateY(-4px); box-shadow: 0 18px 36px rgba(15, 35, 69, .15); color: #0f2345; }
-.sango-signin-choice-icon { margin-bottom: 18px; color: #0ea5e9; font-size: 36px; }
-.sango-signin-choice h3 { margin: 0 0 10px; color: #0f2345; font-size: 23px; }
-.sango-signin-choice p { margin: 0 0 20px; color: #526174; line-height: 1.6; }
-.sango-signin-choice .theme-btn { margin: 0; }
 .sango-contact-form { max-width: 900px; margin: 0 auto; padding: 34px; border-radius: 6px; background: #fff; box-shadow: 0 14px 40px rgba(15, 35, 69, .1); }
 .sango-contact-form label { display: block; margin: 0 0 8px; color: #0f2345; font-weight: 700; }
 .sango-contact-form label span { color: #718096; font-weight: 400; }
@@ -156,8 +149,6 @@
   .about-section-two .image-column .inner-column .circle-layer { width: min(calc(100% + 70px), 370px); }
   .about-section-two .image-column .inner-column .image.sango-about-login-image { width: min(100%, 300px); }
   .about-section-two .image-column .inner-column .image img { max-height: 330px; }
-  .sango-signin-choice-section { padding: 56px 0; }
-  .sango-signin-choice { min-height: 250px; padding: 28px 20px; }
   .sec-title { margin-bottom: 28px; }
   .sec-title h2 { font-size: clamp(24px, 6.8vw, 32px); line-height: 1.22; overflow-wrap: anywhere; }
   .feature-block-two .inner-box { padding: 32px 24px; }

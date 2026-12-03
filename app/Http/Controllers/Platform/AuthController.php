@@ -18,8 +18,10 @@ class AuthController extends Controller
 {
     public function create(Request $request): View
     {
-        $resetIntro = (bool) $request->session()->pull('login_intro_reset', false);
-        $showIntro = ! (bool) $request->session()->get('login_intro_played', false);
+        $forceIntro = $request->boolean('intro');
+        $sessionResetIntro = (bool) $request->session()->pull('login_intro_reset', false);
+        $resetIntro = $forceIntro || $sessionResetIntro;
+        $showIntro = $forceIntro || ! (bool) $request->session()->get('login_intro_played', false);
         $request->session()->put('login_intro_played', true);
 
         return view('platform.auth.login', compact('showIntro', 'resetIntro'));

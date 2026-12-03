@@ -10,6 +10,9 @@
     @if($showIntro ?? false)
         @vite(['resources/css/lake-loader.css', 'resources/js/lake-loader.js'])
     @endif
+    @if(request()->boolean('intro'))
+        <script>(() => { const cleanLoginUrl = new URL(window.location.href); cleanLoginUrl.searchParams.delete('intro'); window.history.replaceState({}, '', cleanLoginUrl); })();</script>
+    @endif
     @stack('styles')
 
 
