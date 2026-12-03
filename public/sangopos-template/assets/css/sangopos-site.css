@@ -89,6 +89,7 @@
 
 @media (max-width: 1023px) {
   .main-header .header-upper .auto-container { padding-right: 22px; padding-left: 22px; }
+  .main-header .header-upper .main-menu { display: none !important; }
   .main-header .header-upper .outer-box .btn-box { display: none; }
   .sticky-header .sango-start-link { display: none !important; }
   .main-header .nav-outer { min-height: 58px; }
@@ -98,7 +99,9 @@
   .main-header .header-upper .logo-box { width: auto; padding: 0; text-align: left; }
   .main-header .header-upper .logo-box .logo { padding: 4px 0; }
   .mobile-menu .menu-box { overflow-y: auto; }
-  .mobile-menu .menu-box .menu-outer a { white-space: normal; }
+  .mobile-menu .menu-box .sango-mobile-navigation { display: block !important; visibility: visible !important; opacity: 1 !important; }
+  .mobile-menu .menu-box .sango-mobile-navigation li { display: block !important; visibility: visible !important; opacity: 1 !important; }
+  .mobile-menu .menu-box .sango-mobile-navigation a { display: block !important; white-space: normal; color: #404040 !important; visibility: visible !important; opacity: 1 !important; }
   .mobile-menu .menu-box .nav-logo img { max-width: 170px; max-height: 62px; object-fit: contain; }
 }
 

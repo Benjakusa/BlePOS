@@ -39,7 +39,7 @@
             <div class="auto-container clearfix">
                 <div class="pull-left logo-box"><div class="logo"><a class="sango-logo-lockup" href="{{ route('home') }}" aria-label="SangoPOS home"><img class="sangopos-brand-logo" src="{{ asset('Assets/Logo blue.png') }}" alt=""><span>Sango<span class="sango-brand-pos">POS</span></span></a></div></div>
                 <div class="nav-outer clearfix">
-                    <div class="mobile-nav-toggler"><span class="icon flaticon-menu"></span></div>
+                    <div class="mobile-nav-toggler" role="button" tabindex="0" aria-label="Open navigation menu" aria-controls="sango-mobile-menu" aria-expanded="false"><span class="icon flaticon-menu"></span></div>
                     <nav class="main-menu navbar-expand-md">
                         <div class="navbar-header"><button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation"><span class="icon-bar"></span><span class="icon-bar"></span><span class="icon-bar"></span></button></div>
                         <div class="navbar-collapse collapse clearfix" id="navbarSupportedContent">
@@ -56,7 +56,7 @@
             </div>
         </div>
         <div class="sticky-header"><div class="auto-container clearfix"><div class="logo pull-left"><a class="sango-logo-lockup" href="{{ route('home') }}"><img src="{{ asset('Assets/Logo blue.png') }}" alt=""><span>Sango<span class="sango-brand-pos">POS</span></span></a></div><div class="pull-right"><nav class="main-menu"></nav><div class="outer-box clearfix"><div class="nav-btn navSidebar-button"><span class="icon flaticon-menu"></span></div><div class="btn-box sango-start-link"><a href="{{ route('public.contact') }}" class="theme-btn btn-style-one"><span class="txt">Get Started</span></a></div></div></div></div></div>
-        <div class="mobile-menu"><div class="menu-backdrop"></div><div class="close-btn"><span class="icon flaticon-multiply"></span></div><nav class="menu-box"><div class="nav-logo"><a class="sango-logo-lockup" href="{{ route('home') }}"><img src="{{ asset('Assets/Logo blue.png') }}" alt=""><span>Sango<span class="sango-brand-pos">POS</span></span></a></div><ul class="navigation clearfix sango-mobile-navigation"><li><a href="{{ route('home') }}">Home</a></li><li><a href="{{ route('public.about') }}">About</a></li><li><a href="{{ route('public.solutions') }}">Solutions</a></li><li><a href="{{ route('public.contact') }}">Contact us</a></li><li><a href="{{ route('public.contact') }}">Get Started</a></li></ul></nav></div>
+        <div class="mobile-menu" id="sango-mobile-menu"><div class="menu-backdrop"></div><div class="close-btn"><span class="icon flaticon-multiply"></span></div><nav class="menu-box"><div class="nav-logo"><a class="sango-logo-lockup" href="{{ route('home') }}"><img src="{{ asset('Assets/Logo blue.png') }}" alt=""><span>Sango<span class="sango-brand-pos">POS</span></span></a></div><ul class="navigation clearfix sango-mobile-navigation"><li><a href="{{ route('home') }}">Home</a></li><li><a href="{{ route('public.about') }}">About</a></li><li><a href="{{ route('public.solutions') }}">Solutions</a></li><li><a href="{{ route('public.contact') }}">Contact us</a></li><li><a href="{{ route('public.contact') }}">Get Started</a></li></ul></nav></div>
     </header>
 
     <div class="xs-sidebar-group info-group"><div class="xs-overlay xs-bg-black"></div><div class="xs-sidebar-widget"><div class="sidebar-widget-container"><div class="widget-heading"><a href="#" class="close-side-widget" aria-label="Close company information">X</a></div><div class="sidebar-textwidget"><div class="sidebar-info-contents"><div class="content-inner"><div class="logo"><a class="sango-logo-lockup" href="{{ route('home') }}"><img src="{{ asset('Assets/Logo white.png') }}" alt=""><span>Sango<span class="sango-brand-pos">POS</span></span></a></div><div class="content-box"><h2>About SangoPOS</h2><p class="text">SangoPOS connects point of sale, inventory, payments and business workflows for growing businesses.</p><a href="{{ route('public.contact') }}" class="theme-btn btn-style-two"><span class="txt">Get Started</span></a></div><div class="contact-info"><h2>Contact Info</h2><ul class="list-style-one">@if(config('public_site.location'))<li><span class="icon fa fa-location-arrow"></span>{{ config('public_site.location') }}</li>@endif @if(config('public_site.phone'))<li><span class="icon fa fa-phone"></span>{{ config('public_site.phone') }}</li>@endif @if(config('public_site.email'))<li><span class="icon fa fa-envelope"></span>{{ config('public_site.email') }}</li>@endif <li><span class="icon fa fa-sign-in"></span><a href="{{ route('tenant.login') }}">Sign in to SangoPOS</a></li></ul></div></div></div></div></div></div></div>
@@ -102,6 +102,33 @@
 <script src="{{ asset('sangopos-template/assets/js/nav-tool.js') }}"></script>
 <script src="{{ asset('sangopos-template/assets/js/jquery-ui.js') }}"></script>
 <script src="{{ asset('sangopos-template/assets/js/script.js') }}"></script>
+<script>
+(() => {
+    const toggle = document.querySelector('.mobile-nav-toggler');
+    const mobileMenu = document.getElementById('sango-mobile-menu');
+    if (!toggle || !mobileMenu) return;
+
+    const openMenu = () => {
+        document.body.classList.add('mobile-menu-visible');
+        toggle.setAttribute('aria-expanded', 'true');
+    };
+    const closeMenu = () => {
+        document.body.classList.remove('mobile-menu-visible');
+        toggle.setAttribute('aria-expanded', 'false');
+    };
+
+    toggle.addEventListener('click', openMenu);
+    toggle.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            openMenu();
+        }
+    });
+    mobileMenu.querySelectorAll('.menu-backdrop, .close-btn, .sango-mobile-navigation a').forEach((element) => {
+        element.addEventListener('click', closeMenu);
+    });
+})();
+</script>
 <script>
 (() => {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
