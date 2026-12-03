@@ -52,8 +52,8 @@
 .sango-contact-form { max-width: 900px; margin: 0 auto; padding: 34px; border-radius: 6px; background: #fff; box-shadow: 0 14px 40px rgba(15, 35, 69, .1); }
 .sango-contact-form label { display: block; margin: 0 0 8px; color: #0f2345; font-weight: 700; }
 .sango-contact-form label span { color: #718096; font-weight: 400; }
-.sango-contact-form input, .sango-contact-form textarea { display: block; width: 100%; margin: 0 0 22px; padding: 13px 15px; border: 1px solid #d6e0eb; border-radius: 4px; background: #fff; color: #172b4d; font: inherit; }
-.sango-contact-form input:focus, .sango-contact-form textarea:focus { border-color: #0ea5e9; outline: 2px solid rgba(14, 165, 233, .16); }
+.sango-contact-form input, .sango-contact-form select, .sango-contact-form textarea { display: block; width: 100%; margin: 0 0 22px; padding: 13px 15px; border: 1px solid #d6e0eb; border-radius: 4px; background: #fff; color: #172b4d; font: inherit; }
+.sango-contact-form input:focus, .sango-contact-form select:focus, .sango-contact-form textarea:focus { border-color: #0ea5e9; outline: 2px solid rgba(14, 165, 233, .16); }
 .sango-contact-form textarea { resize: vertical; }
 .sango-contact-honeypot { position: absolute !important; left: -10000px !important; width: 1px !important; height: 1px !important; overflow: hidden !important; }
 .sango-contact-status { min-height: 24px; margin: 0 0 12px; color: #0f2345; }

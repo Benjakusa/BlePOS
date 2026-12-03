@@ -12,7 +12,7 @@
         </div>
     </div></section>
 
-    <section class="sango-contact-form-section"><div class="auto-container"><div class="sec-title centered"><div class="title">SEND AN ENQUIRY</div><h2>Contact us by email</h2><div class="text">Your message will be sent to {{ config('public_site.email') }}. We’ll reply to the email address you provide.</div></div>
+    <section class="sango-contact-form-section"><div class="auto-container"><div class="sec-title centered"><div class="title">ONBOARDING</div><h2>Request onboarding</h2><div class="text">Tell us about your business and we’ll help you find the right SangoPOS setup.</div></div>
         <form id="sango-contact-form" class="sango-contact-form" action="{{ route('public.contact.submit') }}" method="post">
             <div class="sango-contact-honeypot" aria-hidden="true"><label for="contact-website">Leave this field empty</label><input id="contact-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
             <div class="row clearfix">
@@ -20,8 +20,10 @@
                 <div class="col-lg-6 col-md-6 col-sm-12"><label for="contact-email">Email address</label><input id="contact-email" name="email" type="email" maxlength="254" autocomplete="email" required></div>
                 <div class="col-lg-6 col-md-6 col-sm-12"><label for="contact-business">Business name <span>(optional)</span></label><input id="contact-business" name="business_name" type="text" maxlength="160" autocomplete="organization"></div>
                 <div class="col-lg-6 col-md-6 col-sm-12"><label for="contact-phone">Phone or WhatsApp <span>(optional)</span></label><input id="contact-phone" name="phone" type="tel" maxlength="40" autocomplete="tel"></div>
-                <div class="col-12"><label for="contact-message">How can we help?</label><textarea id="contact-message" name="message" rows="6" maxlength="4000" required></textarea></div>
-                <div class="col-12"><p id="sango-contact-status" class="sango-contact-status" role="status" aria-live="polite"></p><button class="theme-btn btn-style-one" type="submit"><span class="txt">Send enquiry</span></button></div>
+                <div class="col-lg-6 col-md-6 col-sm-12"><label for="contact-industry">Industry</label><select id="contact-industry" name="industry" required><option value="" selected disabled>Select your industry</option>@foreach(config('public_site.industries', []) as $industryValue => $industryLabel)<option value="{{ $industryValue }}">{{ $industryLabel }}</option>@endforeach</select></div>
+                <div class="col-lg-6 col-md-6 col-sm-12"><label for="contact-location">Business location</label><input id="contact-location" name="location" type="text" maxlength="160" autocomplete="address-level2" placeholder="City or town, country" required></div>
+                <div class="col-12"><label for="contact-message">Tell us about your onboarding needs</label><textarea id="contact-message" name="message" rows="6" maxlength="4000" required></textarea></div>
+                <div class="col-12"><p id="sango-contact-status" class="sango-contact-status" role="status" aria-live="polite"></p><button class="theme-btn btn-style-one" type="submit"><span class="txt">Request onboarding</span></button></div>
             </div>
         </form>
     </div></section>

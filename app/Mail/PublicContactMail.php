@@ -18,6 +18,8 @@ class PublicContactMail extends Mailable
         public string $email,
         public ?string $businessName,
         public ?string $phone,
+        public string $industry,
+        public string $location,
         public string $body,
     ) {}
 

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\PublicContactMail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
@@ -22,6 +23,8 @@ class ContactSubmissionController extends Controller
             'email' => ['required', 'email:rfc', 'max:254'],
             'business_name' => ['nullable', 'string', 'max:160'],
             'phone' => ['nullable', 'string', 'max:40'],
+            'industry' => ['required', 'string', Rule::in(array_keys(config('public_site.industries', [])))],
+            'location' => ['required', 'string', 'max:160'],
             'message' => ['required', 'string', 'max:4000'],
         ]);
 
@@ -36,6 +39,8 @@ class ContactSubmissionController extends Controller
                 email: $submission['email'],
                 businessName: $submission['business_name'] ?? null,
                 phone: $submission['phone'] ?? null,
+                industry: $submission['industry'],
+                location: $submission['location'],
                 body: $submission['message'],
             ));
         } catch (Throwable $exception) {
