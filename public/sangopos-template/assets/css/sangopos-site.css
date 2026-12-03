@@ -49,6 +49,21 @@
 .sango-hardware-card { height: 100%; margin-bottom: 24px; overflow: hidden; border-radius: 5px; background: #fff; box-shadow: 0 12px 30px rgba(15, 35, 69, .12); }
 .sango-hardware-card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .sango-hardware-card h4 { margin: 0; padding: 20px 22px; color: #0f2345; font-size: 18px; }
+.sango-tool-item { height: calc(100% - 18px); margin: 0 0 18px; overflow: hidden; border: 1px solid #d9e5ef; border-radius: 5px; background: #fff; box-shadow: 0 8px 22px rgba(15, 35, 69, .07); }
+.sango-tool-item > summary { display: flex; min-height: 66px; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; background: #f2f7fb; color: #0f2345; cursor: pointer; font: 700 clamp(16px, 1.7vw, 19px)/1.35 Montserrat, sans-serif; list-style: none; }
+.sango-tool-item > summary::-webkit-details-marker { display: none; }
+.sango-tool-item > summary::marker { content: ""; }
+.sango-tool-item[open] > summary { background: #0ea5e9; color: #fff; }
+.sango-tool-toggle-icon { display: inline-grid; width: 28px; height: 28px; flex: 0 0 28px; place-items: center; border: 1px solid currentColor; border-radius: 50%; font: 700 20px/1 Arial, sans-serif; }
+.sango-tool-toggle-icon::before { content: "+"; }
+.sango-tool-item[open] .sango-tool-toggle-icon::before { content: "−"; }
+.sango-tool-content { padding: 20px 22px 22px; animation: sango-tool-reveal .24s ease both; }
+.sango-tool-content p { margin: 0 0 12px; color: #0f2345; font-size: 15px; font-weight: 700; line-height: 1.65; }
+.sango-tool-list { margin: 0; padding: 0; list-style: none; }
+.sango-tool-list li { position: relative; margin: 0 0 9px; padding-left: 23px; color: #4b5563; font-size: 14px; line-height: 1.7; }
+.sango-tool-list li:last-child { margin-bottom: 0; }
+.sango-tool-list li::before { position: absolute; top: 0; left: 0; color: #0284c7; content: "✓"; font-weight: 800; }
+@keyframes sango-tool-reveal { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
 
 @media (max-width: 1199px) {
   .services-section-two .upper-box { margin-right: 0; margin-left: 0; }
@@ -129,6 +144,10 @@
   .sango-contact-form { padding: 24px 18px; }
   .sango-hardware-section { padding: 56px 0 38px; }
   .sango-hardware-card h4 { padding: 16px 18px; }
+  .sango-tool-item > summary { min-height: 58px; padding: 14px 16px; }
+  .sango-tool-content { padding: 17px 16px 19px; }
+  .sango-tool-content p { font-size: 14px; }
+  .sango-tool-list li { font-size: 13px; }
   .case-block .inner-box .image img.sango-screen-shot,
   .news-block-three .inner-box .image img.sango-screen-shot { aspect-ratio: 4 / 3; }
   .contact-info-section .info-column { margin-bottom: 24px; }
@@ -158,4 +177,5 @@
 @media (prefers-reduced-motion: reduce) {
   html:focus-within { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .sango-tool-content { animation: none; }
 }

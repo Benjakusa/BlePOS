@@ -4,6 +4,8 @@ The SangoPOS public site is served by the Laravel application. The home page is 
 
 Product screenshots shown on the public site are captures of the running SangoPOS dashboard, checkout terminal, inventory and sales history in `public/Assets/SangoPOS`. Uploaded business photos in `public/Assets` rotate through the home hero; uploaded POS-equipment photos appear on the Solutions page as illustrative checkout setups, separate from the genuine SangoPOS application screenshots. The public-site stylesheet includes mobile spacing and layout rules; the public layout does not render the application preloader.
 
+The home page's **Tools for your daily operations** section uses independently expandable and collapsible panels to describe checkout, cashier shifts, products and inventory, customers and suppliers, payments and accounting, reports, staff and branches, and the available industry workflows. Industry modules depend on the business setup and enabled SangoPOS modules.
+
 ## Navigation and actions
 
 - **Sign in** links to the existing tenant login at `/tenant/login`.
