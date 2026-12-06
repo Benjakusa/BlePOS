@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\IndustryTemplate;
+use App\Models\Shop;
 use App\Models\Tenant;
+use App\Models\TenantModuleEntitlement;
 
 class TenantCapabilities
 {
@@ -94,26 +96,35 @@ class TenantCapabilities
             self::UNIT_CONVERSIONS => true,
             self::BATCH_TRACKING => in_array($industry, ['pharmacy', 'agrovet'], true),
             self::EXPIRY_TRACKING => in_array($industry, ['pharmacy', 'agrovet', 'restaurant', 'hotel'], true),
-            self::MULTIPLE_LOCATIONS => $tenant->shops()->count() > 1,
+            self::MULTIPLE_LOCATIONS => Shop::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count() > 1,
         ];
 
         // Module entitlements can grant capabilities across industries.
-        if ($this->modules->isModuleEnabled($tenant, 'mod-restaurant') || $this->modules->isModuleEnabled($tenant, 'mod-hospitality')) {
+        $enabledSlugs = TenantModuleEntitlement::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'enabled')
+            ->with('module')
+            ->get()
+            ->pluck('module.slug')
+            ->filter()
+            ->all();
+
+        if (in_array('mod-restaurant', $enabledSlugs, true) || in_array('mod-hospitality', $enabledSlugs, true)) {
             $defaults[self::RECIPES] = true;
             $defaults[self::DIRECT_SALES] = true;
         }
-        if ($this->modules->isModuleEnabled($tenant, 'mod-pharmacy') || $this->modules->isModuleEnabled($tenant, 'agrovet')) {
+        if (in_array('mod-pharmacy', $enabledSlugs, true) || in_array('agrovet', $enabledSlugs, true)) {
             $defaults[self::BATCH_TRACKING] = true;
             $defaults[self::EXPIRY_TRACKING] = true;
         }
-        if ($this->modules->isModuleEnabled($tenant, 'garage') || $this->modules->isModuleEnabled($tenant, 'printing') || $this->modules->isModuleEnabled($tenant, 'salon')) {
+        if (in_array('garage', $enabledSlugs, true) || in_array('printing', $enabledSlugs, true) || in_array('salon', $enabledSlugs, true)) {
             $defaults[self::SERVICE_CONSUMPTION] = true;
         }
-        if ($this->modules->isModuleEnabled($tenant, 'printing')) {
+        if (in_array('printing', $enabledSlugs, true)) {
             $defaults[self::BOM] = true;
             $defaults[self::PRODUCTION] = true;
         }
-        if ($this->modules->isModuleEnabled($tenant, 'mod-multishop') || $this->modules->isModuleEnabled($tenant, 'mod-transfers')) {
+        if (in_array('mod-multishop', $enabledSlugs, true) || in_array('mod-transfers', $enabledSlugs, true)) {
             $defaults[self::MULTIPLE_LOCATIONS] = true;
         }
 

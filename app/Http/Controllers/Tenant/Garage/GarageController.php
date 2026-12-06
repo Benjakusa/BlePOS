@@ -16,10 +16,13 @@ use App\Models\Product;
 use App\Models\Shop;
 use App\Services\InventoryService;
 use App\Services\ModulePaymentService;
+use App\Services\ShopContext;
+use App\Services\StockConsumptionResolver;
 use App\Services\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class GarageController extends Controller
@@ -27,6 +30,7 @@ class GarageController extends Controller
     public function __construct(
         private readonly ModulePaymentService $payments,
         private readonly InventoryService $inventory,
+        private readonly StockConsumptionResolver $consumptionResolver,
     ) {}
 
     public function index(): View
@@ -155,35 +159,90 @@ class GarageController extends Controller
     public function consumePart(Request $r, GarageJobCard $jobCard): RedirectResponse
     {
         $data = $r->validate([
-            'part_id' => 'required|integer',
-            'quantity_used' => 'required|numeric|min:0.001',
+            'part_id' => ['required_without:product_id', 'nullable', 'integer'],
+            'product_id' => ['required_without:part_id', 'nullable', 'integer'],
+            'quantity_used' => ['required', 'numeric', 'min:0.0001'],
+            'unit_id' => ['nullable', 'integer', 'exists:units,id'],
+            'manual_consumptions' => ['nullable', 'array'],
+            'manual_consumptions.*.product_id' => ['required_with:manual_consumptions', 'integer', 'exists:products,id'],
+            'manual_consumptions.*.quantity' => ['required_with:manual_consumptions', 'numeric', 'min:0.0001'],
+            'manual_consumptions.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
         ]);
-        DB::transaction(function () use ($data, $jobCard, $r): void {
-            $part = GaragePart::query()->with('inventoryProduct')->lockForUpdate()->findOrFail($data['part_id']);
-            $product = Product::query()->lockForUpdate()->findOrFail($part->inventory_product_id);
-            $shop = Shop::query()->findOrFail($part->shop_id);
-            $available = $this->inventory->getStock($product, $shop);
-            abort_if($available < (float) $data['quantity_used'], 422, 'Insufficient stock. Available: '.$available);
 
-            GaragePartConsumption::create([
-                'job_id' => $jobCard->id,
-                'part_id' => $part->id,
-                'quantity_used' => $data['quantity_used'],
-                'consumed_at' => now(),
-            ]);
-            $this->inventory->adjustStock(
+        $idempotencyKey = trim((string) ($r->header('Idempotency-Key') ?: $r->input('idempotency_key', '')));
+
+        DB::transaction(function () use ($data, $jobCard, $r, $idempotencyKey): void {
+            $tenant = TenantContext::getTenant();
+            abort_if($tenant === null || (int) $jobCard->tenant_id !== (int) $tenant->id, 404);
+
+            $part = ! empty($data['part_id'])
+                ? GaragePart::query()->with('inventoryProduct')->lockForUpdate()->findOrFail($data['part_id'])
+                : null;
+            $productId = $part ? (int) $part->inventory_product_id : (int) $data['product_id'];
+            $product = Product::query()->where('tenant_id', $tenant->id)->lockForUpdate()->findOrFail($productId);
+            $shopId = $part ? (int) $part->shop_id : (int) (ShopContext::getShopId() ?: Shop::query()->where('tenant_id', $tenant->id)->value('id'));
+            $shop = Shop::query()->where('tenant_id', $tenant->id)->findOrFail($shopId);
+
+            $resolution = $this->consumptionResolver->resolveForItem(
                 product: $product,
                 shop: $shop,
-                quantityDelta: -abs((float) $data['quantity_used']),
-                type: StockMovementType::INTERNAL_USE,
-                user: $r->user(),
-                reason: "Consumed for garage job {$jobCard->job_number}",
-                referenceType: GarageJobCard::class,
-                referenceId: (string) $jobCard->id,
+                quantity: (string) $data['quantity_used'],
+                unitId: isset($data['unit_id']) ? (int) $data['unit_id'] : null,
+                manualConsumptions: is_array($data['manual_consumptions'] ?? null) ? $data['manual_consumptions'] : [],
+                movementType: StockMovementType::INTERNAL_USE,
+                validateStock: true,
             );
+
+            $groupId = $resolution['movement_group_id'] ?? (string) Str::ulid();
+            $operations = [];
+            foreach ($resolution['deductions'] as $idx => $ded) {
+                $operations[] = [
+                    'product' => $ded['product'],
+                    'quantity_delta' => $ded['quantity_delta'],
+                    'type' => StockMovementType::INTERNAL_USE,
+                    'movement_group_id' => $groupId,
+                    'idempotency_key' => $idempotencyKey !== '' ? "{$idempotencyKey}:{$idx}:{$ded['product_id']}" : null,
+                    'unit_id' => $ded['unit_id'],
+                    'quantity_in_unit' => $ded['quantity_in_unit'],
+                    'reason' => "Consumed for garage job {$jobCard->job_number} ({$product->name})",
+                    'reference_type' => GarageJobCard::class,
+                    'reference_id' => (string) $jobCard->id,
+                ];
+            }
+
+            if ($operations !== []) {
+                $this->inventory->adjustStockBatch($shop, $operations, $r->user(), $groupId);
+            }
+
+            if ($part) {
+                GaragePartConsumption::create([
+                    'job_id' => $jobCard->id,
+                    'part_id' => $part->id,
+                    'quantity_used' => $data['quantity_used'],
+                    'consumed_at' => now(),
+                ]);
+            } else {
+                $partsByProduct = GaragePart::query()
+                    ->where('shop_id', $shop->id)
+                    ->whereIn('inventory_product_id', array_column($resolution['deductions'], 'product_id'))
+                    ->get()
+                    ->keyBy('inventory_product_id');
+
+                foreach ($resolution['deductions'] as $ded) {
+                    $linkedPart = $partsByProduct->get($ded['product_id']);
+                    if ($linkedPart) {
+                        GaragePartConsumption::create([
+                            'job_id' => $jobCard->id,
+                            'part_id' => $linkedPart->id,
+                            'quantity_used' => $ded['base_quantity'],
+                            'consumed_at' => now(),
+                        ]);
+                    }
+                }
+            }
         });
 
-        return back()->with('success', 'Part consumed from stock.');
+        return back()->with('success', 'Part / service material consumed from stock.');
     }
 
     public function recordPayment(Request $r, GarageJobCard $jobCard): RedirectResponse

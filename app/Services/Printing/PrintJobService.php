@@ -15,9 +15,12 @@ use App\Models\TenantActivityLog;
 use App\Models\User;
 use App\Services\InventoryService;
 use App\Services\Printing\Exceptions\PrintJobTransitionException;
+use App\Services\StockConsumptionResolver;
+use App\Services\UnitConverter;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class PrintJobService
 {
@@ -27,6 +30,8 @@ class PrintJobService
         private readonly PrintJobPaymentService $paymentService,
         private readonly PrintNotificationService $notifications,
         private readonly PrintFiscalizationService $fiscalization,
+        private readonly ?StockConsumptionResolver $consumptionResolver = null,
+        private readonly ?UnitConverter $unitConverter = null,
     ) {}
 
     public function generateJobNumber(int $tenantId): string
@@ -388,24 +393,63 @@ class PrintJobService
 
             $from = $locked->status;
 
-            // Restore consumed materials back to inventory
+            // Restore consumed materials back to inventory atomically via StockMovement ledger
             $shop = Shop::withoutGlobalScopes()->find($locked->shop_id);
             if ($shop) {
-                $materials = PrintJobMaterial::where('print_job_id', $locked->id)->get();
-                foreach ($materials as $mat) {
-                    $product = Product::withoutGlobalScopes()->find($mat->inventory_item_id);
-                    if ($product) {
-                        $this->inventory->adjustStock(
-                            $product,
-                            $shop,
-                            (float) $mat->quantity_used,
-                            StockMovementType::RETURN,
-                            $actor,
-                            "Restored from cancelled print job {$locked->job_number}",
-                            PrintJob::class,
-                            (string) $locked->id
-                        );
+                $printMovements = \App\Models\StockMovement::withoutGlobalScopes()
+                    ->where('tenant_id', $locked->tenant_id)
+                    ->where('shop_id', $locked->shop_id)
+                    ->where('reference_type', PrintJob::class)
+                    ->where('reference_id', (string) $locked->id)
+                    ->whereIn('type', [StockMovementType::SALE->value, StockMovementType::INTERNAL_USE->value])
+                    ->orderBy('product_id')
+                    ->get();
+
+                $restorations = [];
+                if ($printMovements->isNotEmpty()) {
+                    $byProduct = [];
+                    foreach ($printMovements as $m) {
+                        $pid = (int) $m->product_id;
+                        $absQty = ltrim($this->inventory->normalizeDecimal((string) $m->quantity, 4), '-');
+                        $byProduct[$pid] = isset($byProduct[$pid]) ? bcadd($byProduct[$pid], $absQty, 4) : $absQty;
                     }
+                    ksort($byProduct, SORT_NUMERIC);
+                    $products = Product::withoutGlobalScopes()->whereIn('id', array_keys($byProduct))->get()->keyBy('id');
+                    $voidGroupId = (string) Str::ulid();
+                    foreach ($byProduct as $pid => $restoreQty) {
+                        $product = $products->get($pid);
+                        if ($product && bccomp($restoreQty, '0.0000', 4) > 0) {
+                            $restorations[] = [
+                                'product' => $product,
+                                'quantity_delta' => $restoreQty,
+                                'type' => StockMovementType::RETURN,
+                                'movement_group_id' => $voidGroupId,
+                                'idempotency_key' => "print-cancel:{$locked->id}:{$pid}",
+                                'reason' => "Restored from cancelled print job {$locked->job_number}",
+                                'reference_type' => PrintJob::class,
+                                'reference_id' => (string) $locked->id,
+                            ];
+                        }
+                    }
+                } else {
+                    $materials = PrintJobMaterial::where('print_job_id', $locked->id)->get();
+                    foreach ($materials as $mat) {
+                        $product = Product::withoutGlobalScopes()->find($mat->inventory_item_id);
+                        if ($product) {
+                            $restorations[] = [
+                                'product' => $product,
+                                'quantity_delta' => $this->inventory->normalizeDecimal((string) $mat->quantity_used, 4),
+                                'type' => StockMovementType::RETURN,
+                                'reason' => "Restored from cancelled print job {$locked->job_number}",
+                                'reference_type' => PrintJob::class,
+                                'reference_id' => (string) $locked->id,
+                            ];
+                        }
+                    }
+                }
+
+                if ($restorations !== []) {
+                    $this->inventory->adjustStockBatch($shop, $restorations, $actor);
                 }
             }
 
@@ -515,37 +559,102 @@ class PrintJobService
         }
 
         $shop = Shop::withoutGlobalScopes()->findOrFail($job->shop_id);
-        $addedCost = 0;
+        $resolver = $this->consumptionResolver ?? app(StockConsumptionResolver::class);
+        $converter = $this->unitConverter ?? app(UnitConverter::class);
 
-        foreach ($materials as $m) {
+        $resolverInputs = [];
+        $metaByLine = [];
+
+        foreach (array_values($materials) as $idx => $m) {
             $product = Product::withoutGlobalScopes()
                 ->where('tenant_id', $job->tenant_id)
                 ->findOrFail((int) $m['inventory_item_id']);
 
-            $qty = (float) $m['quantity_used'];
-            $wastage = (float) ($m['wastage'] ?? 0);
-            $unitCostMinor = isset($m['unit_cost'])
-                ? (int) $m['unit_cost']
-                : (int) round(((float) ($product->cost_price ?? 0)) * 100);
-            $lineTotalMinor = (int) round(($qty + $wastage) * $unitCostMinor);
+            $qtyStr = $this->inventory->normalizeDecimal($m['quantity_used'], 4);
+            $wastageStr = $this->inventory->normalizeDecimal($m['wastage'] ?? '0', 4);
+            $totalInputQty = bcadd($qtyStr, $wastageStr, 4);
 
-            $this->inventory->adjustStock(
-                $product,
-                $shop,
-                -($qty + $wastage),
-                StockMovementType::SALE,
-                $actor,
-                "Consumed for print job {$job->job_number}",
-                PrintJob::class,
-                (string) $job->id
+            $unitId = isset($m['unit_id']) ? (int) $m['unit_id'] : null;
+            if ($unitId === null && ! empty($m['unit'])) {
+                $unitId = $converter->resolveUnitByNameOrCode((string) $m['unit'], (int) $job->tenant_id)?->id;
+            }
+            if ($unitId !== null && $product->base_unit_id !== null && ! $converter->canConvert($unitId, (int) $product->base_unit_id, (int) $job->tenant_id, (int) $product->id)) {
+                $unitId = $product->base_unit_id;
+            }
+
+            $resolverInputs[$idx] = [
+                'product' => $product,
+                'product_id' => $product->id,
+                'quantity' => $totalInputQty,
+                'unit_id' => $unitId,
+                'manual_consumptions' => is_array($m['manual_consumptions'] ?? null) ? $m['manual_consumptions'] : [],
+            ];
+            $metaByLine[$idx] = [
+                'product' => $product,
+                'raw' => $m,
+                'qty' => (float) $qtyStr,
+                'wastage' => (float) $wastageStr,
+            ];
+        }
+
+        $resolvedBatch = $resolver->resolveBatch($shop, $resolverInputs, StockMovementType::INTERNAL_USE, validateStock: true);
+        $groupId = (string) Str::ulid();
+        $operations = [];
+
+        foreach ($resolvedBatch['lines'] as $idx => $lineRes) {
+            foreach ($lineRes['deductions'] as $ded) {
+                $operations[] = [
+                    'product' => $ded['product'],
+                    'quantity_delta' => $ded['quantity_delta'],
+                    'type' => StockMovementType::INTERNAL_USE,
+                    'movement_group_id' => $groupId,
+                    'unit_id' => $ded['unit_id'],
+                    'quantity_in_unit' => $ded['quantity_in_unit'],
+                    'allow_negative_stock' => (bool) ($resolvedBatch['allow_negative_stock'] ?? false),
+                    'reason' => "Consumed for print job {$job->job_number}",
+                    'reference_type' => PrintJob::class,
+                    'reference_id' => (string) $job->id,
+                ];
+            }
+        }
+
+        $movements = $operations !== []
+            ? $this->inventory->adjustStockBatch($shop, $operations, $actor, $groupId)
+            : [];
+
+        $movementCostByProduct = [];
+        foreach ($movements as $mov) {
+            $pid = (int) $mov->product_id;
+            $movementCostByProduct[$pid] = bcadd(
+                $movementCostByProduct[$pid] ?? '0.0000',
+                (string) ($mov->cost_total ?? '0.0000'),
+                4
             );
+        }
+
+        $addedCost = 0;
+        foreach ($metaByLine as $idx => $meta) {
+            $m = $meta['raw'];
+            $product = $meta['product'];
+            $qty = $meta['qty'];
+            $wastage = $meta['wastage'];
+
+            if (isset($m['unit_cost'])) {
+                $unitCostMinor = (int) $m['unit_cost'];
+                $lineTotalMinor = (int) round(($qty + $wastage) * $unitCostMinor);
+            } else {
+                $lineRes = $resolvedBatch['lines'][$idx];
+                $lineCostMajor = (float) $lineRes['cogs_total'];
+                $lineTotalMinor = (int) round($lineCostMajor * 100);
+                $unitCostMinor = ($qty + $wastage) > 0 ? (int) round($lineTotalMinor / ($qty + $wastage)) : 0;
+            }
 
             PrintJobMaterial::create([
                 'print_job_id' => $job->id,
                 'print_job_item_id' => $m['print_job_item_id'] ?? null,
                 'inventory_item_id' => $product->id,
                 'quantity_used' => $qty,
-                'unit' => $m['unit'] ?? 'pc',
+                'unit' => $m['unit'] ?? ($product->baseUnit?->code ?? 'pc'),
                 'unit_cost' => $unitCostMinor,
                 'line_total' => $lineTotalMinor,
                 'wastage' => $wastage,
