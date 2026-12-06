@@ -89,6 +89,16 @@ class Product extends Model
         return $this->belongsTo(Unit::class, 'base_unit_id');
     }
 
+    public function defaultRecipe(): BelongsTo
+    {
+        return $this->belongsTo(Recipe::class, 'default_recipe_id');
+    }
+
+    public function recipes(): HasMany
+    {
+        return $this->hasMany(Recipe::class);
+    }
+
     public function catalogItem(): HasOne
     {
         return $this->hasOne(CatalogItem::class);
