@@ -84,21 +84,25 @@ class Product extends Model
             ?? ($this->track_stock ? ConsumptionPolicy::OWN_STOCK : ConsumptionPolicy::NONE);
     }
 
+    /** @return BelongsTo<Unit, $this> */
     public function baseUnit(): BelongsTo
     {
         return $this->belongsTo(Unit::class, 'base_unit_id');
     }
 
+    /** @return BelongsTo<Recipe, $this> */
     public function defaultRecipe(): BelongsTo
     {
         return $this->belongsTo(Recipe::class, 'default_recipe_id');
     }
 
+    /** @return HasMany<Recipe, $this> */
     public function recipes(): HasMany
     {
         return $this->hasMany(Recipe::class);
     }
 
+    /** @return HasOne<CatalogItem, $this> */
     public function catalogItem(): HasOne
     {
         return $this->hasOne(CatalogItem::class);

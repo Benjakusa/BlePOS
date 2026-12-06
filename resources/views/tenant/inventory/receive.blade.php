@@ -20,7 +20,7 @@
             <option value="">— Select Product —</option>
             @foreach($products as $p)
                 <option value="{{ $p->id }}" {{ (old('product_id', $selectedProductId) == $p->id) ? 'selected' : '' }}>
-                    {{ $p->name }} ({{ $p->sku }})
+                    {{ $p->name }} ({{ $p->sku }} · {{ $p->baseUnit?->code ?? $p->unit_of_measure }})
                 </option>
             @endforeach
         </x-input>
@@ -34,8 +34,14 @@
             @endforeach
         </x-input>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
-            <x-input type="number" step="0.001" min="0.001" name="quantity" label="Quantity Received" required />
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px;">
+            <x-input type="number" step="0.0001" min="0.0001" name="quantity" label="Quantity Received" required />
+            <x-input type="select" name="unit_id" label="Purchase Unit">
+                <option value="">Product base unit</option>
+                @foreach($units as $unit)
+                    <option value="{{ $unit->id }}" @selected(old('unit_id') == $unit->id)>{{ $unit->name }} ({{ $unit->code }})</option>
+                @endforeach
+            </x-input>
             <x-input type="number" step="0.01" min="0" name="cost_price" label="Unit Cost Price (KES)" value="0.00" required />
         </div>
 

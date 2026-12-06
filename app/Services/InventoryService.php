@@ -314,14 +314,13 @@ class InventoryService
                 } else {
                     $newAvg = $inboundUnitCost;
                 }
-                $stock->avg_cost = $newAvg;
+                $stock->forceFill(['avg_cost' => $newAvg]);
             } elseif (bccomp((string) $stock->avg_cost, '0.0000', 4) <= 0) {
-                $stock->avg_cost = $inboundUnitCost;
+                $stock->forceFill(['avg_cost' => $inboundUnitCost]);
             }
 
             if ($unitCost !== null && in_array($movementType, [StockMovementType::RECEIPT, StockMovementType::BATCH_INTAKE], true)) {
-                $product->cost_price = $this->roundDecimal($inboundUnitCost, 2);
-                $product->save();
+                $product->forceFill(['cost_price' => $this->roundDecimal($inboundUnitCost, 2)])->save();
             }
 
             $movementUnitCost = $inboundUnitCost;
@@ -336,8 +335,7 @@ class InventoryService
             $movementCostTotal = $this->roundDecimal(bcmul($absDelta, $issueUnitCost, 8), 4);
         }
 
-        $stock->quantity = $balanceAfter;
-        $stock->save();
+        $stock->forceFill(['quantity' => $balanceAfter])->save();
 
         $movement = StockMovement::query()->create([
             'tenant_id' => $shop->tenant_id,
@@ -566,8 +564,7 @@ class InventoryService
                     throw ValidationException::withMessages(['stock' => "Insufficient available stock for {$product->name}."]);
                 }
 
-                $stock->reserved_quantity = bcadd($this->normalizeDecimal((string) $stock->reserved_quantity, 4), $quantity, 4);
-                $stock->save();
+                $stock->forceFill(['reserved_quantity' => bcadd($this->normalizeDecimal((string) $stock->reserved_quantity, 4), $quantity, 4)])->save();
                 if ($reservation) {
                     $reservation->update(['quantity' => $quantity, 'status' => 'reserved', 'expires_at' => now()->addMinutes(15)]);
                 } else {
@@ -638,8 +635,7 @@ class InventoryService
                     throw new \DomainException('Pending sale stock reservation is inconsistent.');
                 }
                 $product = Product::withoutGlobalScopes()->findOrFail($reservation->product_id);
-                $stock->reserved_quantity = bcsub($stockReserved, $resQty, 4);
-                $stock->save();
+                $stock->forceFill(['reserved_quantity' => bcsub($stockReserved, $resQty, 4)])->save();
                 $reservation->update(['status' => $outcome, 'expires_at' => null]);
                 $movementType = $outcome === 'consumed'
                     ? StockMovementType::RESERVE_CONSUME
@@ -725,7 +721,7 @@ class InventoryService
             ->where('product_id', $product->id)
             ->first();
 
-        $avgCost = $this->normalizeDecimal((string) ($stock?->avg_cost ?? '0.0000'), 4);
+        $avgCost = $this->normalizeDecimal((string) ($stock->avg_cost ?? '0.0000'), 4);
         if (bccomp($avgCost, '0.0000', 4) > 0) {
             return $avgCost;
         }
@@ -795,7 +791,7 @@ class InventoryService
             ->where('product_id', $product->id)
             ->first();
 
-        return (float) ($stock?->quantity ?? 0.0);
+        return (float) ($stock->quantity ?? 0.0);
     }
 
     /**
@@ -809,6 +805,6 @@ class InventoryService
             ->where('product_id', $product->id)
             ->first();
 
-        return $this->normalizeDecimal((string) ($stock?->quantity ?? '0.0000'), 4);
+        return $this->normalizeDecimal((string) ($stock->quantity ?? '0.0000'), 4);
     }
 }

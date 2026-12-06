@@ -442,12 +442,12 @@ class RecipeService
                 'component_name' => $component->name,
                 'component_sku' => $component->sku,
                 'unit_id' => $lineUnitId,
-                'unit_code' => $line->unit?->code ?? $component->unit_of_measure,
-                'unit_name' => $line->unit?->name ?? $component->unit_of_measure,
+                'unit_code' => $line->unit->code ?? $component->unit_of_measure,
+                'unit_name' => $line->unit->name ?? $component->unit_of_measure,
                 'quantity_in_unit' => $effectiveInLineUnit,
                 'wastage_percent' => $this->inventory->roundDecimal($wastagePct, 2),
                 'base_unit_id' => $targetBaseUnitId,
-                'base_unit_code' => $component->baseUnit?->code ?? $component->unit_of_measure,
+                'base_unit_code' => $component->baseUnit->code ?? $component->unit_of_measure,
                 'base_quantity' => $baseQty,
                 'unit_cost' => $unitCost,
                 'line_cost' => $lineCost,
@@ -461,7 +461,7 @@ class RecipeService
                     'component_product_id' => $cid,
                     'component_name' => $component->name,
                     'base_unit_id' => $targetBaseUnitId,
-                    'base_unit_code' => $component->baseUnit?->code ?? $component->unit_of_measure,
+                    'base_unit_code' => $component->baseUnit->code ?? $component->unit_of_measure,
                     'unit_id' => $lineUnitId,
                     'quantity_in_unit' => $effectiveInLineUnit,
                     'base_quantity' => $baseQty,
@@ -483,7 +483,7 @@ class RecipeService
         ksort($aggregated, SORT_NUMERIC);
 
         $parentProduct = $version->recipe->product;
-        $singleUnitPrice = (string) ($parentProduct->catalogItem?->selling_price ?? $parentProduct->selling_price ?? '0.00');
+        $singleUnitPrice = (string) ($parentProduct->catalogItem->selling_price ?? $parentProduct->selling_price ?? '0.00');
         $totalSellingPrice = $this->inventory->roundDecimal(bcmul($singleUnitPrice, $requestedQty, 8), 2);
         $totalCostRounded = $this->inventory->roundDecimal($totalCostPrecise, 2);
         $unitCostPerOutput = $this->inventory->roundDecimal(bcdiv($totalCostPrecise, $requestedQty, 8), 2);
@@ -528,8 +528,8 @@ class RecipeService
                 ->where('product_id', $product->id)
                 ->first();
             $available = max(0, (int) floor((float) bcsub(
-                $this->inventory->normalizeDecimal((string) ($stock?->quantity ?? '0'), 4),
-                $this->inventory->normalizeDecimal((string) ($stock?->reserved_quantity ?? '0'), 4),
+                $this->inventory->normalizeDecimal((string) ($stock->quantity ?? '0'), 4),
+                $this->inventory->normalizeDecimal((string) ($stock->reserved_quantity ?? '0'), 4),
                 4
             )));
 
@@ -565,8 +565,8 @@ class RecipeService
         foreach ($requirements['aggregated_components'] as $component) {
             $cid = (int) $component['component_product_id'];
             $stock = $stocks->get($cid);
-            $qty = $this->inventory->normalizeDecimal((string) ($stock?->quantity ?? '0.0000'), 4);
-            $reserved = $this->inventory->normalizeDecimal((string) ($stock?->reserved_quantity ?? '0.0000'), 4);
+            $qty = $this->inventory->normalizeDecimal((string) ($stock->quantity ?? '0.0000'), 4);
+            $reserved = $this->inventory->normalizeDecimal((string) ($stock->reserved_quantity ?? '0.0000'), 4);
             $available = bcsub($qty, $reserved, 4);
             if (bccomp($available, '0.0000', 4) < 0) {
                 $available = '0.0000';

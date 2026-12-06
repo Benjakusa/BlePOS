@@ -135,7 +135,7 @@ class VerifyInventoryLedger extends Command
                 ];
             }
 
-            if ($prevKey === $rowKey && $prevAfter !== null && bccomp($prevAfter, $before, 4) !== 0) {
+            if ($prevKey === $rowKey && bccomp($prevAfter, $before, 4) !== 0) {
                 $discrepancies[] = [
                     'kind' => 'chain_gap',
                     'tenant_id' => (int) $row->tenant_id,
@@ -250,7 +250,7 @@ class VerifyInventoryLedger extends Command
                     ? $saleMovements->contains(fn ($m): bool => $m->movement_group_id === $item->movement_group_id && $m->type === StockMovementType::SALE->value)
                     : $saleMovements->contains(fn ($m): bool => (int) $m->product_id === (int) $item->product_id && $m->type === StockMovementType::SALE->value);
 
-                if ($policy === 'own_stock' && $item->track_stock && ! $hasMatchingMovement) {
+                if ($policy === 'own_stock' && ! $hasMatchingMovement) {
                     $discrepancies[] = [
                         'kind' => 'missing_sale_movement',
                         'tenant_id' => (int) $sale->tenant_id,
@@ -289,8 +289,8 @@ class VerifyInventoryLedger extends Command
             ['Kind', 'Tenant', 'Shop', 'Product', 'Details'],
             array_map(fn (array $d): array => [
                 $d['kind'],
-                (string) ($d['tenant_id'] ?? '-'),
-                (string) ($d['shop_id'] ?? '-'),
+                (string) $d['tenant_id'],
+                (string) $d['shop_id'],
                 (string) ($d['product_id'] ?? '-'),
                 $d['message'],
             ], $discrepancies)

@@ -42,16 +42,19 @@ class RecipeLine extends Model
         ];
     }
 
+    /** @return BelongsTo<RecipeVersion, $this> */
     public function version(): BelongsTo
     {
         return $this->belongsTo(RecipeVersion::class, 'recipe_version_id');
     }
 
+    /** @return BelongsTo<Product, $this> */
     public function componentProduct(): BelongsTo
     {
         return $this->belongsTo(Product::class, 'component_product_id');
     }
 
+    /** @return BelongsTo<Unit, $this> */
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);

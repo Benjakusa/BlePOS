@@ -58,6 +58,7 @@ use App\Http\Controllers\Tenant\PharmacyController;
 use App\Http\Controllers\Tenant\PosController;
 use App\Http\Controllers\Tenant\Printing\PrintingController;
 use App\Http\Controllers\Tenant\ProductLookupController;
+use App\Http\Controllers\Tenant\RecipeController;
 use App\Http\Controllers\Tenant\TableController;
 use App\Http\Controllers\Tenant\TenantActivityController;
 use App\Http\Controllers\Tenant\TenantAnalyticsController;
@@ -606,6 +607,18 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
     Route::get('/inventory/receive', [InventoryController::class, 'receiveForm'])->middleware('tenant.permission:inventory.receive')->name('inventory.receive');
     Route::post('/inventory/receive', [InventoryController::class, 'receive'])->middleware('tenant.permission:inventory.receive')->name('inventory.receive.store');
     Route::get('/inventory/movements', [InventoryController::class, 'movements'])->middleware('tenant.permission:inventory.view')->name('inventory.movements');
+
+    // Recipes & Bills of Materials
+    Route::prefix('inventory/recipes')->name('inventory.recipes.')->group(function (): void {
+        Route::get('/', [RecipeController::class, 'index'])->middleware('tenant.permission:inventory.view')->name('index');
+        Route::get('/create', [RecipeController::class, 'create'])->middleware('tenant.permission:inventory.receive|inventory.adjust|catalog.products.manage')->name('create');
+        Route::post('/', [RecipeController::class, 'store'])->middleware('tenant.permission:inventory.receive|inventory.adjust|catalog.products.manage')->name('store');
+        Route::post('/preview-cost', [RecipeController::class, 'previewCost'])->middleware('tenant.permission:inventory.view')->name('preview-cost');
+        Route::get('/{recipe}', [RecipeController::class, 'show'])->middleware('tenant.permission:inventory.view')->name('show');
+        Route::get('/{recipe}/edit', [RecipeController::class, 'edit'])->middleware('tenant.permission:inventory.receive|inventory.adjust|catalog.products.manage')->name('edit');
+        Route::post('/{recipe}/versions', [RecipeController::class, 'storeVersion'])->middleware('tenant.permission:inventory.receive|inventory.adjust|catalog.products.manage')->name('versions.store');
+        Route::post('/{recipe}/versions/{version}/activate', [RecipeController::class, 'activateVersion'])->middleware('tenant.permission:inventory.receive|inventory.adjust|catalog.products.manage')->name('versions.activate');
+    });
 
     // Financial Ledgers & Double-Entry Accounting
     Route::prefix('accounting')->name('accounting.')->middleware('tenant.permission:accounting.view')->group(function (): void {

@@ -45,10 +45,6 @@ class TenantCapabilities
         self::MULTIPLE_LOCATIONS,
     ];
 
-    public function __construct(
-        private readonly ModuleService $modules,
-    ) {}
-
     public function allows(Tenant $tenant, string $capability): bool
     {
         $resolved = $this->all($tenant);
@@ -58,22 +54,7 @@ class TenantCapabilities
 
     public function allowsNegativeStock(Tenant $tenant): bool
     {
-        $settings = is_array($tenant->settings) ? $tenant->settings : [];
-        $caps = is_array($settings['capabilities'] ?? null) ? $settings['capabilities'] : [];
-
-        if (array_key_exists(self::NEGATIVE_STOCK, $caps)) {
-            return (bool) $caps[self::NEGATIVE_STOCK];
-        }
-
-        if (is_array($caps['inventory'] ?? null) && array_key_exists('negative_stock', $caps['inventory'])) {
-            return (bool) $caps['inventory']['negative_stock'];
-        }
-
-        if (array_key_exists('allow_negative_stock', $settings)) {
-            return (bool) $settings['allow_negative_stock'];
-        }
-
-        return false;
+        return $this->allows($tenant, self::NEGATIVE_STOCK);
     }
 
     /**
@@ -145,6 +126,13 @@ class TenantCapabilities
             foreach ($tenantCaps as $key => $value) {
                 if (is_string($key)) {
                     $defaults[$key] = (bool) $value;
+                }
+            }
+            if (is_array($tenantCaps['inventory'] ?? null)) {
+                foreach ($tenantCaps['inventory'] as $subKey => $value) {
+                    if (is_string($subKey)) {
+                        $defaults['inventory.'.$subKey] = (bool) $value;
+                    }
                 }
             }
         }

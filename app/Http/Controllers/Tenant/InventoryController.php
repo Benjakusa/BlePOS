@@ -2,17 +2,25 @@
 
 namespace App\Http\Controllers\Tenant;
 
+use App\Enums\ConsumptionPolicy;
+use App\Enums\ProductItemType;
 use App\Enums\StockMovementType;
 use App\Http\Controllers\Controller;
-use App\Models\Category;
 use App\Models\CatalogItem;
+use App\Models\Category;
 use App\Models\InventoryStock;
 use App\Models\Product;
+use App\Models\Recipe;
 use App\Models\Shop;
 use App\Models\StockMovement;
+use App\Models\Unit;
 use App\Services\InventoryService;
 use App\Services\PharmacyService;
+use App\Services\RecipeService;
+use App\Services\ShopContext;
+use App\Services\TenantCapabilities;
 use App\Services\TenantContext;
+use App\Services\UnitConverter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +33,9 @@ class InventoryController extends Controller
     public function __construct(
         private readonly InventoryService $inventoryService,
         private readonly PharmacyService $pharmacyService,
+        private readonly UnitConverter $unitConverter,
+        private readonly RecipeService $recipeService,
+        private readonly TenantCapabilities $capabilities,
     ) {}
 
     public function index(Request $request): View
@@ -33,11 +44,16 @@ class InventoryController extends Controller
         abort_if($tenant === null, 403, 'Tenant context not established.');
 
         $q = $request->filled('q') ? $request->string('q')->trim()->value() : null;
+        $itemType = $request->filled('item_type') ? $request->string('item_type')->value() : null;
 
-        $query = InventoryStock::query()->with(['product.category', 'product.catalogItem', 'shop']);
+        $query = InventoryStock::query()->with(['product.category', 'product.catalogItem', 'product.baseUnit', 'shop']);
 
         if ($request->filled('shop_id')) {
             $query->where('shop_id', $request->integer('shop_id'));
+        }
+
+        if ($itemType !== null && $itemType !== '') {
+            $query->whereHas('product', fn ($p) => $p->where('item_type', $itemType));
         }
 
         if ($request->filled('low_stock') && $request->boolean('low_stock')) {
@@ -58,7 +74,7 @@ class InventoryController extends Controller
 
         $stocks = $query->paginate(50, ['*'], 'stocks_page')->withQueryString();
 
-        $productQuery = Product::query()->with(['category', 'catalogItem', 'stocks']);
+        $productQuery = Product::query()->with(['category', 'catalogItem', 'stocks', 'baseUnit', 'defaultRecipe.activeVersion']);
         if ($q !== null && $q !== '') {
             $productQuery->where(function ($p) use ($q): void {
                 $p->where('name', 'like', "%{$q}%")
@@ -70,6 +86,9 @@ class InventoryController extends Controller
         }
         if ($request->filled('category_id')) {
             $productQuery->where('category_id', $request->integer('category_id'));
+        }
+        if ($itemType !== null && $itemType !== '') {
+            $productQuery->where('item_type', $itemType);
         }
         if ($request->string('catalog_status')->value() === 'uncatalogued') {
             $productQuery->whereDoesntHave('catalogItem', fn ($ci) => $ci->where('is_active', true));
@@ -85,6 +104,18 @@ class InventoryController extends Controller
         $shops = Shop::query()->orderBy('name')->get();
         $categories = Category::query()->orderBy('name')->get();
 
+        $activeShopId = $request->integer('shop_id') ?: ShopContext::getShopId() ?: $shops->first()?->id;
+        $activeShop = $activeShopId ? $shops->firstWhere('id', $activeShopId) : null;
+
+        $recipeAvailability = [];
+        if ($activeShop) {
+            foreach ($products as $prod) {
+                if ($prod->consumptionPolicyEnum() === ConsumptionPolicy::RECIPE) {
+                    $recipeAvailability[$prod->id] = $this->recipeService->calculateAvailableServings($prod, $activeShop);
+                }
+            }
+        }
+
         return view('tenant.inventory.index', [
             'tenant' => $tenant,
             'stocks' => $stocks,
@@ -93,6 +124,10 @@ class InventoryController extends Controller
             'categories' => $categories,
             'cataloguedCount' => $cataloguedCount,
             'uncataloguedCount' => $uncataloguedCount,
+            'itemTypes' => ProductItemType::cases(),
+            'activeShop' => $activeShop,
+            'recipeAvailability' => $recipeAvailability,
+            'tenantCapabilities' => $this->capabilities->all($tenant),
         ]);
     }
 
@@ -105,6 +140,10 @@ class InventoryController extends Controller
             'tenant' => $tenant,
             'categories' => Category::query()->where('is_active', true)->orderBy('name')->get(),
             'shops' => Shop::query()->where('is_active', true)->orderBy('name')->get(),
+            'units' => $this->unitConverter->unitsForTenant((int) $tenant->id),
+            'itemTypes' => ProductItemType::cases(),
+            'consumptionPolicies' => ConsumptionPolicy::cases(),
+            'tenantCapabilities' => $this->capabilities->all($tenant),
         ]);
     }
 
@@ -124,11 +163,14 @@ class InventoryController extends Controller
             'barcode' => ['nullable', 'string', 'max:64'],
             'category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('tenant_id', $tenant->id)],
             'unit_of_measure' => ['nullable', 'string', 'max:20'],
+            'base_unit_id' => ['nullable', 'integer', 'exists:units,id'],
+            'item_type' => ['nullable', 'string', Rule::in(ProductItemType::values())],
+            'consumption_policy' => ['nullable', 'string', Rule::in(ConsumptionPolicy::values())],
             'cost_price' => ['required', 'numeric', 'min:0'],
             'selling_price' => ['nullable', 'numeric', 'min:0'],
             'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'tax_type' => ['nullable', 'string', 'in:inclusive,exclusive'],
-            'reorder_level' => ['nullable', 'integer', 'min:0'],
+            'reorder_level' => ['nullable', 'numeric', 'min:0'],
             'supplier_name' => ['nullable', 'string', 'max:255'],
             'batch_number' => ['nullable', 'string', 'max:100'],
             'expiry_date' => ['nullable', 'date'],
@@ -142,6 +184,12 @@ class InventoryController extends Controller
             'initial_stock' => ['nullable', 'numeric', 'min:0'],
             'shop_id' => ['nullable', 'integer', Rule::exists('shops', 'id')->where('tenant_id', $tenant->id)],
         ]);
+
+        if (! empty($validated['base_unit_id'])) {
+            $unit = Unit::query()->findOrFail((int) $validated['base_unit_id']);
+            abort_if($unit->tenant_id !== null && (int) $unit->tenant_id !== (int) $tenant->id, 403, 'Invalid unit for this business.');
+        }
+
         if ($tenant->industry === 'pharmacy' && (float) ($validated['initial_stock'] ?? 0) > 0 && $request->boolean('track_stock', true)) {
             $request->validate([
                 'batch_number' => ['required', 'string', 'max:64'],
@@ -159,13 +207,34 @@ class InventoryController extends Controller
         ], fn ($v) => $v !== null);
 
         $product = DB::transaction(function () use ($tenant, $validated, $request, $imagePath, $metadata): Product {
+            $baseUnit = ! empty($validated['base_unit_id'])
+                ? Unit::query()->find((int) $validated['base_unit_id'])
+                : $this->unitConverter->resolveUnitByNameOrCode($validated['unit_of_measure'] ?? 'piece', (int) $tenant->id);
+
+            $policy = $validated['consumption_policy'] ?? ($request->has('track_stock') && ! $request->boolean('track_stock')
+                ? ConsumptionPolicy::NONE->value
+                : ConsumptionPolicy::OWN_STOCK->value);
+
+            $trackStock = $policy === ConsumptionPolicy::OWN_STOCK->value
+                ? ($request->has('track_stock') ? $request->boolean('track_stock') : true)
+                : false;
+
+            $itemType = $validated['item_type'] ?? match ($policy) {
+                ConsumptionPolicy::RECIPE->value => ProductItemType::COMPOSITE->value,
+                ConsumptionPolicy::NONE->value => ProductItemType::NON_STOCK->value,
+                default => ProductItemType::STOCK_ITEM->value,
+            };
+
             $product = Product::query()->create([
                 'tenant_id' => $tenant->id,
                 'category_id' => $validated['category_id'] ?? null,
                 'name' => $validated['name'],
                 'sku' => $validated['sku'],
                 'barcode' => $validated['barcode'] ?? null,
-                'unit_of_measure' => $validated['unit_of_measure'] ?? 'piece',
+                'unit_of_measure' => $validated['unit_of_measure'] ?? ($baseUnit?->code ?? 'piece'),
+                'base_unit_id' => $baseUnit?->id,
+                'item_type' => $itemType,
+                'consumption_policy' => $policy,
                 'supplier_name' => $validated['supplier_name'] ?? null,
                 'batch_number' => $validated['batch_number'] ?? null,
                 'expiry_date' => $validated['expiry_date'] ?? null,
@@ -176,7 +245,7 @@ class InventoryController extends Controller
                 'reorder_level' => $validated['reorder_level'] ?? 5,
                 'description' => $validated['description'] ?? null,
                 'image_path' => $imagePath,
-                'track_stock' => $request->has('track_stock') ? $request->boolean('track_stock') : true,
+                'track_stock' => $trackStock,
                 'is_reusable' => $request->boolean('is_reusable'),
                 'availability_period_hours' => $request->boolean('is_reusable') ? ($validated['availability_period_hours'] ?? 24) : null,
                 'is_active' => true,
@@ -205,12 +274,13 @@ class InventoryController extends Controller
                         $this->inventoryService->receiveStock(
                             product: $product,
                             shop: $shop,
-                            quantity: $initialStock,
+                            quantity: (string) $validated['initial_stock'],
                             user: $request->user(),
                             supplierName: $validated['supplier_name'] ?? null,
                             batchNumber: $validated['batch_number'] ?? null,
                             expiryDate: $validated['expiry_date'] ?? null,
-                            reason: 'Initial inventory registration stock receipt'
+                            reason: 'Initial inventory registration stock receipt',
+                            unitCost: (string) $validated['cost_price'],
                         );
                     }
                 }
@@ -218,6 +288,11 @@ class InventoryController extends Controller
 
             return $product;
         });
+
+        if ($product->consumptionPolicyEnum() === ConsumptionPolicy::RECIPE) {
+            return redirect()->route('tenant.inventory.recipes.create', ['product_id' => $product->id])
+                ->with('success', "Composite product '{$product->name}' registered. Now configure its recipe or bill of materials.");
+        }
 
         return redirect()->route('tenant.inventory.index')
             ->with('success', "Product '{$product->name}' registered in Inventory. Add it to Catalogue when ready to sell in POS.");
@@ -230,8 +305,13 @@ class InventoryController extends Controller
 
         return view('tenant.inventory.products-edit', [
             'tenant' => $tenant,
-            'product' => $product->load('catalogItem'),
+            'product' => $product->load(['catalogItem', 'baseUnit', 'defaultRecipe.activeVersion']),
             'categories' => Category::query()->where('is_active', true)->orderBy('name')->get(),
+            'units' => $this->unitConverter->unitsForTenant((int) $tenant->id),
+            'itemTypes' => ProductItemType::cases(),
+            'consumptionPolicies' => ConsumptionPolicy::cases(),
+            'productRecipes' => Recipe::query()->where('product_id', $product->id)->orderByDesc('is_default')->orderBy('name')->get(),
+            'tenantCapabilities' => $this->capabilities->all($tenant),
         ]);
     }
 
@@ -251,11 +331,15 @@ class InventoryController extends Controller
             'barcode' => ['nullable', 'string', 'max:64'],
             'category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('tenant_id', $tenant->id)],
             'unit_of_measure' => ['nullable', 'string', 'max:20'],
+            'base_unit_id' => ['nullable', 'integer', 'exists:units,id'],
+            'item_type' => ['nullable', 'string', Rule::in(ProductItemType::values())],
+            'consumption_policy' => ['nullable', 'string', Rule::in(ConsumptionPolicy::values())],
+            'default_recipe_id' => ['nullable', 'integer', Rule::exists('recipes', 'id')->where('tenant_id', $tenant->id)],
             'cost_price' => ['required', 'numeric', 'min:0'],
             'selling_price' => ['nullable', 'numeric', 'min:0'],
             'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'tax_type' => ['nullable', 'string', 'in:inclusive,exclusive'],
-            'reorder_level' => ['nullable', 'integer', 'min:0'],
+            'reorder_level' => ['nullable', 'numeric', 'min:0'],
             'supplier_name' => ['nullable', 'string', 'max:255'],
             'batch_number' => ['nullable', 'string', 'max:100'],
             'expiry_date' => ['nullable', 'date'],
@@ -268,6 +352,11 @@ class InventoryController extends Controller
             'is_active' => ['nullable', 'boolean'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
+
+        if (! empty($validated['base_unit_id'])) {
+            $unit = Unit::query()->findOrFail((int) $validated['base_unit_id']);
+            abort_if($unit->tenant_id !== null && (int) $unit->tenant_id !== (int) $tenant->id, 403, 'Invalid unit for this business.');
+        }
 
         $imagePath = $product->image_path;
         if ($request->hasFile('image')) {
@@ -284,12 +373,26 @@ class InventoryController extends Controller
         }
 
         DB::transaction(function () use ($product, $tenant, $validated, $request, $imagePath, $metadata): void {
+            $baseUnit = ! empty($validated['base_unit_id'])
+                ? Unit::query()->find((int) $validated['base_unit_id'])
+                : ($product->base_unit_id ? Unit::query()->find($product->base_unit_id) : null);
+
+            $policy = $validated['consumption_policy'] ?? $product->consumption_policy;
+            $trackStock = $request->has('track_stock') ? $request->boolean('track_stock') : $product->track_stock;
+            if (in_array($policy, [ConsumptionPolicy::RECIPE->value, ConsumptionPolicy::NONE->value], true)) {
+                $trackStock = false;
+            }
+
             $product->update([
                 'category_id' => $validated['category_id'] ?? $product->category_id,
                 'name' => $validated['name'],
                 'sku' => $validated['sku'],
                 'barcode' => $validated['barcode'] ?? null,
-                'unit_of_measure' => $validated['unit_of_measure'] ?? $product->unit_of_measure,
+                'unit_of_measure' => $validated['unit_of_measure'] ?? ($baseUnit?->code ?? $product->unit_of_measure),
+                'base_unit_id' => $baseUnit?->id ?? $product->base_unit_id,
+                'item_type' => $validated['item_type'] ?? $product->item_type,
+                'consumption_policy' => $policy,
+                'default_recipe_id' => array_key_exists('default_recipe_id', $validated) ? $validated['default_recipe_id'] : $product->default_recipe_id,
                 'supplier_name' => $validated['supplier_name'] ?? null,
                 'batch_number' => $validated['batch_number'] ?? null,
                 'expiry_date' => $validated['expiry_date'] ?? null,
@@ -300,7 +403,7 @@ class InventoryController extends Controller
                 'reorder_level' => $validated['reorder_level'] ?? $product->reorder_level,
                 'description' => $validated['description'] ?? null,
                 'image_path' => $imagePath,
-                'track_stock' => $request->has('track_stock') ? $request->boolean('track_stock') : $product->track_stock,
+                'track_stock' => $trackStock,
                 'is_reusable' => $request->boolean('is_reusable'),
                 'availability_period_hours' => $request->boolean('is_reusable') ? ($validated['availability_period_hours'] ?? $product->availability_period_hours ?? 24) : null,
                 'is_active' => $request->has('is_active') ? $request->boolean('is_active') : $product->is_active,
@@ -381,13 +484,14 @@ class InventoryController extends Controller
         $tenant = TenantContext::getTenant();
         abort_if($tenant === null, 403, 'Tenant context not established.');
 
-        $products = Product::query()->where('track_stock', true)->where('is_active', true)->orderBy('name')->get();
+        $products = Product::query()->with('baseUnit')->where('track_stock', true)->where('is_active', true)->orderBy('name')->get();
         $shops = Shop::query()->orderBy('name')->get();
 
         return view('tenant.inventory.receive', [
             'tenant' => $tenant,
             'products' => $products,
             'shops' => $shops,
+            'units' => $this->unitConverter->unitsForTenant((int) $tenant->id),
             'selectedProductId' => $request->integer('product_id'),
             'selectedShopId' => $request->integer('shop_id'),
         ]);
@@ -402,7 +506,8 @@ class InventoryController extends Controller
         $validated = $request->validate([
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'shop_id' => ['required', 'integer', 'exists:shops,id'],
-            'quantity' => ['required', 'numeric', 'min:0.01'],
+            'quantity' => ['required', 'numeric', 'min:0.0001'],
+            'unit_id' => ['nullable', 'integer', 'exists:units,id'],
             'cost_price' => ['required', 'numeric', 'min:0'],
             'supplier_name' => ['nullable', 'string', 'max:255'],
             'batch_number' => ['nullable', 'string', 'max:100'],
@@ -428,12 +533,12 @@ class InventoryController extends Controller
 
         DB::transaction(function () use ($tenant, $product, $shop, $validated, $request, $idempotencyKey): void {
             $product->update(array_filter([
-                'cost_price' => $validated['cost_price'],
                 'supplier_name' => $validated['supplier_name'] ?? $product->supplier_name,
                 'batch_number' => $validated['batch_number'] ?? $product->batch_number,
                 'expiry_date' => $validated['expiry_date'] ?? $product->expiry_date,
             ], fn ($v) => $v !== null));
             if ($tenant->industry === 'pharmacy') {
+                $product->update(['cost_price' => $validated['cost_price']]);
                 $this->pharmacyService->recordBatch($shop, $product, [
                     'batch_number' => $validated['batch_number'],
                     'expiry_date' => $validated['expiry_date'],
@@ -454,6 +559,7 @@ class InventoryController extends Controller
                     reason: $validated['notes'] ?? null,
                     unitCost: (string) $validated['cost_price'],
                     idempotencyKey: $idempotencyKey !== '' ? $idempotencyKey : null,
+                    unitId: ! empty($validated['unit_id']) ? (int) $validated['unit_id'] : null,
                 );
             }
         });
@@ -468,7 +574,7 @@ class InventoryController extends Controller
         abort_if($tenant === null, 403, 'Tenant context not established.');
         abort_unless($request->user()?->hasPermission('inventory.view'), 403);
 
-        $query = StockMovement::query()->with(['product', 'shop', 'user'])->latest();
+        $query = StockMovement::query()->with(['product.baseUnit', 'shop', 'user', 'unit'])->latest();
 
         if ($request->filled('shop_id')) {
             $query->where('shop_id', $request->integer('shop_id'));
@@ -476,6 +582,10 @@ class InventoryController extends Controller
 
         if ($request->filled('product_id')) {
             $query->where('product_id', $request->integer('product_id'));
+        }
+
+        if ($request->filled('movement_group_id')) {
+            $query->where('movement_group_id', $request->string('movement_group_id')->trim()->value());
         }
 
         if ($request->filled('type')) {

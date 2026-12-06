@@ -48,16 +48,19 @@ class RecipeVersion extends Model
         ];
     }
 
+    /** @return BelongsTo<Recipe, $this> */
     public function recipe(): BelongsTo
     {
         return $this->belongsTo(Recipe::class);
     }
 
+    /** @return BelongsTo<Unit, $this> */
     public function outputUnit(): BelongsTo
     {
         return $this->belongsTo(Unit::class, 'output_unit_id');
     }
 
+    /** @return HasMany<RecipeLine, $this> */
     public function lines(): HasMany
     {
         return $this->hasMany(RecipeLine::class)->orderBy('sort_order')->orderBy('id');

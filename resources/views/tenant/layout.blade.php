@@ -210,6 +210,18 @@
                 <i class="bi bi-arrow-left-right"></i>
                 <span class="nav-label">Audit Movements</span>
             </a>
+            @php
+                $tenantCaps = $currentTenant ? app(\App\Services\TenantCapabilities::class)->all($currentTenant) : [];
+            @endphp
+            @if(($tenantCaps['inventory.recipes'] ?? false) || ($tenantCaps['inventory.bom'] ?? false) || ($tenantCaps['inventory.service_consumption'] ?? false))
+            <a href="{{ route('tenant.inventory.recipes.index') }}"
+               class="nav-link {{ request()->routeIs('tenant.inventory.recipes.*') ? 'active' : '' }}"
+               data-tooltip="Recipes & BOM"
+               aria-label="Recipes and Bill of Materials">
+                <i class="bi bi-diagram-3"></i>
+                <span class="nav-label">Recipes &amp; BOM</span>
+            </a>
+            @endif
             @endif
 
             {{-- Catalogue follows Inventory: only registered products can be made sellable. --}}

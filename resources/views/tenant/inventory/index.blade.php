@@ -7,7 +7,7 @@
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
         <div>
             <h2 class="section-title" style="font-size: 18px;">Inventory Stock Levels</h2>
-            <p class="muted" style="margin-top: 2px;">Quantities on hand by product catalog item and shop location</p>
+            <p class="muted" style="margin-top: 2px;">Quantities on hand, weighted average unit costs, and stock valuation by shop location</p>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             @if(auth()->user()->hasPermission('inventory.receive'))
@@ -28,18 +28,32 @@
                 <i class="bi bi-arrow-left-right"></i>
                 <span>Audit Ledger</span>
             </a>
+            @if(($tenantCapabilities['inventory.recipes'] ?? false) || ($tenantCapabilities['inventory.bom'] ?? false) || ($tenantCapabilities['inventory.service_consumption'] ?? false))
+            <a href="{{ route('tenant.inventory.recipes.index') }}" class="btn btn-secondary">
+                <i class="bi bi-diagram-3"></i>
+                <span>Recipes &amp; BOM</span>
+            </a>
+            @endif
         </div>
     </div>
 
     <form action="{{ route('tenant.inventory.index') }}" method="GET" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 24px;">
-        <div style="flex: 1; min-width: 220px; max-width: 360px;">
+        <div style="flex: 1; min-width: 220px; max-width: 300px;">
             <x-input type="search" name="q" label="Search by name, SKU, or barcode..." :value="request('q')" />
         </div>
-        <div style="min-width: 180px;">
+        <div style="min-width: 170px;">
             <x-input type="select" name="shop_id" label="Shop Location" :selected="request('shop_id')">
                 <option value="">All Shop Locations</option>
                 @foreach($shops as $s)
                     <option value="{{ $s->id }}" {{ request('shop_id') == $s->id ? 'selected' : '' }}>{{ $s->name }}</option>
+                @endforeach
+            </x-input>
+        </div>
+        <div style="min-width: 170px;">
+            <x-input type="select" name="item_type" label="Classification" :selected="request('item_type')">
+                <option value="">All Classifications</option>
+                @foreach($itemTypes as $type)
+                    <option value="{{ $type->value }}" {{ request('item_type') === $type->value ? 'selected' : '' }}>{{ $type->label() }}</option>
                 @endforeach
             </x-input>
         </div>
@@ -50,7 +64,7 @@
             <i class="bi bi-funnel"></i>
             <span>Filter</span>
         </button>
-        @if(request()->hasAny(['q', 'shop_id', 'low_stock']))
+        @if(request()->hasAny(['q', 'shop_id', 'low_stock', 'item_type']))
             <a href="{{ route('tenant.inventory.index') }}" class="btn btn-ghost" aria-label="Reset filters">
                 <i class="bi bi-x-circle"></i>
                 <span>Reset</span>
@@ -64,9 +78,11 @@
                 <thead>
                     <tr>
                         <th>Product</th>
-                        <th>SKU</th>
+                        <th>Type</th>
                         <th>Shop Branch</th>
-                        <th style="text-align: right;">Quantity on Hand</th>
+                        <th style="text-align: right;">On Hand</th>
+                        <th style="text-align: right;">Avg Cost</th>
+                        <th style="text-align: right;">Valuation</th>
                         <th style="text-align: right;">Reorder Point</th>
                         <th>Stock Status</th>
                         <th style="text-align: right;">Actions</th>
@@ -76,21 +92,29 @@
                     @forelse($stocks as $stock)
                         @php
                             $isLow = (float) $stock->quantity <= (float) ($stock->product->reorder_level ?? 0);
+                            $unitCost = (float) ($stock->avg_cost > 0 ? $stock->avg_cost : $stock->product->cost_price);
+                            $valuation = (float) $stock->quantity * $unitCost;
                         @endphp
                         <tr>
                             <td title="{{ $stock->product->name }}">
                                 <a href="{{ route('tenant.inventory.products.edit', $stock->product) }}" class="text-blue">
                                     <strong>{{ $stock->product->name }}</strong>
                                 </a>
+                                <br><code style="background: transparent; padding: 2px 4px; font-size: 11px;">{{ $stock->product->sku }}</code>
                             </td>
-                            <td title="{{ $stock->product->sku }}">
-                                <code style="background: transparent; padding: 3px 6px; border-radius: var(--radius-sm); font-size: 12px; box-shadow: var(--shadow-sm);">{{ $stock->product->sku }}</code>
+                            <td>
+                                <span class="badge badge-secondary">{{ $stock->product->itemTypeEnum()->label() }}</span>
                             </td>
                             <td title="{{ $stock->shop->name }}">{{ $stock->shop->name }}</td>
-                            <td style="text-align: right; font-weight: 600;" class="{{ $isLow ? 'text-red' : 'text-green' }}" title="{{ number_format((float) $stock->quantity, 2) }}">
-                                {{ number_format((float) $stock->quantity, 2) }} <small class="muted">{{ $stock->product->unit_of_measure ?? 'pcs' }}</small>
+                            <td style="text-align: right; font-weight: 600;" class="{{ $isLow ? 'text-red' : 'text-green' }}">
+                                {{ number_format((float) $stock->quantity, 2) }} <small class="muted">{{ $stock->product->baseUnit?->code ?? $stock->product->unit_of_measure ?? 'pcs' }}</small>
+                                @if((float) $stock->reserved_quantity > 0)
+                                    <br><small class="muted">{{ number_format((float) $stock->reserved_quantity, 2) }} reserved</small>
+                                @endif
                             </td>
-                            <td style="text-align: right;">{{ $stock->product->reorder_level ?? 0 }}</td>
+                            <td style="text-align: right;">KES {{ number_format($unitCost, 2) }}</td>
+                            <td style="text-align: right; font-weight: 600;">KES {{ number_format($valuation, 2) }}</td>
+                            <td style="text-align: right;">{{ number_format((float) ($stock->product->reorder_level ?? 0), 2) }}</td>
                             <td>
                                 @if($isLow)
                                     <span class="badge badge-danger">
@@ -117,7 +141,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" style="text-align: center; padding: 32px;" class="muted">
+                            <td colspan="9" style="text-align: center; padding: 32px;" class="muted">
                                 <i class="bi bi-layers" style="font-size: 20px; display: block; margin-bottom: 8px;"></i>
                                 No stock inventory records found.
                             </td>
@@ -144,21 +168,43 @@
         <button class="btn btn-secondary" type="submit">Filter</button>
     </form>
     <div class="table-container"><div class="table-scroll"><table>
-        <thead><tr><th>Product</th><th>SKU</th><th>Category</th><th>Cost</th><th>Sale setup</th><th>Catalogue</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Product</th><th>SKU</th><th>Classification &amp; Policy</th><th>Availability</th><th>Cost</th><th>Sale setup</th><th>Catalogue</th><th>Actions</th></tr></thead>
         <tbody>
         @forelse($products as $product)
+            @php
+                $avail = $recipeAvailability[$product->id] ?? null;
+            @endphp
             <tr>
-                <td><strong>{{ $product->name }}</strong> <small class="muted">({{ $product->unit_of_measure }})</small></td>
-                <td>{{ $product->sku }}</td><td>{{ $product->category?->name ?? '—' }}</td>
+                <td><strong>{{ $product->name }}</strong> <small class="muted">({{ $product->baseUnit?->code ?? $product->unit_of_measure }})</small></td>
+                <td>{{ $product->sku }}</td>
+                <td>
+                    <span class="badge badge-secondary">{{ $product->itemTypeEnum()->label() }}</span>
+                    <br><small class="muted">{{ $product->consumptionPolicyEnum()->label() }}</small>
+                </td>
+                <td>
+                    @if($product->consumption_policy === 'recipe' && $avail !== null)
+                        <strong>{{ $avail['available_servings'] }} servings</strong>
+                        @if($avail['limiting_ingredient'])
+                            <br><small class="muted">Limited by {{ $avail['limiting_ingredient']['name'] }}</small>
+                        @endif
+                    @elseif($product->track_stock)
+                        {{ number_format((float) $product->stocks->sum('quantity'), 2) }} {{ $product->baseUnit?->code ?? $product->unit_of_measure }}
+                    @else
+                        <span class="muted">Unlimited / Service</span>
+                    @endif
+                </td>
                 <td>KES {{ number_format((float)$product->cost_price, 2) }}</td>
                 <td>{{ $product->catalogItem ? 'KES '.number_format((float)$product->catalogItem->selling_price, 2) : 'Not configured' }}</td>
                 <td>@if($product->catalogItem?->is_active && $product->is_active)<span class="badge badge-success">Available in POS</span>@elseif($product->catalogItem)<span class="badge badge-secondary">Removed / inactive</span>@else<span class="badge badge-warning">Not added</span>@endif</td>
                 <td style="white-space:nowrap"><a class="btn btn-secondary" href="{{ route('tenant.inventory.products.edit', $product) }}">Edit Inventory</a>
+                    @if($product->defaultRecipe)
+                        <a class="btn btn-ghost" href="{{ route('tenant.inventory.recipes.show', $product->defaultRecipe) }}">Recipe</a>
+                    @endif
                     @if(!$product->catalogItem && auth()->user()->hasPermission('catalog.products.manage'))<a class="btn btn-ghost" href="{{ route('tenant.products.create', ['product_id' => $product->id]) }}">Add to Catalogue</a>@endif
                 </td>
             </tr>
         @empty
-            <tr><td colspan="7" class="muted" style="text-align:center;padding:24px">No products registered in Inventory yet.</td></tr>
+            <tr><td colspan="8" class="muted" style="text-align:center;padding:24px">No products registered in Inventory yet.</td></tr>
         @endforelse
         </tbody>
     </table></div></div>

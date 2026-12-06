@@ -8,6 +8,7 @@ use App\Models\InventoryStock;
 use App\Models\Product;
 use App\Models\RecipeVersion;
 use App\Models\Shop;
+use App\Models\Tenant;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -139,8 +140,8 @@ class StockConsumptionResolver
         } elseif ($policy === ConsumptionPolicy::MANUAL) {
             $aggregatedManual = [];
             foreach ($manualConsumptions as $entry) {
-                $compId = (int) ($entry['product_id'] ?? 0);
-                $compQty = $this->inventory->normalizeDecimal($entry['quantity'] ?? '0', 4);
+                $compId = (int) $entry['product_id'];
+                $compQty = $this->inventory->normalizeDecimal($entry['quantity'], 4);
                 if (bccomp($compQty, '0.0000', 4) <= 0) {
                     continue;
                 }
@@ -154,7 +155,7 @@ class StockConsumptionResolver
                     ]);
                 }
 
-                $entryUnitId = isset($entry['unit_id']) && $entry['unit_id'] !== '' ? (int) $entry['unit_id'] : $compProduct->base_unit_id;
+                $entryUnitId = isset($entry['unit_id']) ? (int) $entry['unit_id'] : $compProduct->base_unit_id;
                 $baseQty = $compQty;
                 if ($entryUnitId !== null && $compProduct->base_unit_id !== null && $entryUnitId !== (int) $compProduct->base_unit_id) {
                     $baseQty = $this->unitConverter->convert(
@@ -222,9 +223,7 @@ class StockConsumptionResolver
         }
 
         $cogsTotal = $this->inventory->roundDecimal($cogsPrecise, 2);
-        $unitCost = bccomp($qtyStr, '0.0000', 4) > 0
-            ? $this->inventory->roundDecimal(bcdiv($cogsPrecise, $qtyStr, 8), 2)
-            : '0.00';
+        $unitCost = $this->inventory->roundDecimal(bcdiv($cogsPrecise, $qtyStr, 8), 2);
 
         $groupId = $deductions !== [] ? ($movementGroupId ?? (string) Str::ulid()) : null;
 
@@ -306,7 +305,7 @@ class StockConsumptionResolver
             ], array_values($totalsByProduct)));
         }
 
-        $tenant = $shop->tenant;
+        $tenant = Tenant::query()->find($shop->tenant_id);
         $allowNegative = $tenant ? $this->capabilities->allowsNegativeStock($tenant) : false;
 
         return [
@@ -323,7 +322,7 @@ class StockConsumptionResolver
      */
     private function assertAvailability(Shop $shop, array $requirements): void
     {
-        $tenant = $shop->tenant;
+        $tenant = Tenant::query()->find($shop->tenant_id);
         $allowNegative = $tenant ? $this->capabilities->allowsNegativeStock($tenant) : false;
 
         usort($requirements, static fn (array $a, array $b): int => $a['product_id'] <=> $b['product_id']);
@@ -343,8 +342,8 @@ class StockConsumptionResolver
             $needed = $req['base_quantity'];
             $stock = $stocks->get($req['product_id']);
 
-            $onHand = $this->inventory->normalizeDecimal((string) ($stock?->quantity ?? '0.0000'), 4);
-            $reserved = $this->inventory->normalizeDecimal((string) ($stock?->reserved_quantity ?? '0.0000'), 4);
+            $onHand = $this->inventory->normalizeDecimal((string) ($stock->quantity ?? '0.0000'), 4);
+            $reserved = $this->inventory->normalizeDecimal((string) ($stock->reserved_quantity ?? '0.0000'), 4);
             $available = bcsub($onHand, $reserved, 4);
 
             if (! $allowNegative && bccomp($onHand, $needed, 4) < 0) {
