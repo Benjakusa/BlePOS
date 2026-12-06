@@ -21,6 +21,10 @@ class Tenant extends Model
     {
         return [
             'settings' => 'array',
+            'etims_enabled' => 'boolean',
+            'etims_api_key' => 'encrypted',
+            'etims_callback_token' => 'encrypted',
+            'etims_activated_at' => 'datetime',
         ];
     }
 

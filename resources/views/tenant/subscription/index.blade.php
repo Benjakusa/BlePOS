@@ -25,11 +25,22 @@
     </div>
 @endif
 
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; margin-bottom: 24px;">
-    {{-- Current Plan Status --}}
-    <div class="panel">
-        <h2 style="font-size: 16px; margin-top: 0;">Current Subscription</h2>
-        <div style="display: flex; flex-direction: column; gap: 8px; font-size: 13.5px;">
+<div class="subscription-plan-layout">
+    {{-- Selected package preview and current plan status --}}
+    <div class="panel subscription-card subscription-package-card">
+        <h2 class="subscription-card-title">Package details</h2>
+        <div id="package-preview" class="tenant-package-preview" aria-live="polite">
+            <h3 id="preview-name">{{ $plans->firstWhere('id', old('plan_id', $subscription?->plan_id))?->name ?? 'Choose a package' }}</h3>
+            <p id="preview-description" class="muted">Select a package to see its features, limits and pricing.</p>
+            <div id="preview-price" class="tenant-package-price"></div>
+            <div class="tenant-package-includes"><strong>Package includes</strong>
+                <ul id="preview-features"><li class="muted">Choose a package to view included features.</li></ul>
+            </div>
+            <div id="preview-limits" class="muted" style="font-size: 12px;"></div>
+        </div>
+        <hr class="subscription-divider">
+        <h2 class="subscription-card-title">Current Subscription</h2>
+        <div class="subscription-current-details">
             <div><strong>Business:</strong> {{ $tenant->name }}</div>
             <div><strong>Current Plan:</strong> {{ $subscription?->plan?->name ?? 'Free Trial' }}</div>
             <div>
@@ -38,32 +49,36 @@
                     {{ strtoupper($subscription?->status ?? $tenant->status) }}
                 </span>
             </div>
-            <div><strong>Billing Cycle:</strong> {{ ucfirst($subscription?->billing_cycle ?? 'monthly') }}</div>
+            <div><strong>Billing:</strong> {{ $subscription?->billing_cycle === 'one_off' ? ($subscription->status === 'active' ? 'Permanent license' : 'One-time license payment pending') : ucfirst($subscription?->billing_cycle ?? 'monthly') }}</div>
+            @if($subscription?->billing_cycle === 'one_off')
+                <div class="muted">{{ $subscription->status === 'active' ? 'The software license remains active. Hosting and maintenance support are invoiced annually.' : 'Permanent access starts after the one-time license invoice is paid.' }}</div>
+            @endif
             @if($subscription?->renews_at)
-                <div><strong>Renews On:</strong> {{ $subscription->renews_at->format('M d, Y') }}</div>
+                <div><strong>{{ $subscription->billing_cycle === 'one_off' ? 'Next annual support invoice:' : 'Renews On:' }}</strong> {{ $subscription->renews_at->format('M d, Y') }}</div>
             @elseif($subscription?->trial_ends_at)
                 <div><strong>Trial Ends:</strong> {{ $subscription->trial_ends_at->format('M d, Y') }}</div>
             @endif
         </div>
     </div>
 
-    {{-- Pay Subscription Directly (No Invoice Required) --}}
-    <div class="panel">
-        <h2 style="font-size: 16px; margin-top: 0;">Pay Subscription Now</h2>
-        <form action="{{ route('tenant.subscription.pay') }}" method="POST" style="display: flex; flex-direction: column; gap: 12px;">
+    {{-- Pay Subscription or Permanent License --}}
+    <div class="panel subscription-card subscription-choice-card">
+        <h2 class="subscription-card-title">Choose Access Plan</h2>
+        <form action="{{ route('tenant.subscription.pay') }}" method="POST" class="subscription-choice-form">
             @csrf
 
-            <x-input type="select" name="plan_id" label="Select Plan" required>
+            <x-input type="select" name="plan_id" id="subscription-plan" label="Select Plan" required>
                 @foreach($plans as $plan)
-                    <option value="{{ $plan->id }}" @selected(old('plan_id', $subscription?->plan_id) == $plan->id)>
-                        {{ $plan->name }} — {{ $plan->currency }} {{ number_format((float) $plan->monthly_price, 0) }}/mo ({{ number_format((float) $plan->annual_price, 0) }}/yr)
+                    <option value="{{ $plan->id }}" data-pricing-model="{{ $plan->pricing_model }}" @selected(old('plan_id', $subscription?->plan_id) == $plan->id) @disabled($subscription?->status === 'active' && $subscription?->billing_cycle === 'one_off' && (int) $subscription->plan_id === (int) $plan->id)>
+                        {{ $plan->name }}{{ $plan->pricing_model === 'one_off' ? ' — Perpetual access' : '' }}
                     </option>
                 @endforeach
             </x-input>
 
-            <x-input type="select" name="billing_cycle" label="Billing Cycle" required>
-                <option value="monthly" @selected(old('billing_cycle', 'monthly') === 'monthly')>Monthly</option>
-                <option value="annual" @selected(old('billing_cycle') === 'annual')>Annual</option>
+            <x-input type="select" name="billing_cycle" id="sub-billing-cycle" label="Billing Cycle" required>
+                <option value="monthly" @selected(old('billing_cycle', in_array($subscription?->billing_cycle, ['monthly', 'annual', 'one_off'], true) ? $subscription->billing_cycle : 'monthly') === 'monthly')>Monthly</option>
+                <option value="annual" @selected(old('billing_cycle', in_array($subscription?->billing_cycle, ['monthly', 'annual', 'one_off'], true) ? $subscription->billing_cycle : 'monthly') === 'annual')>Annual</option>
+                <option value="one_off" @selected(old('billing_cycle', $subscription?->billing_cycle) === 'one_off')>One-time perpetual license</option>
             </x-input>
 
             <x-input type="select" id="sub-payment-method" name="payment_method" label="Payment Method" required>
@@ -81,12 +96,20 @@
                 <x-input name="gateway_reference" label="Payment Reference / Transaction Code" value="{{ old('gateway_reference') }}" />
             </div>
 
-            <button type="submit" class="btn btn-primary">
-                <i class="bi bi-shield-check"></i> Continue to Payment
+            <div class="subscription-payment-summary" aria-live="polite">
+                <div class="subscription-payment-label">Amount due now</div>
+                <strong id="subscription-total-due">Select a package</strong>
+                <p id="subscription-tax-note">The total, including VAT, will appear here before payment.</p>
+            </div>
+
+            <button type="submit" id="subscription-pay-submit" class="btn btn-primary">
+                <i class="bi bi-shield-check"></i> <span id="subscription-pay-submit-label">Continue to Payment</span>
             </button>
         </form>
     </div>
 </div>
+
+<p class="muted subscription-pricing-note">Perpetual package license and annual support prices are flat per package and exclude VAT. Annual support is invoiced once per year.</p>
 
 {{-- Open / Sent Platform Invoices --}}
 <div class="panel" style="margin-bottom: 24px;">
@@ -158,9 +181,20 @@
     @endif
 </div>
 
-<script>
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
 (function() {
     const method = document.getElementById('sub-payment-method');
+    const plan = document.getElementById('subscription-plan');
+    const cycle = document.getElementById('sub-billing-cycle');
+    const previews = @json($planPreviews);
+    const previewName = document.getElementById('preview-name');
+    const previewDescription = document.getElementById('preview-description');
+    const previewPrice = document.getElementById('preview-price');
+    const previewFeatures = document.getElementById('preview-features');
+    const previewLimits = document.getElementById('preview-limits');
+    const totalDue = document.getElementById('subscription-total-due');
+    const taxNote = document.getElementById('subscription-tax-note');
+    const submitLabel = document.getElementById('subscription-pay-submit-label');
     const phoneWrap = document.getElementById('sub-phone-wrap');
     const refWrap = document.getElementById('sub-ref-wrap');
     function syncFields() {
@@ -170,6 +204,61 @@
     }
     method.addEventListener('change', syncFields);
     syncFields();
+
+    function syncPreview() {
+        const item = previews[plan.value];
+        if (!item) return;
+        previewName.textContent = item.name;
+        previewDescription.textContent = item.description || 'Package features and limits are listed below.';
+        const formatAmount = amount => Number(amount).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        if (item.pricing_model === 'one_off') {
+            previewPrice.textContent = `Due now: ${item.currency} ${formatAmount(item.due_now_estimate)} (${formatAmount(item.license_estimate)} license + ${formatAmount(item.annual_support_estimate)} first-year support). Then ${item.currency} ${formatAmount(item.annual_support_estimate)} annual support each year.`;
+        } else if (cycle.value === 'annual') {
+            previewPrice.textContent = `${item.currency} ${formatAmount(item.annual_price)} per year.`;
+        } else {
+            previewPrice.textContent = `${item.currency} ${formatAmount(item.monthly_price)} per month.`;
+        }
+        const subtotal = item.pricing_model === 'one_off'
+            ? Number(item.due_now_estimate)
+            : Number(cycle.value === 'annual' ? item.annual_price : item.monthly_price);
+        const subtotalCents = Math.round(subtotal * 100);
+        const taxCents = Math.floor(subtotalCents * Number(item.tax_rate || 16) / 100);
+        const amountDue = (subtotalCents + taxCents) / 100;
+        totalDue.textContent = `${item.currency} ${formatAmount(amountDue)}`;
+        taxNote.textContent = `${item.currency} ${formatAmount(subtotal)} package price + ${item.currency} ${formatAmount(taxCents / 100)} VAT (${item.tax_rate || 16}%). This is the amount the M-Pesa STK prompt will request.`;
+        submitLabel.textContent = method.value === 'mpesa_stk'
+            ? `Send ${item.currency} ${formatAmount(amountDue)} via M-Pesa STK`
+            : `Continue to Payment — ${item.currency} ${formatAmount(amountDue)}`;
+        previewFeatures.replaceChildren();
+        const features = Array.isArray(item.features) ? item.features : [];
+        (features.length ? features : ['Package features are being configured']).forEach(feature => {
+            const li = document.createElement('li');
+            const icon = document.createElement('span');
+            icon.className = 'tenant-package-feature-icon';
+            icon.setAttribute('aria-hidden', 'true');
+            icon.textContent = '✓';
+            const label = document.createElement('span');
+            label.textContent = feature;
+            li.append(icon, label);
+            previewFeatures.append(li);
+        });
+        previewLimits.textContent = item.pricing_model === 'one_off'
+            ? `Package limits: ${item.max_shops} branches · ${item.max_users} users · ${item.max_registers} tills · ${item.max_warehouses} warehouses.`
+            : `Up to ${item.max_shops} branches · ${item.max_users} users · ${item.max_registers} tills · ${item.max_warehouses} warehouses`;
+    }
+
+    function syncPlanCycle() {
+        const model = plan.selectedOptions[0]?.dataset.pricingModel || 'recurring';
+        Array.from(cycle.options).forEach(option => {
+            option.disabled = model === 'one_off' ? option.value !== 'one_off' : option.value === 'one_off';
+        });
+        if (cycle.selectedOptions[0]?.disabled) cycle.value = model === 'one_off' ? 'one_off' : 'monthly';
+        syncPreview();
+    }
+    plan.addEventListener('change', syncPlanCycle);
+    cycle.addEventListener('change', syncPreview);
+    method.addEventListener('change', syncPreview);
+    syncPlanCycle();
 })();
 </script>
 @endsection

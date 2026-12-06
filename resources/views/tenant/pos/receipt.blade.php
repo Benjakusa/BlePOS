@@ -30,14 +30,30 @@
         <div class="bold" style="font-size: 16px;">{{ $tenant->name }}</div>
         <div>{{ $sale->shop->name }}</div>
         <div>{{ $sale->shop->address ?? 'Nairobi, Kenya' }}</div>
-        @if($tenant->tax_pin)
-            <div>PIN: {{ $tenant->tax_pin }}</div>
+        @if($tenant->kra_pin)
+            <div>KRA PIN: {{ $tenant->kra_pin }}</div>
         @endif
         <div class="divider"></div>
         <div>TAX INVOICE / CASH SALE</div>
         <div class="bold">#{{ $sale->sale_number }}</div>
         <div>{{ $sale->created_at->format('d/m/Y H:i:s') }}</div>
         <div>Cashier: {{ $sale->user->name ?? 'Staff' }}</div>
+        @if(in_array($tenant->industry, ['salon', 'beauty-salon', 'spa'], true) && $sale->notes)
+            <div>{{ $sale->notes }}</div>
+        @endif
+        @if($sale->etims_receipt_number)
+            <div class="divider"></div>
+            <div class="bold">eTIMS receipt: {{ $sale->etims_receipt_number }}</div>
+            @if($etimsQrCode)
+                <img src="{{ $etimsQrCode }}" alt="eTIMS receipt QR code" width="120" height="120" style="display:block;margin:8px auto;">
+            @endif
+            @if($etimsQrUrl)
+                <div style="font-size:9px;word-break:break-all;">{{ $etimsQrUrl }}</div>
+            @endif
+        @elseif($tenant->etims_enabled)
+            <div class="divider"></div>
+            <div>eTIMS fiscalization: {{ ucfirst($sale->etims_status ?: 'queued') }}</div>
+        @endif
     </div>
 
     <div class="divider"></div>

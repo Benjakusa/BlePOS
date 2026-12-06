@@ -42,6 +42,7 @@ class ModuleService
         }
 
         return match ($moduleSlug) {
+            'salon' => in_array($tenant->industry, ['salon', 'beauty-salon', 'spa'], true),
             'gym' => in_array($tenant->industry, ['gym-fitness', 'gym'], true),
             'printing' => in_array($tenant->industry, ['printing-branding', 'printing'], true),
             'agrovet' => in_array($tenant->industry, ['agrovet'], true),

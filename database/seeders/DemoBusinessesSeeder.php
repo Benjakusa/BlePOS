@@ -27,7 +27,6 @@ use App\Models\TenantDomain;
 use App\Models\TenantPermission;
 use App\Models\TenantRole;
 use App\Models\User;
-use App\Models\Warehouse;
 use App\Services\ModuleService;
 use App\Support\SeederScopeContext;
 use Illuminate\Database\Seeder;
@@ -183,9 +182,19 @@ class DemoBusinessesSeeder extends Seeder
                 'shop_name' => 'Bloom Kilimani Studio', 'shop_code' => 'BL-KIL', 'register_name' => 'Reception Counter',
                 'register_code' => 'BL-TILL-01', 'cashier_email' => 'reception@bloom.test', 'cashier_name' => 'Bloom Receptionist',
                 'products' => [
-                    ['name' => 'Wash, Cut & Style', 'sku' => 'BL-SVC-CUT', 'category' => 'Salon Services', 'unit' => 'service', 'track_stock' => false, 'cost_price' => '0.00', 'selling_price' => '1800.00', 'stock' => '0.0000'],
+                    ['name' => 'Wash, Cut & Style', 'sku' => 'BL-SVC-CUT', 'category' => 'Hair Services', 'unit' => 'service', 'track_stock' => false, 'cost_price' => '0.00', 'selling_price' => '1800.00', 'stock' => '0.0000'],
+                    ['name' => 'Wash & Blow Dry', 'sku' => 'BL-SVC-BLOWDRY', 'category' => 'Hair Services', 'unit' => 'service', 'track_stock' => false, 'cost_price' => '0.00', 'selling_price' => '1200.00', 'stock' => '0.0000'],
+                    ['name' => 'Silk Press', 'sku' => 'BL-SVC-SILK', 'category' => 'Hair Services', 'unit' => 'service', 'track_stock' => false, 'cost_price' => '0.00', 'selling_price' => '2500.00', 'stock' => '0.0000'],
+                    ['name' => 'Knotless Braids - Medium', 'sku' => 'BL-SVC-BRAIDS', 'category' => 'Hair Services', 'unit' => 'service', 'track_stock' => false, 'cost_price' => '0.00', 'selling_price' => '6500.00', 'stock' => '0.0000'],
+                    ['name' => 'Relaxer & Treatment', 'sku' => 'BL-SVC-RELAXER', 'category' => 'Hair Services', 'unit' => 'service', 'track_stock' => false, 'cost_price' => '0.00', 'selling_price' => '3500.00', 'stock' => '0.0000'],
                     ['name' => 'Classic Barber Cut', 'sku' => 'BL-SVC-BARBER', 'category' => 'Barber Services', 'unit' => 'service', 'track_stock' => false, 'cost_price' => '0.00', 'selling_price' => '800.00', 'stock' => '0.0000'],
-                    ['name' => 'Deep Tissue Massage 60 min', 'sku' => 'BL-SVC-MASSAGE', 'category' => 'Spa Services', 'unit' => 'service', 'track_stock' => false, 'cost_price' => '0.00', 'selling_price' => '4500.00', 'stock' => '0.0000'],
+                    ['name' => 'Beard Trim & Shape', 'sku' => 'BL-SVC-BEARD', 'category' => 'Barber Services', 'unit' => 'service', 'track_stock' => false, 'cost_price' => '0.00', 'selling_price' => '500.00', 'stock' => '0.0000'],
+                    ['name' => 'Kids Haircut', 'sku' => 'BL-SVC-KIDS', 'category' => 'Barber Services', 'unit' => 'service', 'track_stock' => false, 'cost_price' => '0.00', 'selling_price' => '600.00', 'stock' => '0.0000'],
+                    ['name' => 'Deep Tissue Massage 60 min', 'sku' => 'BL-SVC-MASSAGE', 'category' => 'Spa & Beauty', 'unit' => 'service', 'track_stock' => false, 'cost_price' => '0.00', 'selling_price' => '4500.00', 'stock' => '0.0000'],
+                    ['name' => 'Swedish Massage 60 min', 'sku' => 'BL-SVC-SWEDISH', 'category' => 'Spa & Beauty', 'unit' => 'service', 'track_stock' => false, 'cost_price' => '0.00', 'selling_price' => '4000.00', 'stock' => '0.0000'],
+                    ['name' => 'Manicure', 'sku' => 'BL-SVC-MANICURE', 'category' => 'Spa & Beauty', 'unit' => 'service', 'track_stock' => false, 'cost_price' => '0.00', 'selling_price' => '1200.00', 'stock' => '0.0000'],
+                    ['name' => 'Pedicure', 'sku' => 'BL-SVC-PEDICURE', 'category' => 'Spa & Beauty', 'unit' => 'service', 'track_stock' => false, 'cost_price' => '0.00', 'selling_price' => '1500.00', 'stock' => '0.0000'],
+                    ['name' => 'Facial Cleanse & Glow', 'sku' => 'BL-SVC-FACIAL', 'category' => 'Spa & Beauty', 'unit' => 'service', 'track_stock' => false, 'cost_price' => '0.00', 'selling_price' => '3000.00', 'stock' => '0.0000'],
                 ],
             ],
         ];
@@ -240,7 +249,7 @@ class DemoBusinessesSeeder extends Seeder
                 ['code' => $plan['code']],
                 $plan + [
                     'currency' => 'KES',
-                    'description' => $plan['name'].' sample platform plan for local testing.',
+                    'description' => $plan['name'].' subscription package for business operations.',
                     'is_active' => true,
                     'features' => ['pos', 'inventory', 'reports', 'staff-management'],
                 ],
@@ -479,31 +488,6 @@ class DemoBusinessesSeeder extends Seeder
 
     private function seedWholesaleData(Tenant $tenant, Shop $shop): void
     {
-        Warehouse::query()->updateOrCreate(
-            ['tenant_id' => $tenant->id, 'code' => 'NS-WH-01'],
-            ['shop_id' => $shop->id, 'name' => 'NorthStar Main Warehouse', 'location' => 'Athi River Road, Nairobi', 'is_active' => true],
-        );
-        $category = Category::query()->updateOrCreate(
-            ['tenant_id' => $tenant->id, 'slug' => 'dry-goods'],
-            ['name' => 'Dry Goods', 'description' => 'Bulk dry-goods catalogue for demo transactions.', 'is_active' => true],
-        );
-        foreach ([
-            ['name' => 'Grade 1 Maize Flour 2kg', 'sku' => 'NS-MF-2KG', 'cost_price' => '105.00', 'selling_price' => '135.00', 'stock' => '240.0000'],
-            ['name' => 'Long Grain Rice 5kg', 'sku' => 'NS-RICE-5KG', 'cost_price' => '530.00', 'selling_price' => '620.00', 'stock' => '160.0000'],
-            ['name' => 'Cooking Oil 20L', 'sku' => 'NS-OIL-20L', 'cost_price' => '4600.00', 'selling_price' => '5200.00', 'stock' => '35.0000'],
-        ] as $productData) {
-            $product = Product::query()->updateOrCreate(
-                ['tenant_id' => $tenant->id, 'sku' => $productData['sku']],
-                ['category_id' => $category->id, 'name' => $productData['name'], 'unit_of_measure' => 'piece', 'cost_price' => $productData['cost_price'], 'selling_price' => $productData['selling_price'], 'tax_rate' => '16.00', 'tax_type' => 'inclusive', 'track_stock' => true, 'reorder_level' => 10, 'is_active' => true],
-            );
-            CatalogItem::withoutGlobalScopes()->updateOrCreate(
-                ['tenant_id' => $tenant->id, 'product_id' => $product->id],
-                ['category_id' => $category->id, 'selling_price' => $productData['selling_price'], 'tax_rate' => '16.00', 'tax_type' => 'inclusive', 'is_active' => true],
-            );
-            InventoryStock::query()->updateOrCreate(
-                ['tenant_id' => $tenant->id, 'shop_id' => $shop->id, 'product_id' => $product->id],
-                ['quantity' => $productData['stock'], 'reserved_quantity' => '0.0000'],
-            );
-        }
+        app(NorthStarCatalogSeeder::class)->seedCatalog($tenant, $shop);
     }
 }

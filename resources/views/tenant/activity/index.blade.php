@@ -31,18 +31,19 @@
     <h2 style="margin-bottom:14px;">Totals by employee</h2>
     <div class="table-container">
         <table>
-            <thead><tr><th>Employee</th><th>Role</th><th class="right">Actions</th><th class="right">Sales</th><th class="right">Sales value</th></tr></thead>
+            <thead><tr><th>Employee</th><th>Role</th><th class="right">Actions</th><th class="right">Sales</th><th class="right">Sales value</th><th></th></tr></thead>
             <tbody>
             @forelse($employees as $row)
                 <tr>
-                    <td><strong>{{ $row['employee']->name }}</strong><br><span class="muted">{{ $row['employee']->email }}</span></td>
+                    <td><a href="{{ route('tenant.activity.employee', ['employee' => $row['employee']->id, 'from' => $startDate, 'to' => $endDate]) }}"><strong>{{ $row['employee']->name }}</strong></a><br><span class="muted">{{ $row['employee']->email }}</span></td>
                     <td>{{ $row['employee']->roles->pluck('name')->join(', ') ?: '—' }}</td>
                     <td class="right">{{ number_format($row['actions_count']) }}</td>
                     <td class="right">{{ number_format($row['sales_count']) }}</td>
                     <td class="right">KES {{ number_format($row['sales_total'], 2) }}</td>
+                    <td class="right"><a class="btn btn-secondary btn-sm" href="{{ route('tenant.activity.employee', ['employee' => $row['employee']->id, 'from' => $startDate, 'to' => $endDate]) }}">History &amp; analysis</a></td>
                 </tr>
             @empty
-                <tr><td colspan="5" class="muted">No employees found.</td></tr>
+                <tr><td colspan="6" class="muted">No employees found.</td></tr>
             @endforelse
             </tbody>
         </table>

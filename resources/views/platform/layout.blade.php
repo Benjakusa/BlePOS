@@ -110,6 +110,25 @@
                 </a>
             @endif
 
+            {{-- Integrations --}}
+            @if(auth('platform')->user()->hasPermission('platform.tenants.view'))
+                <span class="nav-section">Integrations</span>
+                <a href="{{ route('platform.mpesa.index') }}"
+                   class="nav-link {{ request()->routeIs('platform.mpesa.*') ? 'active' : '' }}"
+                   aria-label="M-Pesa Integrations">
+                    <i class="bi bi-phone"></i>
+                    <span class="nav-label">M-Pesa Integrations</span>
+                </a>
+            @endif
+            @if(auth('platform')->user()->hasPermission('platform.compliance.view'))
+                <a href="{{ route('platform.etims-settings.index') }}"
+                   class="nav-link {{ request()->routeIs('platform.etims-settings.*') ? 'active' : '' }}"
+                   aria-label="Platform eTIMS Account">
+                    <i class="bi bi-link-45deg"></i>
+                    <span class="nav-label">Platform eTIMS Account</span>
+                </a>
+            @endif
+
             {{-- Modules --}}
             @if(auth('platform')->user()->hasPermission('platform.modules.view'))
                 <span class="nav-section">Modules</span>
@@ -197,9 +216,9 @@
             @if(auth('platform')->user()->hasPermission('platform.compliance.view'))
                 <a href="{{ route('platform.compliance.index') }}"
                    class="nav-link {{ request()->routeIs('platform.compliance.*') ? 'active' : '' }}"
-                   aria-label="Compliance">
+                   aria-label="eTIMS and Compliance">
                     <i class="bi bi-patch-check"></i>
-                    <span class="nav-label">Compliance</span>
+                    <span class="nav-label">eTIMS &amp; Compliance</span>
                 </a>
             @endif
 

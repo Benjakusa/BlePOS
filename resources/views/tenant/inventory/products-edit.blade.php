@@ -21,7 +21,19 @@
             <x-input name="supplier_name" label="Supplier" :value="$product->supplier_name" />
             <x-input name="batch_number" label="Batch / lot number" :value="$product->batch_number" />
             <x-input type="date" name="expiry_date" label="Expiry date" :value="$product->expiry_date?->format('Y-m-d')" />
-            <x-input type="file" name="image" label="Replace product image" accept="image/jpeg,image/png,image/webp" />
+        </div>
+        <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:16px;padding:14px;border:1px solid var(--clr-border);border-radius:12px">
+            <img
+                id="inventory-product-image-preview"
+                src="{{ $product->imageUrl() ?? '' }}"
+                alt="{{ $product->image_path ? 'Current image of '.$product->name : '' }}"
+                @if(!$product->image_path) hidden @endif
+                style="width:96px;height:96px;object-fit:cover;border-radius:10px;background:var(--clr-grey-tint)"
+            >
+            <div style="flex:1;min-width:220px">
+                <x-input type="file" id="inventory-product-image" name="image" label="Add or replace product image" accept="image/jpeg,image/png,image/webp" />
+                <small class="muted">JPG, PNG, or WebP · maximum 2 MB. The image appears on the POS product card.</small>
+            </div>
         </div>
         <div style="margin-top:14px"><x-input type="textarea" name="description" label="Description" rows="3" :value="$product->description" /></div>
         <input type="hidden" name="track_stock" value="0"><input type="hidden" name="is_active" value="0"><input type="hidden" name="is_reusable" value="0">
@@ -40,3 +52,20 @@
     </form>
 </div>
 @endsection
+
+@push('scripts')
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
+    (() => {
+        const input = document.getElementById('inventory-product-image');
+        const preview = document.getElementById('inventory-product-image-preview');
+        if (!input || !preview) return;
+        input.addEventListener('change', () => {
+            const file = input.files?.[0];
+            if (!file) return;
+            preview.src = URL.createObjectURL(file);
+            preview.alt = `Preview of ${file.name}`;
+            preview.hidden = false;
+        });
+    })();
+</script>
+@endpush

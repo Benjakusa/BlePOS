@@ -2,6 +2,13 @@
 
 @section('title', 'SangoPOS | Point of Sale and Business Operations')
 
+@push('head')
+<style nonce="{{ request()->attributes->get('csp_nonce') }}">
+    .sango-home-title-first { color: #62dfcb; }
+    .sango-home-title-rest { color: #fff; text-shadow: 0 2px 14px rgba(9, 28, 49, .3); }
+</style>
+@endpush
+
 @section('content')
 <main>
     <section class="banner-section">
@@ -17,7 +24,8 @@
                     <div class="auto-container"><div class="content-column"><div class="inner-column">
                         <div class="patern-layer-three" style="background-image:url('{{ asset('sangopos-template/assets/images/main-slider/pattern-3.png') }}')"></div>
                         <div class="title">SangoPOS Business Systems</div>
-                        <h1>{{ $heroTitle }}</h1>
+                        @php($heroTitleParts = explode(' ', $heroTitle, 2))
+                        <h1><span class="sango-home-title-first">{{ $heroTitleParts[0] }}</span> <span class="sango-home-title-rest">{{ $heroTitleParts[1] ?? '' }}</span></h1>
                         <div class="text">{{ $heroText }}</div>
                         <div class="btns-box"><a href="{{ route('public.about') }}" class="theme-btn btn-style-one"><span class="txt">Learn More</span></a><a href="{{ route('public.contact') }}" class="theme-btn btn-style-two"><span class="txt">Get Started</span></a></div>
                     </div></div></div>
@@ -58,8 +66,6 @@
             </div></div>
         </div>
     </section>
-
-    <section class="featured-section"><div class="auto-container"><div class="row clearfix"><div class="feature-block-two col-lg-12 col-md-12 col-sm-12"><div class="inner-box wow fadeInLeft" data-wow-delay="0ms" data-wow-duration="1500ms" style="background-image:url('{{ asset('Assets/SangoPOS/dashboard.png') }}')"><div class="number">ONE</div><h4>Connected tools for everyday business</h4><div class="text">Bring customer sales, stock activity, payments and business records together with SangoPOS.</div></div></div></div></div></section>
 
     <section class="services-section margin-top"><div class="pattern-layer" style="background-image:url('{{ asset('sangopos-template/assets/images/background/pattern-2.png') }}')"></div><div class="auto-container"><div class="sec-title light centered"><div class="title">WHAT YOU CAN DO</div><h2>Business management from counter to back office.</h2></div><div class="row clearfix">
         @foreach([

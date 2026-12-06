@@ -47,6 +47,7 @@
                                 <li><a href="{{ route('home') }}">Home</a></li>
                                 <li><a href="{{ route('public.about') }}">About</a></li>
                                 <li><a href="{{ route('public.solutions') }}">Solutions</a></li>
+                                <li><a href="{{ route('public.pricing') }}">Pricing</a></li>
                                 <li><a href="{{ route('public.contact') }}">Contact us</a></li>
                             </ul>
                         </div>
@@ -56,7 +57,7 @@
             </div>
         </div>
         <div class="sticky-header"><div class="auto-container clearfix"><div class="logo pull-left"><a class="sango-logo-lockup" href="{{ route('home') }}"><img src="{{ asset('Assets/Logo blue.png') }}" alt=""><span>Sango<span class="sango-brand-pos">POS</span></span></a></div><div class="pull-right"><nav class="main-menu"></nav><div class="outer-box clearfix"><div class="nav-btn navSidebar-button"><span class="icon flaticon-menu"></span></div><div class="btn-box sango-start-link"><a href="{{ route('public.contact') }}" class="theme-btn btn-style-one"><span class="txt">Get Started</span></a></div></div></div></div></div>
-        <div class="mobile-menu" id="sango-mobile-menu"><div class="menu-backdrop"></div><div class="close-btn"><span class="icon flaticon-multiply"></span></div><nav class="menu-box"><div class="nav-logo"><a class="sango-logo-lockup" href="{{ route('home') }}"><img src="{{ asset('Assets/Logo blue.png') }}" alt=""><span>Sango<span class="sango-brand-pos">POS</span></span></a></div><ul class="navigation clearfix sango-mobile-navigation"><li><a href="{{ route('home') }}">Home</a></li><li><a href="{{ route('public.about') }}">About</a></li><li><a href="{{ route('public.solutions') }}">Solutions</a></li><li><a href="{{ route('public.contact') }}">Contact us</a></li><li><a href="{{ route('public.contact') }}">Get Started</a></li></ul></nav></div>
+        <div class="mobile-menu" id="sango-mobile-menu"><div class="menu-backdrop"></div><div class="close-btn"><span class="icon flaticon-multiply"></span></div><nav class="menu-box"><div class="nav-logo"><a class="sango-logo-lockup" href="{{ route('home') }}"><img src="{{ asset('Assets/Logo blue.png') }}" alt=""><span>Sango<span class="sango-brand-pos">POS</span></span></a></div><ul class="navigation clearfix sango-mobile-navigation"><li><a href="{{ route('home') }}">Home</a></li><li><a href="{{ route('public.about') }}">About</a></li><li><a href="{{ route('public.solutions') }}">Solutions</a></li><li><a href="{{ route('public.pricing') }}">Pricing</a></li><li><a href="{{ route('public.contact') }}">Contact us</a></li><li><a href="{{ route('public.contact') }}">Get Started</a></li></ul></nav></div>
     </header>
 
     <div class="xs-sidebar-group info-group">
@@ -65,7 +66,7 @@
             <div class="sidebar-textwidget"><div class="sidebar-info-contents"><div class="content-inner">
                 <div class="logo"><a class="sango-logo-lockup" href="{{ route('home') }}"><img src="{{ asset('Assets/Logo white.png') }}" alt=""><span>Sango<span class="sango-brand-pos">POS</span></span></a></div>
                 <div class="content-box"><h2>About SangoPOS</h2><p class="text">SangoPOS connects point of sale, inventory, payments and business workflows for growing businesses.</p><a href="{{ route('public.contact') }}" class="theme-btn btn-style-two"><span class="txt">Get Started</span></a></div>
-                <nav class="sango-info-nav" aria-label="Public site navigation"><ul><li><a href="{{ route('home') }}">Home</a></li><li><a href="{{ route('public.about') }}">About</a></li><li><a href="{{ route('public.solutions') }}">Solutions</a></li><li><a href="{{ route('public.contact') }}">Contact us</a></li></ul></nav>
+                <nav class="sango-info-nav" aria-label="Public site navigation"><ul><li><a href="{{ route('home') }}">Home</a></li><li><a href="{{ route('public.about') }}">About</a></li><li><a href="{{ route('public.solutions') }}">Solutions</a></li><li><a href="{{ route('public.pricing') }}">Pricing</a></li><li><a href="{{ route('public.contact') }}">Contact us</a></li></ul></nav>
                 <div class="contact-info"><h2>Contact Info</h2><ul class="list-style-one">@if(config('public_site.location'))<li><span class="icon fa fa-location-arrow"></span>{{ config('public_site.location') }}</li>@endif @if(config('public_site.phone'))<li><span class="icon fa fa-phone"></span>{{ config('public_site.phone') }}</li>@endif @if(config('public_site.email'))<li><span class="icon fa fa-envelope"></span>{{ config('public_site.email') }}</li>@endif <li><span class="icon fa fa-sign-in"></span><a href="{{ route('public.sign-in') }}">Sign in to SangoPOS</a></li></ul></div>
             </div></div></div>
         </div></div>
@@ -87,9 +88,9 @@
                     @if(config('public_site.phone'))<li><span class="icon flaticon-phone-call"></span><strong>Phone</strong><a href="tel:{{ preg_replace('/[^+\d]/', '', config('public_site.phone')) }}">{{ config('public_site.phone') }}</a></li>@endif
                     @if(config('public_site.email'))<li><span class="icon flaticon-email-1"></span><strong>E-Mail</strong><a href="mailto:{{ config('public_site.email') }}">{{ config('public_site.email') }}</a></li>@endif
                 </ul></div></div>
-                <div class="footer-column col-lg-6 col-md-6 col-sm-12"><div class="footer-widget contact-widget sango-explore-widget"><h5>Explore SangoPOS</h5><ul class="footer-nav"><li><a href="{{ route('public.about') }}">About</a></li><li><a href="{{ route('public.solutions') }}">Solutions</a></li><li><a href="{{ route('public.contact') }}">Get Started</a></li><li><a href="{{ route('public.sign-in') }}">Sign in</a></li></ul></div></div>
+                <div class="footer-column col-lg-6 col-md-6 col-sm-12"><div class="footer-widget contact-widget sango-explore-widget"><h5>Explore SangoPOS</h5><ul class="footer-nav"><li><a href="{{ route('public.about') }}">About</a></li><li><a href="{{ route('public.solutions') }}">Solutions</a></li><li><a href="{{ route('public.pricing') }}">Pricing</a></li><li><a href="{{ route('public.contact') }}">Get Started</a></li><li><a href="{{ route('public.sign-in') }}">Sign in</a></li></ul></div></div>
             </div></div>
-        </div></div><div class="footer-bottom"><div class="auto-container"><div class="row clearfix"><div class="column col-lg-6 col-md-12 col-sm-12"><div class="copyright">Copyright &copy; SangoPOS {{ date('Y') }}. All Rights Reserved.</div></div><div class="column col-lg-6 col-md-12 col-sm-12"><ul class="footer-nav"><li><a href="{{ route('public.about') }}">About Us</a></li><li><a href="{{ route('public.solutions') }}">Solutions</a></li></ul></div></div></div></div></div>
+        </div></div><div class="footer-bottom"><div class="auto-container"><div class="row clearfix"><div class="column col-lg-6 col-md-12 col-sm-12"><div class="copyright">Copyright &copy; SangoPOS {{ date('Y') }}. All Rights Reserved.</div></div><div class="column col-lg-6 col-md-12 col-sm-12"><ul class="footer-nav"><li><a href="{{ route('public.about') }}">About Us</a></li><li><a href="{{ route('public.solutions') }}">Solutions</a></li><li><a href="{{ route('public.pricing') }}">Pricing</a></li></ul></div></div></div></div></div>
     </footer>
 </div>
 <div class="scroll-to-top scroll-to-target" data-target="html"><span class="fa fa-arrow-up"></span></div>

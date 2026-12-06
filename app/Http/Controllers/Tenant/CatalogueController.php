@@ -64,6 +64,9 @@ class CatalogueController extends Controller
             'selling_price' => ['required', 'numeric', 'min:0'],
             'tax_rate' => ['required', 'numeric', 'min:0', 'max:100'],
             'tax_type' => ['required', 'in:inclusive,exclusive'],
+            'etims_tax_type_code' => ['nullable', 'in:A,B,C,D,E'],
+            'etims_item_class_code' => ['required', 'regex:/^\d{8,10}$/'],
+            'etims_item_type_code' => ['required', 'in:1,2,3'],
             'is_active' => ['nullable', 'boolean'],
         ]);
 
@@ -77,6 +80,9 @@ class CatalogueController extends Controller
             'selling_price' => $validated['selling_price'],
             'tax_rate' => $validated['tax_rate'],
             'tax_type' => $validated['tax_type'],
+            'etims_tax_type_code' => $validated['etims_tax_type_code'] ?? null,
+            'etims_item_class_code' => $validated['etims_item_class_code'],
+            'etims_item_type_code' => $validated['etims_item_type_code'],
             'is_active' => $request->boolean('is_active', true),
         ]);
 
@@ -115,10 +121,14 @@ class CatalogueController extends Controller
             'selling_price' => ['required', 'numeric', 'min:0'],
             'tax_rate' => ['required', 'numeric', 'min:0', 'max:100'],
             'tax_type' => ['required', 'in:inclusive,exclusive'],
+            'etims_tax_type_code' => ['nullable', 'in:A,B,C,D,E'],
+            'etims_item_class_code' => ['required', 'regex:/^\d{8,10}$/'],
+            'etims_item_type_code' => ['required', 'in:1,2,3'],
             'is_active' => ['nullable', 'boolean'],
         ]);
         $item->update([
             ...$validated,
+            'etims_tax_type_code' => $validated['etims_tax_type_code'] ?? null,
             'is_active' => $request->boolean('is_active'),
         ]);
 

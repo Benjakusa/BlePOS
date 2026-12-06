@@ -8,7 +8,8 @@
         <h1>Compliance & eTIMS Console</h1>
         <div class="muted">KRA eTIMS regulatory certification, shop fiscalization oversight, data protection requests, and legal policy versioning (Annex A, Part 9 & Part 15)</div>
     </div>
-    <div style="display: flex; gap: 8px;">
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <a href="{{ route('platform.etims-settings.index') }}" class="btn">Platform eTIMS Account</a>
         <a href="{{ route('platform.compliance.dpa.index') }}" class="btn">Data Protection (DSAR)</a>
         <a href="{{ route('platform.compliance.legal.index') }}" class="btn secondary">Legal Documents</a>
     </div>
@@ -16,6 +17,9 @@
 
 @if(session('notice'))
     <div class="notice" role="alert">{{ session('notice') }}</div>
+@endif
+@if(session('success'))
+    <div class="notice" role="status">{{ session('success') }}</div>
 @endif
 
 <div style="background: transparent; border-radius: 8px; padding: 18px 22px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; box-shadow: var(--shadow-sm);">
@@ -28,15 +32,22 @@
         </div>
         <div class="muted" style="font-size: 13px; margin-top: 6px;">
             {{ $metrics['etims_status'] === 'CERTIFIED'
-                ? 'All technical and regulatory criteria verified. Real-time fiscal invoice transmissions active.'
-                : 'Platform operates in technical simulation mode. Live KRA production transmission gateway blocked pending official regulatory sign-off (Annex A 8.8). Regulatory placeholder active — pending official KRA clearance.' }}
+                ? 'All internal checks have passed and KRA approval evidence for this SangoPOS product/version has been recorded.'
+                : 'Regulatory placeholder active. This is an internal readiness tracker, not a KRA certification. SangoPOS submits through DigiTax; KRA sandbox vetting and approval evidence for the SangoPOS product/version are not recorded, so production certification remains blocked.' }}
+        </div>
+        <div class="muted" style="font-size:12px;margin-top:8px;">
+            <a href="https://www.kra.go.ke/business/etims-electronic-tax-invoice-management-system/learn-about-etims/etims-system-to-system-integration" target="_blank" rel="noopener noreferrer">KRA system-to-system certification guidance</a>
+            <span aria-hidden="true"> · </span>
+            <a href="https://www.kra.go.ke/images/publications/List-of-Approved-eTIMS-3rd-party-integrators-as-at-26th-January-2026.pdf" target="_blank" rel="noopener noreferrer">KRA approved integrator list (26 Jan 2026)</a>
         </div>
     </div>
     <div style="text-align: right;">
         <span style="font-size: 20px; font-weight: bold;">{{ $metrics['cert_passed'] }} / {{ $metrics['cert_total'] }}</span>
-        <div class="muted" style="font-size: 12px;">Criteria Verified</div>
+        <div class="muted" style="font-size: 12px;">Readiness Checks Passed</div>
     </div>
 </div>
+
+@include('platform.etims-settings._form')
 
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px;">
     <div class="panel" style="padding: 16px;">
@@ -65,7 +76,7 @@
 
 <div class="panel" style="max-width: none; margin-bottom: 24px;">
     <h2 style="font-size: 18px; margin-top: 0;">KRA eTIMS Certification Checklist & Technical Audit</h2>
-    <div class="muted" style="margin-bottom: 14px; font-size: 13px;">Regulatory compliance evaluation against Kenya Revenue Authority (KRA) eTIMS specifications.</div>
+    <div class="muted" style="margin-bottom: 14px; font-size: 13px;">Internal engineering readiness and KRA evidence tracking. A passed internal check does not itself mean KRA has certified the software.</div>
 
     <table cellpadding="10" cellspacing="0" border="1" style="width: 100%; border-collapse: collapse; font-size: 13px;">
         <thead>
@@ -73,7 +84,7 @@
                 <th>Component / Evaluation Item</th>
                 <th>Stage</th>
                 <th>Status</th>
-                <th>KRA Reference</th>
+                <th>Evidence / KRA Reference</th>
                 <th>Technical Details</th>
                 <th>Action</th>
             </tr>
@@ -91,6 +102,7 @@
                     <td><code>{{ $cert->kra_reference ?? 'Pending' }}</code></td>
                     <td>{{ $cert->details }}</td>
                     <td>
+                        @if(auth('platform')->user()->hasPermission('platform.etims.manage'))
                         <details>
                             <summary style="cursor: pointer; color: #16A34A; font-weight: 600;">Update</summary>
                             <form method="POST" action="{{ route('platform.compliance.etims-cert.update', $cert) }}" style="margin-top: 8px; display: flex; flex-direction: column; gap: 6px;">
@@ -101,10 +113,14 @@
                                     <option value="blocked" @selected($cert->status === 'blocked')>Blocked</option>
                                     <option value="failed" @selected($cert->status === 'failed')>Failed</option>
                                 </x-input>
-                                <x-input name="kra_reference" label="KRA Reference" :value="$cert->kra_reference" :compact="true" />
+                                <x-input name="kra_reference" label="Evidence / KRA Reference" :value="$cert->kra_reference" :compact="true" />
+                                <x-input type="textarea" name="details" label="Details / Evidence Summary" :value="$cert->details" :rows="3" :compact="true" />
                                 <button type="submit" class="btn" style="padding: 4px 8px; font-size: 11px;">Save Status</button>
                             </form>
                         </details>
+                        @else
+                            <span class="muted">View only</span>
+                        @endif
                     </td>
                 </tr>
             @endforeach

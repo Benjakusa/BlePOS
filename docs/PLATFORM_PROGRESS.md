@@ -27,7 +27,7 @@ This document provides a summary index into the implementation progress of BlePO
 
 ## 3. Regulatory Integration Notice
 
-- **KRA eTIMS**: Certified sandbox placeholder active (`BLOCKED-ON-CERTIFICATION`). Ready for production keys upon KRA sign-off.
+- **KRA eTIMS**: DigiTax-backed tenant submission adapter exists. KRA sandbox/vetting evidence and approval for the SangoPOS product/version are not recorded; production certification remains `BLOCKED-ON-CERTIFICATION`.
 - **Safaricom M-Pesa**: Sandbox integration placeholder active. Ready for production credentials upon telco onboarding.
 
 ## 4. Master Tracking Records

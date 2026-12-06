@@ -58,7 +58,7 @@ class PlatformTenantController extends Controller
         $authorizer->ensure($request->user('platform'), 'platform.tenants.create');
 
         return view('platform.tenants.create', [
-            'plans' => Plan::query()->where('is_active', true)->orderBy('monthly_price')->get(),
+            'plans' => Plan::query()->where('is_active', true)->where('pricing_model', 'recurring')->orderBy('monthly_price')->get(),
             'industries' => IndustryTemplate::query()->where('is_active', true)->orderBy('name')->get(),
         ]);
     }
