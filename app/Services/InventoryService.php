@@ -271,7 +271,7 @@ class InventoryService
                 ]);
             }
 
-            if (bccomp($balanceAfter, $reservedStr, 4) < 0) {
+            if (bccomp($reservedStr, '0.0000', 4) > 0 && bccomp($balanceAfter, $reservedStr, 4) < 0) {
                 $availableStr = bcsub($balanceBefore, $reservedStr, 4);
                 if (bccomp($availableStr, '0.0000', 4) < 0) {
                     $availableStr = '0.0000';
@@ -493,21 +493,16 @@ class InventoryService
             || str_contains($message, 'could not serialize access');
     }
 
-    /** Reserve tracked stock for a pending POS checkout in a stable product order. */
+    /** Reserve tracked stock (or expanded recipe components) for a pending POS checkout in a stable product order. */
     public function reserveForPendingSale(Sale $sale, array $items, ?User $user = null): void
     {
         $this->runWithDeadlockRetry(function () use ($sale, $items, $user): void {
-            $quantities = [];
+            $shop = Shop::withoutGlobalScopes()->findOrFail($sale->shop_id);
+            $resolver = app(StockConsumptionResolver::class);
+
+            $resolvedInput = [];
             foreach ($items as $item) {
                 $productId = (int) $item['product_id'];
-                $quantity = $this->normalizeDecimal($item['quantity'] ?? '1', 4);
-                $quantities[$productId] = isset($quantities[$productId])
-                    ? bcadd($quantities[$productId], $quantity, 4)
-                    : $quantity;
-            }
-            ksort($quantities, SORT_NUMERIC);
-
-            foreach ($quantities as $productId => $quantity) {
                 $product = Product::withoutGlobalScopes()
                     ->where('tenant_id', $sale->tenant_id)
                     ->findOrFail($productId);
@@ -519,7 +514,25 @@ class InventoryService
                 if (! $isCatalogued || ! $product->is_active) {
                     throw ValidationException::withMessages(['catalogue' => "{$product->name} is not currently available in the Catalogue."]);
                 }
-                if (! $product->track_stock) {
+
+                $resolvedInput[] = [
+                    'product' => $product,
+                    'product_id' => $productId,
+                    'quantity' => $this->normalizeDecimal($item['quantity'] ?? '1', 4),
+                    'unit_id' => isset($item['unit_id']) ? (int) $item['unit_id'] : null,
+                    'manual_consumptions' => is_array($item['manual_consumptions'] ?? null) ? $item['manual_consumptions'] : [],
+                ];
+            }
+
+            $resolvedBatch = $resolver->resolveBatch($shop, $resolvedInput, StockMovementType::RESERVE, validateStock: false);
+
+            foreach ($resolvedBatch['aggregated_totals'] as $requirement) {
+                $productId = (int) $requirement['product_id'];
+                /** @var Product $product */
+                $product = $requirement['product'];
+                $quantity = $requirement['total_base_quantity'];
+
+                if (bccomp($quantity, '0.0000', 4) <= 0) {
                     continue;
                 }
 

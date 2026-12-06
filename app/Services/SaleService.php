@@ -8,6 +8,7 @@ use App\Models\CashierShift;
 use App\Models\CatalogItem;
 use App\Models\MpesaTransaction;
 use App\Models\PharmacyBatch;
+use App\Models\PlatformUser;
 use App\Models\PosHeldOrder;
 use App\Models\Product;
 use App\Models\Register;
@@ -27,8 +28,11 @@ class SaleService
     public function __construct(
         protected InventoryService $inventory,
         protected AccountingService $accounting,
-        protected PharmacyService $pharmacy
-    ) {}
+        protected PharmacyService $pharmacy,
+        protected ?StockConsumptionResolver $consumptionResolver = null,
+    ) {
+        $this->consumptionResolver ??= app(StockConsumptionResolver::class);
+    }
 
     /**
      * Complete a POS sale transaction with items, stock deduction, and payments.
@@ -104,7 +108,7 @@ class SaleService
                 if ($hasMpesa) {
                     abort_unless(
                         $existing !== null
-                        && $verifiedMpesaTransaction?->status === 'confirmed'
+                        && $verifiedMpesaTransaction?->status === MpesaTransaction::STATUS_CONFIRMED
                         && (int) $verifiedMpesaTransaction->sale_id === (int) $existing->id
                         && (int) $verifiedMpesaTransaction->tenant_id === (int) $shop->tenant_id
                         && (int) $verifiedMpesaTransaction->shop_id === (int) $shop->id,
@@ -143,7 +147,7 @@ class SaleService
                     ->values()
                     ->all();
 
-                $lockedProducts = Product::query()
+                $lockedProducts = Product::withoutGlobalScopes()
                     ->where('tenant_id', $shop->tenant_id)
                     ->where('is_active', true)
                     ->whereIn('id', $sortedProductIds)
@@ -152,7 +156,7 @@ class SaleService
                     ->get()
                     ->keyBy('id');
 
-                $lockedCatalogItems = CatalogItem::query()
+                $lockedCatalogItems = CatalogItem::withoutGlobalScopes()
                     ->where('tenant_id', $shop->tenant_id)
                     ->whereIn('product_id', $sortedProductIds)
                     ->where('is_active', true)
@@ -160,6 +164,22 @@ class SaleService
                     ->lockForUpdate()
                     ->get()
                     ->keyBy('product_id');
+
+                $resolverInputs = [];
+                foreach ($items as $lineIndex => $itemData) {
+                    $productId = (int) $itemData['product_id'];
+                    $product = $lockedProducts->get($productId) ?? throw (new \Illuminate\Database\Eloquent\ModelNotFoundException)->setModel(Product::class, [$productId]);
+                    $resolverInputs[$lineIndex] = [
+                        'product' => $product,
+                        'product_id' => $productId,
+                        'quantity' => $this->inventory->normalizeDecimal($itemData['quantity'] ?? '1', 4),
+                        'unit_id' => isset($itemData['unit_id']) ? (int) $itemData['unit_id'] : null,
+                        'manual_consumptions' => is_array($itemData['manual_consumptions'] ?? null) ? $itemData['manual_consumptions'] : [],
+                    ];
+                }
+
+                $resolvedBatch = $this->consumptionResolver->resolveBatch($shop, $resolverInputs, StockMovementType::SALE, validateStock: false);
+                $allowNegativeStock = (bool) ($resolvedBatch['allow_negative_stock'] ?? false);
 
                 $stockDeductions = [];
                 $createdLineMap = [];
@@ -225,19 +245,19 @@ class SaleService
                         $lineTotal = $lineSub;
                     }
 
-                    $movementGroupId = $product->track_stock ? (string) Str::ulid() : null;
-                    $applicableUnitCost = $product->track_stock
-                        ? $this->inventory->getApplicableUnitCost($product, $shop)
-                        : $this->inventory->normalizeDecimal((string) $product->cost_price, 4);
+                    $lineResolution = $resolvedBatch['lines'][$lineIndex];
+                    $movementGroupId = $lineResolution['movement_group_id'];
+                    $recipeVersionId = $lineResolution['recipe_version_id'];
 
                     $saleItem = SaleItem::query()->create([
                         'sale_id' => $sale->id,
                         'product_id' => $product->id,
+                        'recipe_version_id' => $recipeVersionId,
                         'movement_group_id' => $movementGroupId,
                         'product_name' => $product->name,
                         'quantity' => $qtyStr,
-                        'unit_cost' => $this->inventory->roundDecimal($applicableUnitCost, 2),
-                        'cogs_total' => '0.00',
+                        'unit_cost' => $lineResolution['unit_cost'],
+                        'cogs_total' => $lineResolution['cogs_total'],
                         'unit_price' => $unitPrice,
                         'discount_amount' => $itemDiscount,
                         'tax_rate' => $taxRate,
@@ -251,18 +271,23 @@ class SaleService
                             : null,
                     ]);
 
-                    if ($product->track_stock) {
+                    if ($lineResolution['deductions'] !== []) {
                         $createdLineMap[$movementGroupId] = $saleItem;
-                        $stockDeductions[] = [
-                            'product' => $product,
-                            'quantity_delta' => '-'.ltrim($qtyStr, '-'),
-                            'type' => StockMovementType::SALE,
-                            'movement_group_id' => $movementGroupId,
-                            'idempotency_key' => "sale:{$sale->id}:line:{$lineIndex}:{$product->id}",
-                            'reason' => "POS Sale #{$saleNumber}",
-                            'reference_type' => 'Sale',
-                            'reference_id' => (string) $sale->id,
-                        ];
+                        foreach ($lineResolution['deductions'] as $deduction) {
+                            $stockDeductions[] = [
+                                'product' => $deduction['product'],
+                                'quantity_delta' => $deduction['quantity_delta'],
+                                'type' => StockMovementType::SALE,
+                                'movement_group_id' => $movementGroupId,
+                                'idempotency_key' => "sale:{$sale->id}:line:{$lineIndex}:comp:{$deduction['product_id']}",
+                                'unit_id' => $deduction['unit_id'],
+                                'quantity_in_unit' => $deduction['quantity_in_unit'],
+                                'allow_negative_stock' => $allowNegativeStock,
+                                'reason' => "POS Sale #{$saleNumber} ({$product->name})",
+                                'reference_type' => 'Sale',
+                                'reference_id' => (string) $sale->id,
+                            ];
+                        }
                     }
 
                     $subtotal = bcadd($subtotal, $lineSub, 2);
@@ -570,14 +595,17 @@ class SaleService
         $saleId = DB::transaction(function () use ($transactionId, $reason): ?int {
             $transaction = MpesaTransaction::query()->lockForUpdate()->findOrFail($transactionId);
             if (! in_array($transaction->status, [
+                MpesaTransaction::STATUS_PENDING,
                 MpesaTransaction::STATUS_UNKNOWN,
                 MpesaTransaction::STATUS_SUCCEEDED_PENDING_RECEIPT,
-            ], true)) {
+            ], true) || $transaction->manual_review_at !== null) {
                 return null;
             }
 
             $transaction->forceFill([
-                'status' => MpesaTransaction::STATUS_MANUAL_REVIEW,
+                'status' => $transaction->status === MpesaTransaction::STATUS_SUCCEEDED_PENDING_RECEIPT
+                    ? MpesaTransaction::STATUS_MANUAL_REVIEW
+                    : MpesaTransaction::STATUS_UNKNOWN,
                 'manual_review_at' => now(),
                 'result_description' => substr($reason, 0, 5000),
             ])->save();
@@ -597,6 +625,15 @@ class SaleService
             'url' => route('tenant.pos.sales'),
             'kind' => 'payment',
         ]));
+        $message = "Payment status for sale {$sale?->sale_number} is unresolved. Reserved stock remains held; investigate before any retry.";
+        PlatformUser::query()->where('status', 'active')->get()
+            ->filter(fn (PlatformUser $user): bool => $user->hasPermission('platform.billing.subscriptions.manage'))
+            ->each(fn (PlatformUser $user) => $user->notify(new \App\Notifications\WorkspaceAlert([
+                'title' => 'M-Pesa payment requires manual review',
+                'message' => $message,
+                'url' => route('platform.mpesa.refunds.index'),
+                'kind' => 'payment',
+            ])));
         Log::warning('M-Pesa transaction escalated for manual review.', [
             'transaction_id' => $transactionId,
             'sale_id' => $saleId,
@@ -609,7 +646,7 @@ class SaleService
     {
         return DB::transaction(function () use ($transaction): Sale {
             $lockedTransaction = MpesaTransaction::query()->lockForUpdate()->findOrFail($transaction->id);
-            abort_unless($lockedTransaction->status === 'confirmed' && $lockedTransaction->sale_id, 409, 'Confirmed POS M-Pesa transaction is required.');
+            abort_unless($lockedTransaction->status === MpesaTransaction::STATUS_CONFIRMED && $lockedTransaction->sale_id, 409, 'Confirmed POS M-Pesa transaction is required.');
             $sale = Sale::withoutGlobalScopes()->lockForUpdate()->findOrFail($lockedTransaction->sale_id);
             if ($sale->status === 'completed') {
                 $sameSettlement = $sale->payments->contains(fn (SalePayment $payment): bool => $payment->payment_method === 'mpesa'

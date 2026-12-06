@@ -133,7 +133,7 @@ class PosController extends Controller
             ->where('tenant_id', $tenant->id)
             ->where('is_active', true)
             ->when($mode === 'salon', fn ($query) => $query->whereHas('products', fn ($products) => $products
-                ->where('unit_of_measure', 'service')
+                ->where(fn ($q) => $q->where('unit_of_measure', 'service')->orWhere('item_type', 'service'))
                 ->where('track_stock', false)
                 ->where('is_active', true)
                 ->whereHas('catalogItem', fn ($catalog) => $catalog->where('is_active', true))))
@@ -226,6 +226,11 @@ class PosController extends Controller
             'items' => ['required', 'array', 'min:1', 'max:100'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.quantity' => ['required', 'numeric', 'min:0.001'],
+            'items.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
+            'items.*.manual_consumptions' => ['nullable', 'array'],
+            'items.*.manual_consumptions.*.product_id' => ['required_with:items.*.manual_consumptions', 'integer', 'exists:products,id'],
+            'items.*.manual_consumptions.*.quantity' => ['required_with:items.*.manual_consumptions', 'numeric', 'min:0.0001'],
+            'items.*.manual_consumptions.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
             'items.*.batch_id' => ['nullable', 'integer'],
             'items.*.prescription_id' => ['nullable', 'integer'],
             'items.*.pharmacist_user_id' => ['nullable', 'integer'],
@@ -310,6 +315,13 @@ class PosController extends Controller
                 ->first();
             $catalogItem = $product->catalogItem;
 
+            $availableQty = null;
+            if ($product->consumptionPolicyEnum() === \App\Enums\ConsumptionPolicy::RECIPE) {
+                $availableQty = app(\App\Services\RecipeService::class)->calculateAvailableServings($product, $shop)['available_servings'];
+            } elseif ($product->track_stock) {
+                $availableQty = max(0, (float) ($stock?->quantity ?? 0) - (float) ($stock?->reserved_quantity ?? 0));
+            }
+
             $items[] = [
                 'id' => $product->id,
                 'name' => $product->name,
@@ -318,8 +330,10 @@ class PosController extends Controller
                 'tax_rate' => $catalogItem?->tax_rate ?? $product->tax_rate,
                 'tax_type' => $catalogItem?->tax_type ?? $product->tax_type,
                 'unit_of_measure' => $product->unit_of_measure,
+                'item_type' => $product->item_type,
+                'consumption_policy' => $product->consumption_policy,
                 'track_stock' => (bool) $product->track_stock,
-                'available_quantity' => $product->track_stock ? max(0, (float) ($stock?->quantity ?? 0) - (float) ($stock?->reserved_quantity ?? 0)) : null,
+                'available_quantity' => $availableQty,
                 'requires_prescription' => (bool) ($product->metadata['requires_prescription'] ?? false),
                 'is_controlled_substance' => (bool) ($product->metadata['is_controlled_substance'] ?? false),
                 'category_name' => $catalogItem?->category?->name ?? 'General',
@@ -382,6 +396,11 @@ class PosController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.quantity' => ['required', 'numeric', 'min:0.001'],
+            'items.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
+            'items.*.manual_consumptions' => ['nullable', 'array'],
+            'items.*.manual_consumptions.*.product_id' => ['required_with:items.*.manual_consumptions', 'integer', 'exists:products,id'],
+            'items.*.manual_consumptions.*.quantity' => ['required_with:items.*.manual_consumptions', 'numeric', 'min:0.0001'],
+            'items.*.manual_consumptions.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
             'items.*.batch_id' => ['nullable', 'integer'],
             'items.*.prescription_id' => ['nullable', 'integer'],
             'items.*.pharmacist_user_id' => ['nullable', 'integer'],
@@ -1013,6 +1032,11 @@ class PosController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.quantity' => ['required', 'numeric', 'min:0.001'],
+            'items.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
+            'items.*.manual_consumptions' => ['nullable', 'array'],
+            'items.*.manual_consumptions.*.product_id' => ['required_with:items.*.manual_consumptions', 'integer', 'exists:products,id'],
+            'items.*.manual_consumptions.*.quantity' => ['required_with:items.*.manual_consumptions', 'numeric', 'min:0.0001'],
+            'items.*.manual_consumptions.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
             'items.*.batch_id' => ['nullable', 'integer'],
             'items.*.prescription_id' => ['nullable', 'integer'],
             'items.*.pharmacist_user_id' => ['nullable', 'integer'],
@@ -1057,16 +1081,30 @@ class PosController extends Controller
 
             return $pendingSale;
         });
-        $existingPendingAttempt = MpesaTransaction::query()->where('sale_id', $sale->id)->where('status', 'pending')->first();
-        if ($existingPendingAttempt) {
+        $existingAttempt = MpesaTransaction::query()
+            ->where('sale_id', $sale->id)
+            ->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)
+            ->latest('id')
+            ->first();
+        if ($existingAttempt?->status === MpesaTransaction::STATUS_PENDING) {
             return response()->json([
                 'success' => true,
                 'status' => 'initiated',
-                'transaction_id' => $existingPendingAttempt->id,
+                'transaction_id' => $existingAttempt->id,
                 'sale_id' => $sale->id,
                 'total_amount' => $sale->grand_total,
                 'customer_message' => 'An M-Pesa prompt is already active for this order.',
             ], 202);
+        }
+        if ($existingAttempt) {
+            return response()->json([
+                'success' => false,
+                'status' => $existingAttempt->status,
+                'transaction_id' => $existingAttempt->id,
+                'sale_id' => $sale->id,
+                'total_amount' => $sale->grand_total,
+                'customer_message' => 'This checkout is still being reconciled. Do not send another M-Pesa prompt yet.',
+            ], 409);
         }
 
         try {
@@ -1080,19 +1118,20 @@ class PosController extends Controller
                 saleId: $sale->id,
             );
         } catch (\Throwable $exception) {
-            $hasPendingAttempt = MpesaTransaction::query()->where('sale_id', $sale->id)->where('status', 'pending')->exists();
-            if (! $hasPendingAttempt) {
+            $hasBlockingAttempt = MpesaTransaction::query()->where('sale_id', $sale->id)
+                ->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)->exists();
+            if (! $hasBlockingAttempt) {
                 $this->saleService->releasePendingMpesaStock($sale);
                 $this->restoreHeldOrderAfterFailedPayment($heldOrder);
             }
-            if ($hasPendingAttempt) {
-                return response()->json(['success' => false, 'customer_message' => 'An M-Pesa prompt is already active for this checkout. Check its status before retrying.'], 409);
+            if ($hasBlockingAttempt) {
+                return response()->json(['success' => false, 'status' => 'unknown', 'customer_message' => 'An M-Pesa attempt is still being checked. Do not retry yet.'], 409);
             }
 
             return response()->json(['success' => false, 'customer_message' => 'M-Pesa request could not be started. You may retry this checkout.'], 422);
         }
 
-        if ($result['status'] !== 'initiated') {
+        if ($result['status'] === 'failed') {
             $this->saleService->releasePendingMpesaStock($sale);
             $this->restoreHeldOrderAfterFailedPayment($heldOrder);
         }
@@ -1101,7 +1140,7 @@ class PosController extends Controller
             'success' => $result['status'] === 'initiated',
             'sale_id' => $sale->id,
             'total_amount' => $sale->grand_total,
-        ], $result['status'] === 'initiated' ? 202 : 422);
+        ], in_array($result['status'], ['initiated', 'unknown'], true) ? 202 : 422);
     }
 
     private function restoreHeldOrderAfterFailedPayment(?PosHeldOrder $heldOrder): void
@@ -1141,6 +1180,8 @@ class PosController extends Controller
             'transaction_status' => $transaction->status,
             'sale_status' => $sale->status,
             'receipt_url' => $sale->status === 'completed' ? route('tenant.pos.receipt', $sale) : null,
+            'retry_allowed' => $transaction->status === MpesaTransaction::STATUS_FAILED,
+            'result_description' => $transaction->result_description,
         ]);
     }
 

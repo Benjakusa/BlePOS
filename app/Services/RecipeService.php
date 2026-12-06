@@ -312,9 +312,16 @@ class RecipeService
             return null;
         }
 
+        $eagerLoads = [
+            'lines' => fn ($q) => $q->withoutGlobalScopes()->where('tenant_id', $product->tenant_id)->orderBy('sort_order')->orderBy('id'),
+            'lines.componentProduct' => fn ($q) => $q->withoutGlobalScopes()->where('tenant_id', $product->tenant_id),
+            'lines.componentProduct.baseUnit',
+            'lines.unit',
+        ];
+
         if ($targetRecipe->active_version_id) {
             $active = RecipeVersion::withoutGlobalScopes()
-                ->with(['lines.componentProduct.baseUnit', 'lines.unit'])
+                ->with($eagerLoads)
                 ->find($targetRecipe->active_version_id);
 
             if ($active && $active->status === 'active') {
@@ -325,7 +332,7 @@ class RecipeService
         $now = $at ?? now();
 
         return RecipeVersion::withoutGlobalScopes()
-            ->with(['lines.componentProduct.baseUnit', 'lines.unit'])
+            ->with($eagerLoads)
             ->where('recipe_id', $targetRecipe->id)
             ->where('status', 'active')
             ->where(function ($q) use ($now): void {
@@ -364,7 +371,16 @@ class RecipeService
         ?Shop $shop = null,
         bool $includeOptional = true,
     ): array {
-        $version->loadMissing(['recipe.product.catalogItem', 'lines.componentProduct.baseUnit', 'lines.unit']);
+        $tenantId = (int) $version->tenant_id;
+        $version->loadMissing([
+            'recipe' => fn ($q) => $q->withoutGlobalScopes()->where('tenant_id', $tenantId),
+            'recipe.product' => fn ($q) => $q->withoutGlobalScopes()->where('tenant_id', $tenantId),
+            'recipe.product.catalogItem' => fn ($q) => $q->withoutGlobalScopes()->where('tenant_id', $tenantId),
+            'lines' => fn ($q) => $q->withoutGlobalScopes()->where('tenant_id', $tenantId)->orderBy('sort_order')->orderBy('id'),
+            'lines.componentProduct' => fn ($q) => $q->withoutGlobalScopes()->where('tenant_id', $tenantId),
+            'lines.componentProduct.baseUnit',
+            'lines.unit',
+        ]);
 
         $requestedQty = $this->inventory->normalizeDecimal($requestedOutputQty, 4);
         if (bccomp($requestedQty, '0.0000', 4) <= 0) {
@@ -381,7 +397,6 @@ class RecipeService
         }
 
         $scaleFactor = bcdiv($requestedQty, $outputYield, 8);
-        $tenantId = (int) $version->tenant_id;
 
         $lineBreakdowns = [];
         $aggregated = [];

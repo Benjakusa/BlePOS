@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Tenant;
 
+use App\Enums\ConsumptionPolicy;
 use App\Http\Controllers\Controller;
 use App\Models\InventoryStock;
 use App\Models\Product;
 use App\Models\Shop;
+use App\Services\RecipeService;
 use App\Services\ShopContext;
 use App\Services\TenantContext;
 use Illuminate\Http\JsonResponse;
@@ -13,6 +15,9 @@ use Illuminate\Http\Request;
 
 class ProductLookupController extends Controller
 {
+    public function __construct(
+        private readonly RecipeService $recipes,
+    ) {}
     public function lookup(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -41,13 +46,14 @@ class ProductLookupController extends Controller
         abort_if($salonServices && ! in_array($tenant->industry, ['salon', 'beauty-salon', 'spa'], true), 403, 'Salon service lookup is only available to salon businesses.');
 
         $products = Product::query()
-            ->with(['catalogItem.category'])
+            ->with(['catalogItem.category', 'baseUnit'])
             ->addSelect(['available_quantity' => $availableStock])
             ->where('is_active', true)
-            ->when($salonServices, fn ($query) => $query->where('unit_of_measure', 'service')->where('track_stock', false))
+            ->when($salonServices, fn ($query) => $query->where(fn ($q) => $q->where('unit_of_measure', 'service')->orWhere('item_type', 'service'))->where('track_stock', false))
             ->whereHas('catalogItem', fn ($catalog) => $catalog->where('is_active', true))
             ->where(function ($available) use ($shop): void {
                 $available->where('track_stock', false)
+                    ->orWhereIn('consumption_policy', [ConsumptionPolicy::RECIPE->value, ConsumptionPolicy::NONE->value, ConsumptionPolicy::MANUAL->value])
                     ->orWhere(function ($tracked) use ($shop): void {
                         $tracked->where('track_stock', true)
                             ->whereHas('stocks', function ($stock) use ($shop): void {
@@ -65,22 +71,39 @@ class ProductLookupController extends Controller
             ->limit(40)
             ->get();
 
-        $format = fn (Product $product): array => [
-            'id' => $product->id,
-            'name' => $product->name,
-            'sku' => $product->sku,
-            'barcode' => $product->barcode,
-            'selling_price' => $product->catalogItem->selling_price,
-            'tax_rate' => $product->catalogItem->tax_rate,
-            'tax_type' => $product->catalogItem->tax_type,
-            'unit_of_measure' => $product->unit_of_measure,
-            'track_stock' => $product->track_stock,
-            'available_quantity' => $product->track_stock ? (float) $product->available_quantity : null,
-            'requires_prescription' => (bool) ($product->metadata['requires_prescription'] ?? false),
-            'is_controlled_substance' => (bool) ($product->metadata['is_controlled_substance'] ?? false),
-            'category_name' => $product->catalogItem->category?->name ?? 'General',
-            'image_url' => $product->imageUrl(),
-        ];
+        $format = function (Product $product) use ($shop): array {
+            $policy = $product->consumptionPolicyEnum();
+            $availableQuantity = null;
+            $limitingIngredient = null;
+
+            if ($policy === ConsumptionPolicy::RECIPE && $shop) {
+                $availability = $this->recipes->calculateAvailableServings($product, $shop);
+                $availableQuantity = $availability['available_servings'];
+                $limitingIngredient = $availability['limiting_ingredient'];
+            } elseif ($policy === ConsumptionPolicy::OWN_STOCK && $product->track_stock) {
+                $availableQuantity = (float) $product->available_quantity;
+            }
+
+            return [
+                'id' => $product->id,
+                'name' => $product->name,
+                'sku' => $product->sku,
+                'barcode' => $product->barcode,
+                'selling_price' => $product->catalogItem->selling_price,
+                'tax_rate' => $product->catalogItem->tax_rate,
+                'tax_type' => $product->catalogItem->tax_type,
+                'unit_of_measure' => $product->baseUnit?->code ?? $product->unit_of_measure,
+                'item_type' => $product->item_type,
+                'consumption_policy' => $policy->value,
+                'track_stock' => $product->track_stock,
+                'available_quantity' => $availableQuantity,
+                'limiting_ingredient' => $limitingIngredient,
+                'requires_prescription' => (bool) ($product->metadata['requires_prescription'] ?? false),
+                'is_controlled_substance' => (bool) ($product->metadata['is_controlled_substance'] ?? false),
+                'category_name' => $product->catalogItem->category?->name ?? 'General',
+                'image_url' => $product->imageUrl(),
+            ];
+        };
 
         if ($request->has('barcode') && ! $request->has('q')) {
             $product = $products->first(fn (Product $item) => $item->barcode === $request->string('barcode')->trim()->value());
