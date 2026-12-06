@@ -30,6 +30,7 @@ class Sale extends Model
             'paid_total' => 'decimal:2',
             'change_due' => 'decimal:2',
             'pending_checkout_data' => 'array',
+            'etims_tax_summary' => 'array',
         ];
     }
 

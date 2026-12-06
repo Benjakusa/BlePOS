@@ -12,7 +12,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('styles')
 </head>
-<body>
+<body @if(request()->routeIs('tenant.pos.checkout') && request('mode', 'retail') === 'retail') class="pos-terminal-layout" @endif>
 
 <div class="app-shell" id="app">
 
@@ -320,6 +320,13 @@
                 <i class="bi bi-phone"></i>
                 <span class="nav-label">M-Pesa Settings</span>
             </a>
+            <a href="{{ route('tenant.settings.etims.edit') }}"
+               class="nav-link {{ request()->routeIs('tenant.settings.etims.*') ? 'active' : '' }}"
+               data-tooltip="KRA eTIMS & DigiTax"
+               aria-label="KRA eTIMS and DigiTax settings">
+                <i class="bi bi-receipt-cutoff"></i>
+                <span class="nav-label">KRA eTIMS &amp; DigiTax</span>
+            </a>
             <a href="{{ route('tenant.subscription.index') }}"
                class="nav-link {{ request()->routeIs('tenant.subscription.*') ? 'active' : '' }}"
                data-tooltip="Subscription & Billing"
@@ -330,6 +337,24 @@
             @endif
 
             {{-- Industry Vertical Modules --}}
+            @if($currentTenant && in_array($currentTenant->industry, ['salon', 'beauty-salon', 'spa']) && auth()->user()->hasPermission('pos.sale.create') && $moduleService->isModuleAccessible($currentTenant, 'salon'))
+            <span class="nav-section">Salon &amp; Spa</span>
+            <a href="{{ route('tenant.pos.checkout', ['mode' => 'salon']) }}"
+               class="nav-link {{ request()->routeIs('tenant.pos.checkout') && request()->query('mode', 'salon') === 'salon' ? 'active' : '' }}"
+               data-tooltip="Charge for Services" aria-label="Charge for Services">
+                <i class="bi bi-scissors"></i>
+                <span class="nav-label">Charge for Services</span>
+            </a>
+            @if(auth()->user()->hasPermission('pos.sales.view'))
+            <a href="{{ route('tenant.pos.sales') }}"
+               class="nav-link {{ request()->routeIs('tenant.pos.sales') ? 'active' : '' }}"
+               data-tooltip="Salon Receipts" aria-label="Salon Receipts">
+                <i class="bi bi-receipt"></i>
+                <span class="nav-label">Receipts &amp; Payments</span>
+            </a>
+            @endif
+            @endif
+
             @if($currentTenant && auth()->user()->hasPermission('gym.view') && $moduleService->isModuleAccessible($currentTenant, 'gym'))
             <span class="nav-section">Gym &amp; Fitness</span>
             <a href="{{ route('tenant.gym.index') }}"

@@ -20,9 +20,12 @@ use App\Models\GymMember;
 use App\Models\GymPayment;
 use App\Models\GymPlan;
 use App\Models\GymSubscription;
+use App\Models\InventoryStock;
 use App\Models\MpesaTransaction;
 use App\Models\Parcel;
 use App\Models\ParcelEvent;
+use App\Models\PosHeldOrder;
+use App\Models\Product;
 use App\Models\Register;
 use App\Models\Sale;
 use App\Models\Shop;
@@ -30,6 +33,10 @@ use App\Services\ModuleService;
 use App\Services\MpesaStkPushService;
 use App\Services\SaleService;
 use App\Services\TenantContext;
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Writer;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -85,6 +92,10 @@ class PosController extends Controller
             $availableModes['garage'] = ['label' => 'Auto Garage Service', 'icon' => 'bi-tools'];
         }
 
+        if ($this->moduleService->isModuleAccessible($tenant, 'salon')) {
+            $availableModes['salon'] = ['label' => 'Salon Services', 'icon' => 'bi-scissors'];
+        }
+
         // Retail checkout mode (standard POS catalog sale)
         // Available for general retail/wholesale/hospitality or tenants with product sales enabled
         if (empty($availableModes) || $this->moduleService->isModuleAccessible($tenant, 'mod-products') || in_array($tenant->industry, ['retail', 'wholesale', 'restaurant', 'hotel', 'pharmacy', 'agrovet', 'printing-branding', 'general'], true)) {
@@ -96,6 +107,7 @@ class PosController extends Controller
             'gym-fitness' => 'gym',
             'car-hire-fleet' => 'fleet',
             'auto-garage' => 'garage',
+            'salon', 'beauty-salon', 'spa' => 'salon',
             default => array_key_first($availableModes) ?? 'retail',
         };
 
@@ -120,6 +132,11 @@ class PosController extends Controller
         $categories = Category::query()
             ->where('tenant_id', $tenant->id)
             ->where('is_active', true)
+            ->when($mode === 'salon', fn ($query) => $query->whereHas('products', fn ($products) => $products
+                ->where('unit_of_measure', 'service')
+                ->where('track_stock', false)
+                ->where('is_active', true)
+                ->whereHas('catalogItem', fn ($catalog) => $catalog->where('is_active', true))))
             ->orderBy('name')
             ->get();
 
@@ -160,6 +177,190 @@ class PosController extends Controller
         ]);
     }
 
+    public function heldOrders(Request $request): JsonResponse
+    {
+        $tenant = TenantContext::getTenant();
+        abort_if($tenant === null, 403);
+        abort_unless($request->user()?->hasPermission('pos.sale.create'), 403);
+
+        $shift = CashierShift::query()->where('user_id', $request->user()->id)->where('status', 'open')->latest()->firstOrFail();
+        $shop = Shop::query()->findOrFail($shift->shop_id);
+        abort_unless((int) $shop->tenant_id === (int) $tenant->id && $request->user()->canAccessShop($shop), 403);
+
+        $orders = PosHeldOrder::query()
+            ->with('user:id,name')
+            ->where('tenant_id', $tenant->id)
+            ->where('shop_id', $shop->id)
+            ->whereIn('status', ['held', 'payment_pending'])
+            ->latest('updated_at')
+            ->limit(100)
+            ->get();
+
+        return response()->json([
+            'orders' => $orders->map(fn (PosHeldOrder $order): array => [
+                'id' => $order->id,
+                'order_number' => $order->order_number,
+                'item_count' => count($order->items ?? []),
+                'quantity_count' => collect($order->items ?? [])->sum(fn (array $item): float => (float) ($item['quantity'] ?? 0)),
+                'table_name' => $order->diningTable?->name,
+                'cashier_name' => $order->user?->name,
+                'updated_at' => $order->updated_at?->toIso8601String(),
+                'status' => $order->status,
+                'can_resume' => $order->status === 'held',
+            ]),
+        ]);
+    }
+
+    public function storeHeldOrder(Request $request): JsonResponse
+    {
+        $tenant = TenantContext::getTenant();
+        abort_if($tenant === null, 403);
+        abort_unless($request->user()?->hasPermission('pos.sale.create'), 403);
+
+        $validated = $request->validate([
+            'held_order_id' => ['nullable', 'integer'],
+            'shift_id' => ['required', 'integer', 'exists:cashier_shifts,id'],
+            'shop_id' => ['required', 'integer', 'exists:shops,id'],
+            'register_id' => ['required', 'integer', 'exists:registers,id'],
+            'dining_table_id' => ['nullable', 'integer', 'exists:dining_tables,id'],
+            'items' => ['required', 'array', 'min:1', 'max:100'],
+            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
+            'items.*.quantity' => ['required', 'numeric', 'min:0.001'],
+            'items.*.batch_id' => ['nullable', 'integer'],
+            'items.*.prescription_id' => ['nullable', 'integer'],
+            'items.*.pharmacist_user_id' => ['nullable', 'integer'],
+            'items.*.discount' => ['nullable', 'numeric', 'min:0'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $shift = CashierShift::query()->findOrFail($validated['shift_id']);
+        abort_unless((int) $shift->tenant_id === (int) $tenant->id, 404);
+        abort_unless($shift->status === 'open' && (int) $shift->user_id === (int) $request->user()->id, 403);
+        $shop = Shop::query()->findOrFail($validated['shop_id']);
+        abort_unless((int) $shop->tenant_id === (int) $tenant->id && (int) $shift->shop_id === (int) $shop->id, 403);
+        abort_unless($request->user()->canAccessShop($shop), 403);
+        $register = Register::query()->findOrFail($validated['register_id']);
+        abort_unless((int) $register->shop_id === (int) $shop->id, 422, 'Register does not belong to this shop.');
+
+        if (! empty($validated['dining_table_id'])) {
+            $table = DiningTable::query()->findOrFail($validated['dining_table_id']);
+            abort_unless((int) $table->tenant_id === (int) $tenant->id && (int) $table->shop_id === (int) $shop->id, 422, 'Dining table does not belong to this shop.');
+        }
+
+        $productIds = collect($validated['items'])->pluck('product_id')->unique();
+        $products = Product::query()->where('tenant_id', $tenant->id)->whereIn('id', $productIds)->get();
+        abort_unless($products->count() === $productIds->count(), 422, 'One or more products do not belong to this business.');
+
+        $items = collect($validated['items'])->map(fn (array $item): array => array_filter([
+            'product_id' => (int) $item['product_id'],
+            'quantity' => (float) $item['quantity'],
+            'batch_id' => isset($item['batch_id']) ? (int) $item['batch_id'] : null,
+            'prescription_id' => isset($item['prescription_id']) ? (int) $item['prescription_id'] : null,
+            'pharmacist_user_id' => isset($item['pharmacist_user_id']) ? (int) $item['pharmacist_user_id'] : null,
+            'discount' => isset($item['discount']) ? (float) $item['discount'] : null,
+        ], fn ($value): bool => $value !== null))->values()->all();
+
+        $heldOrder = DB::transaction(function () use ($validated, $tenant, $shop, $register, $shift, $request, $items): PosHeldOrder {
+            if (! empty($validated['held_order_id'])) {
+                $order = PosHeldOrder::query()->lockForUpdate()->findOrFail($validated['held_order_id']);
+                abort_unless((int) $order->tenant_id === (int) $tenant->id && (int) $order->shop_id === (int) $shop->id, 404);
+                abort_unless($order->status === 'held', 409, 'This order is no longer uncompleted. Refresh the order list.');
+            } else {
+                $order = new PosHeldOrder;
+                $order->tenant_id = $tenant->id;
+                $order->shop_id = $shop->id;
+                $order->order_number = 'HOLD-'.$tenant->id.'-'.now()->format('ymd').'-'.strtoupper(Str::random(6));
+            }
+
+            $order->register_id = $register->id;
+            $order->cashier_shift_id = $shift->id;
+            $order->user_id = $request->user()->id;
+            $order->dining_table_id = $validated['dining_table_id'] ?? null;
+            $order->items = $items;
+            $order->notes = $validated['notes'] ?? null;
+            $order->status = 'held';
+            $order->save();
+
+            return $order;
+        });
+
+        return response()->json([
+            'success' => true,
+            'order_id' => $heldOrder->id,
+            'order_number' => $heldOrder->order_number,
+        ]);
+    }
+
+    public function showHeldOrder(Request $request, PosHeldOrder $heldOrder): JsonResponse
+    {
+        $tenant = TenantContext::getTenant();
+        abort_if($tenant === null, 403);
+        abort_unless($request->user()?->hasPermission('pos.sale.create'), 403);
+        abort_unless((int) $heldOrder->tenant_id === (int) $tenant->id && $heldOrder->status === 'held', 404);
+        $shop = Shop::query()->findOrFail($heldOrder->shop_id);
+        abort_unless($request->user()->canAccessShop($shop), 403);
+
+        $items = [];
+        foreach ($heldOrder->items ?? [] as $savedItem) {
+            $product = Product::query()->with('catalogItem.category')->where('tenant_id', $tenant->id)->findOrFail($savedItem['product_id']);
+            $stock = InventoryStock::withoutGlobalScopes()
+                ->where('tenant_id', $tenant->id)
+                ->where('shop_id', $shop->id)
+                ->where('product_id', $product->id)
+                ->first();
+            $catalogItem = $product->catalogItem;
+
+            $items[] = [
+                'id' => $product->id,
+                'name' => $product->name,
+                'sku' => $product->sku,
+                'selling_price' => $catalogItem?->selling_price ?? $product->selling_price,
+                'tax_rate' => $catalogItem?->tax_rate ?? $product->tax_rate,
+                'tax_type' => $catalogItem?->tax_type ?? $product->tax_type,
+                'unit_of_measure' => $product->unit_of_measure,
+                'track_stock' => (bool) $product->track_stock,
+                'available_quantity' => $product->track_stock ? max(0, (float) ($stock?->quantity ?? 0) - (float) ($stock?->reserved_quantity ?? 0)) : null,
+                'requires_prescription' => (bool) ($product->metadata['requires_prescription'] ?? false),
+                'is_controlled_substance' => (bool) ($product->metadata['is_controlled_substance'] ?? false),
+                'category_name' => $catalogItem?->category?->name ?? 'General',
+                'image_url' => $product->imageUrl(),
+                'qty' => (float) $savedItem['quantity'],
+                'batch_id' => $savedItem['batch_id'] ?? null,
+                'prescription_id' => $savedItem['prescription_id'] ?? null,
+                'pharmacist_user_id' => $savedItem['pharmacist_user_id'] ?? null,
+                'discount' => $savedItem['discount'] ?? 0,
+            ];
+        }
+
+        return response()->json([
+            'order' => [
+                'id' => $heldOrder->id,
+                'order_number' => $heldOrder->order_number,
+                'register_id' => $heldOrder->register_id,
+                'dining_table_id' => $heldOrder->dining_table_id,
+                'items' => $items,
+            ],
+        ]);
+    }
+
+    public function cancelHeldOrder(Request $request, PosHeldOrder $heldOrder): JsonResponse
+    {
+        $tenant = TenantContext::getTenant();
+        abort_if($tenant === null, 403);
+        abort_unless($request->user()?->hasPermission('pos.sale.create'), 403);
+        abort_unless((int) $heldOrder->tenant_id === (int) $tenant->id && $heldOrder->status === 'held', 404);
+        $shop = Shop::query()->findOrFail($heldOrder->shop_id);
+        abort_unless($request->user()->canAccessShop($shop), 403);
+
+        DB::transaction(function () use ($heldOrder): void {
+            $order = PosHeldOrder::query()->lockForUpdate()->findOrFail($heldOrder->id);
+            abort_unless($order->status === 'held', 409, 'This order is no longer uncompleted.');
+            $order->update(['status' => 'cancelled']);
+        });
+
+        return response()->json(['success' => true]);
+    }
+
     /**
      * Process a completed sale. Accepts JSON payload from the POS screen.
      */
@@ -172,6 +373,7 @@ class PosController extends Controller
         abort_if($idempotencyKey === '' || strlen($idempotencyKey) > 100, 422, 'A valid Idempotency-Key header is required.');
 
         $validated = $request->validate([
+            'held_order_id' => ['nullable', 'integer', 'exists:pos_held_orders,id'],
             'shift_id' => ['required', 'integer', 'exists:cashier_shifts,id'],
             'register_id' => ['nullable', 'integer', 'exists:registers,id'],
             'dining_table_id' => ['nullable', 'integer', 'exists:dining_tables,id'],
@@ -213,7 +415,7 @@ class PosController extends Controller
         abort_if(collect($validated['payments'])->contains(fn ($payment) => $payment['method'] === 'credit')
             && ! $request->user()->hasPermission('pos.sale.credit'), 403, 'Credit sale permission required.');
 
-        $sale = $this->saleService->createSale(
+        $createSale = fn (): Sale => $this->saleService->createSale(
             shop: $shop,
             register: $register,
             shift: $shift,
@@ -224,6 +426,25 @@ class PosController extends Controller
             notes: $validated['notes'] ?? null,
             idempotencyKey: $idempotencyKey
         );
+
+        if (! empty($validated['held_order_id'])) {
+            $sale = DB::transaction(function () use ($validated, $tenant, $shop, $createSale): Sale {
+                $heldOrder = PosHeldOrder::query()->lockForUpdate()->findOrFail($validated['held_order_id']);
+                abort_unless((int) $heldOrder->tenant_id === (int) $tenant->id && (int) $heldOrder->shop_id === (int) $shop->id, 404);
+                abort_unless($heldOrder->status === 'held', 409, 'This order has already been completed or cancelled.');
+
+                $sale = $createSale();
+                $heldOrder->update([
+                    'status' => 'completed',
+                    'completed_sale_id' => $sale->id,
+                    'completed_at' => now(),
+                ]);
+
+                return $sale;
+            });
+        } else {
+            $sale = $createSale();
+        }
 
         return response()->json([
             'success' => true,
@@ -783,6 +1004,7 @@ class PosController extends Controller
         abort_if($idempotencyKey === '' || strlen($idempotencyKey) > 100, 422, 'A valid Idempotency-Key header is required.');
 
         $validated = $request->validate([
+            'held_order_id' => ['nullable', 'integer', 'exists:pos_held_orders,id'],
             'shift_id' => ['required', 'integer', 'exists:cashier_shifts,id'],
             'shop_id' => ['required', 'integer', 'exists:shops,id'],
             'register_id' => ['required', 'integer', 'exists:registers,id'],
@@ -809,17 +1031,43 @@ class PosController extends Controller
         $register = Register::query()->findOrFail($validated['register_id']);
         abort_unless((int) $register->shop_id === (int) $shop->id, 422, 'Register does not belong to this shop.');
 
-        $sale = $this->saleService->createPendingMpesaSale(
-            shop: $shop,
-            register: $register,
-            user: $request->user(),
-            items: $validated['items'],
-            shift: $shift,
-            notes: $validated['notes'] ?? null,
-            diningTableId: $validated['dining_table_id'] ?? null,
-            idempotencyKey: $idempotencyKey,
-        );
-        abort_if(MpesaTransaction::query()->where('sale_id', $sale->id)->where('status', 'pending')->exists(), 409, 'An STK request is already pending for this checkout.');
+        $heldOrder = null;
+        if (! empty($validated['held_order_id'])) {
+            $heldOrder = PosHeldOrder::query()->lockForUpdate()->findOrFail($validated['held_order_id']);
+            abort_unless((int) $heldOrder->tenant_id === (int) $tenant->id && (int) $heldOrder->shop_id === (int) $shop->id, 404);
+            abort_unless($heldOrder->status === 'held', 409, 'This order is already linked to a payment attempt or has been completed.');
+        }
+
+        $sale = DB::transaction(function () use ($shop, $register, $request, $validated, $shift, $idempotencyKey, $heldOrder): Sale {
+            $pendingSale = $this->saleService->createPendingMpesaSale(
+                shop: $shop,
+                register: $register,
+                user: $request->user(),
+                items: $validated['items'],
+                shift: $shift,
+                notes: $validated['notes'] ?? null,
+                diningTableId: $validated['dining_table_id'] ?? null,
+                idempotencyKey: $idempotencyKey,
+            );
+            if ($heldOrder) {
+                $order = PosHeldOrder::query()->lockForUpdate()->findOrFail($heldOrder->id);
+                abort_unless($order->status === 'held', 409, 'This order has already been linked to a payment attempt.');
+                $order->update(['status' => 'payment_pending', 'pending_sale_id' => $pendingSale->id]);
+            }
+
+            return $pendingSale;
+        });
+        $existingPendingAttempt = MpesaTransaction::query()->where('sale_id', $sale->id)->where('status', 'pending')->first();
+        if ($existingPendingAttempt) {
+            return response()->json([
+                'success' => true,
+                'status' => 'initiated',
+                'transaction_id' => $existingPendingAttempt->id,
+                'sale_id' => $sale->id,
+                'total_amount' => $sale->grand_total,
+                'customer_message' => 'An M-Pesa prompt is already active for this order.',
+            ], 202);
+        }
 
         try {
             $result = $stkPush->initiate(
@@ -835,6 +1083,7 @@ class PosController extends Controller
             $hasPendingAttempt = MpesaTransaction::query()->where('sale_id', $sale->id)->where('status', 'pending')->exists();
             if (! $hasPendingAttempt) {
                 $this->saleService->releasePendingMpesaStock($sale);
+                $this->restoreHeldOrderAfterFailedPayment($heldOrder);
             }
             if ($hasPendingAttempt) {
                 return response()->json(['success' => false, 'customer_message' => 'An M-Pesa prompt is already active for this checkout. Check its status before retrying.'], 409);
@@ -845,6 +1094,7 @@ class PosController extends Controller
 
         if ($result['status'] !== 'initiated') {
             $this->saleService->releasePendingMpesaStock($sale);
+            $this->restoreHeldOrderAfterFailedPayment($heldOrder);
         }
 
         return response()->json($result + [
@@ -852,6 +1102,18 @@ class PosController extends Controller
             'sale_id' => $sale->id,
             'total_amount' => $sale->grand_total,
         ], $result['status'] === 'initiated' ? 202 : 422);
+    }
+
+    private function restoreHeldOrderAfterFailedPayment(?PosHeldOrder $heldOrder): void
+    {
+        if (! $heldOrder) {
+            return;
+        }
+
+        PosHeldOrder::query()->whereKey($heldOrder->id)->where('status', 'payment_pending')->update([
+            'status' => 'held',
+            'pending_sale_id' => null,
+        ]);
     }
 
     public function mpesaStkStatus(Request $request, MpesaTransaction $transaction): JsonResponse
@@ -966,10 +1228,22 @@ class PosController extends Controller
         abort_if((int) $sale->tenant_id !== (int) $tenant->id, 403);
 
         $sale->load(['items.product', 'payments', 'shop', 'register', 'user']);
+        $etimsQrCode = null;
+        $etimsQrUrl = $sale->etims_url ?: $sale->etims_offline_url;
+        if ($etimsQrUrl) {
+            try {
+                $renderer = new ImageRenderer(new RendererStyle(180, 2), new SvgImageBackEnd());
+                $etimsQrCode = 'data:image/svg+xml;base64,'.base64_encode((new Writer($renderer))->writeString($etimsQrUrl));
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+        }
 
         return view('tenant.pos.receipt', [
             'tenant' => $tenant,
             'sale' => $sale,
+            'etimsQrCode' => $etimsQrCode,
+            'etimsQrUrl' => $etimsQrUrl,
         ]);
     }
 

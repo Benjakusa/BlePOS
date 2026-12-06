@@ -6,6 +6,7 @@ use App\Models\MpesaCredential;
 use App\Models\MpesaTransaction;
 use App\Models\PlatformPayment;
 use App\Models\PlatformUser;
+use App\Models\PosHeldOrder;
 use App\Models\Sale;
 use App\Models\UnmatchedMpesaCallback;
 use App\Models\User;
@@ -90,12 +91,16 @@ class MpesaCallbackController extends Controller
                 $otherAttemptPending = $locked->sale_id !== null && MpesaTransaction::query()
                     ->where('sale_id', $locked->sale_id)
                     ->where('id', '!=', $locked->id)
-                    ->where('status', 'pending')
+                    ->whereIn('status', ['pending', 'timed_out'])
                     ->exists();
                 if ($locked->sale_id && ! $otherAttemptPending) {
                     $sale = Sale::withoutGlobalScopes()->find($locked->sale_id);
                     if ($sale) {
                         $sales->releasePendingMpesaStock($sale);
+                        PosHeldOrder::withoutGlobalScopes()
+                            ->where('tenant_id', $locked->tenant_id)
+                            ->where('pending_sale_id', $sale->id)
+                            ->update(['status' => 'held', 'pending_sale_id' => null]);
                     }
                 }
             });

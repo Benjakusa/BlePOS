@@ -10,6 +10,7 @@ use App\Http\Controllers\Platform\PlatformAnnouncementController;
 use App\Http\Controllers\Platform\PlatformApprovalController;
 use App\Http\Controllers\Platform\PlatformAuditController;
 use App\Http\Controllers\Platform\PlatformComplianceController;
+use App\Http\Controllers\Platform\PlatformEtimsSettingsController;
 use App\Http\Controllers\Platform\PlatformDataProtectionController;
 use App\Http\Controllers\Platform\PlatformDunningController;
 use App\Http\Controllers\Platform\PlatformIndustryTemplateController;
@@ -35,6 +36,7 @@ use App\Http\Controllers\Platform\PlatformTenantController;
 use App\Http\Controllers\Platform\PlatformTenantModuleController;
 use App\Http\Controllers\Platform\PlatformUserController;
 use App\Http\Controllers\Platform\StepUpController;
+use App\Http\Controllers\PublicPricingController;
 use App\Http\Controllers\Tenant\Accounting\AccountingReportController;
 use App\Http\Controllers\Tenant\Accounting\ChartOfAccountsController;
 use App\Http\Controllers\Tenant\Accounting\ExpenseController;
@@ -67,6 +69,7 @@ use App\Http\Controllers\Tenant\TenantRoleController;
 use App\Http\Controllers\Tenant\TenantSubscriptionController;
 use App\Http\Controllers\Tenant\TenantSupportCaseController;
 use App\Http\Controllers\Tenant\TenantUserController;
+use App\Http\Controllers\Tenant\EtimsSettingsController;
 use App\Http\Middleware\StartBleposSession;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -80,6 +83,9 @@ Route::view('/', 'welcome')
     ->name('home');
 
 Route::prefix('')->name('public.')->group(function (): void {
+    Route::get('/pricing', [PublicPricingController::class, 'index'])
+        ->withoutMiddleware([StartBleposSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])
+        ->name('pricing');
     Route::view('/about', 'public-site.about')
         ->withoutMiddleware([StartBleposSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])
         ->name('about');
@@ -157,11 +163,20 @@ Route::prefix('platform-console')->name('platform.')->middleware(['platform.head
                     ->middleware('platform.permission:platform.billing.view')->name('refunds.index');
                 Route::post('/refund-review/{transaction}', [PlatformMpesaController::class, 'recordRefundReview'])
                     ->middleware(['platform.permission:platform.billing.subscriptions.manage', 'platform.step-up'])->name('refunds.record');
-                Route::get('/create', [PlatformMpesaController::class, 'create'])->name('create');
-                Route::post('/', [PlatformMpesaController::class, 'store'])->name('store');
-                Route::get('/{credential}/edit', [PlatformMpesaController::class, 'edit'])->name('edit');
-                Route::put('/{credential}', [PlatformMpesaController::class, 'update'])->name('update');
-                Route::delete('/{credential}', [PlatformMpesaController::class, 'destroy'])->name('destroy');
+                Route::get('/create', [PlatformMpesaController::class, 'create'])->middleware('platform.permission:platform.integrations.mpesa.manage')->name('create');
+                Route::post('/', [PlatformMpesaController::class, 'store'])->middleware(['platform.permission:platform.integrations.mpesa.manage', 'platform.step-up'])->name('store');
+                Route::get('/{credential}/edit', [PlatformMpesaController::class, 'edit'])->middleware('platform.permission:platform.integrations.mpesa.manage')->name('edit');
+                Route::put('/{credential}', [PlatformMpesaController::class, 'update'])->middleware(['platform.permission:platform.integrations.mpesa.manage', 'platform.step-up'])->name('update');
+                Route::delete('/{credential}', [PlatformMpesaController::class, 'destroy'])->middleware(['platform.permission:platform.integrations.mpesa.manage', 'platform.step-up'])->name('destroy');
+            });
+
+            Route::prefix('integrations/etims-settings')->name('etims-settings.')->group(function (): void {
+                Route::get('/', [PlatformEtimsSettingsController::class, 'index'])
+                    ->middleware('platform.permission:platform.compliance.view')->name('index');
+                Route::post('/verify', [PlatformEtimsSettingsController::class, 'verify'])
+                    ->middleware(['platform.permission:platform.integrations.etims.manage', 'throttle:10,1'])->name('verify');
+                Route::put('/', [PlatformEtimsSettingsController::class, 'update'])
+                    ->middleware(['platform.permission:platform.integrations.etims.manage', 'platform.step-up'])->name('update');
             });
 
             Route::get('/provisioning', [PlatformProvisioningController::class, 'index'])
@@ -420,7 +435,7 @@ Route::prefix('platform-console')->name('platform.')->middleware(['platform.head
             Route::get('/compliance', [PlatformComplianceController::class, 'index'])
                 ->middleware('platform.permission:platform.compliance.view')->name('compliance.index');
             Route::post('/compliance/etims-certifications/{item}', [PlatformComplianceController::class, 'updateCertification'])
-                ->middleware(['platform.permission:platform.compliance.view', 'platform.step-up'])->name('compliance.etims-cert.update');
+                ->middleware(['platform.permission:platform.etims.manage', 'platform.step-up'])->name('compliance.etims-cert.update');
 
             // Data Protection Requests (DSAR / Kenya DPA 2019)
             Route::get('/compliance/data-protection', [PlatformDataProtectionController::class, 'index'])
@@ -465,7 +480,18 @@ Route::middleware(['web', 'auth'])->prefix('tenant/mfa')->name('tenant.mfa.')->g
 
 Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.resolve', 'tenant.context-required', 'tenant.mfa', 'tenant.isolate', 'shop.isolate', 'tenant.activity'])->group(function (): void {
     Route::get('/', TenantDashboardController::class)->name('dashboard');
-    Route::get('/activity', [TenantActivityController::class, 'index'])->middleware('tenant.permission:users.manage')->name('activity.index');
+    Route::middleware('tenant.permission:users.manage')->prefix('settings/etims')->name('settings.etims.')->group(function (): void {
+        Route::get('/', [EtimsSettingsController::class, 'edit'])->name('edit');
+        Route::put('/', [EtimsSettingsController::class, 'update'])->middleware('tenant.step-up')->name('update');
+        Route::post('/verify', [EtimsSettingsController::class, 'verify'])->middleware('throttle:10,1')->name('verify');
+        Route::post('/disable', [EtimsSettingsController::class, 'disable'])->middleware('tenant.step-up')->name('disable');
+    });
+    Route::middleware('tenant.permission:users.manage')->prefix('activity')->name('activity.')->group(function (): void {
+        Route::get('/', [TenantActivityController::class, 'index'])->name('index');
+        Route::get('/employees/{employee}', [TenantActivityController::class, 'employee'])->whereNumber('employee')->name('employee');
+        Route::get('/employees/{employee}/export/{format}', [TenantActivityController::class, 'exportEmployee'])
+            ->whereNumber('employee')->whereIn('format', ['csv', 'pdf'])->middleware('tenant.step-up')->name('employee.export');
+    });
     Route::get('/notifications', [NotificationCenterController::class, 'index'])->name('notifications.index');
     Route::get('/notifications/poll', [NotificationCenterController::class, 'poll'])->name('notifications.poll');
     Route::post('/notifications/{notification}/read', [NotificationCenterController::class, 'read'])->name('notifications.read');
@@ -538,6 +564,10 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
     // Point of Sale & Checkout
     Route::get('/pos/checkout', [PosController::class, 'checkout'])->middleware('tenant.permission:pos.sale.create')->name('pos.checkout');
     Route::post('/pos/process', [PosController::class, 'processSale'])->middleware('tenant.permission:pos.sale.create')->name('pos.process');
+    Route::get('/pos/held-orders', [PosController::class, 'heldOrders'])->middleware('tenant.permission:pos.sale.create')->name('pos.held-orders.index');
+    Route::post('/pos/held-orders', [PosController::class, 'storeHeldOrder'])->middleware('tenant.permission:pos.sale.create')->name('pos.held-orders.store');
+    Route::get('/pos/held-orders/{heldOrder}', [PosController::class, 'showHeldOrder'])->middleware('tenant.permission:pos.sale.create')->name('pos.held-orders.show');
+    Route::delete('/pos/held-orders/{heldOrder}', [PosController::class, 'cancelHeldOrder'])->middleware('tenant.permission:pos.sale.create')->name('pos.held-orders.cancel');
     Route::post('/pos/mpesa/stk-push', [PosController::class, 'initiateMpesaStkPush'])->middleware(['tenant.permission:pos.sale.create', 'throttle:mpesa-stk'])->name('pos.mpesa.stk-push');
     Route::post('/pos/mpesa/module-stk-push', [PosController::class, 'initiateModuleMpesaStkPush'])->middleware(['tenant.permission:pos.sale.create', 'throttle:mpesa-stk'])->name('pos.mpesa.module-stk-push');
     Route::get('/pos/mpesa/transactions/{transaction}/status', [PosController::class, 'mpesaStkStatus'])->middleware('tenant.permission:pos.sale.create')->name('pos.mpesa.status');

@@ -64,7 +64,10 @@ class PlatformBillingService
         array $items,
         Carbon|string $dueDate,
         string $currency = 'KES',
-        ?string $notes = null
+        ?string $notes = null,
+        ?string $billingCategory = null,
+        Carbon|string|null $periodStart = null,
+        Carbon|string|null $periodEnd = null,
     ): PlatformInvoice {
         if (empty($items)) {
             throw ValidationException::withMessages([
@@ -74,7 +77,10 @@ class PlatformBillingService
 
         $dueDate = is_string($dueDate) ? Carbon::parse($dueDate) : $dueDate;
 
-        return DB::transaction(function () use ($tenant, $subscription, $items, $dueDate, $currency, $notes): PlatformInvoice {
+        $periodStart = $periodStart === null ? now()->startOfMonth() : (is_string($periodStart) ? Carbon::parse($periodStart) : $periodStart);
+        $periodEnd = $periodEnd === null ? now()->endOfMonth() : (is_string($periodEnd) ? Carbon::parse($periodEnd) : $periodEnd);
+
+        return DB::transaction(function () use ($tenant, $subscription, $items, $dueDate, $currency, $notes, $billingCategory, $periodStart, $periodEnd): PlatformInvoice {
             $subtotal = '0.00';
             $processedItems = [];
 
@@ -102,6 +108,7 @@ class PlatformBillingService
             $invoice = PlatformInvoice::query()->create([
                 'tenant_id' => $tenant->id,
                 'subscription_id' => $subscription?->id,
+                'billing_category' => $billingCategory,
                 'invoice_number' => $invoiceNumber,
                 'status' => 'issued',
                 'currency' => $currency,
@@ -111,8 +118,8 @@ class PlatformBillingService
                 'total_amount' => $totalAmount,
                 'amount_paid' => '0.00',
                 'amount_due' => $totalAmount,
-                'period_start' => now()->startOfMonth()->toDateString(),
-                'period_end' => now()->endOfMonth()->toDateString(),
+                'period_start' => $periodStart->toDateString(),
+                'period_end' => $periodEnd->toDateString(),
                 'due_date' => $dueDate->toDateString(),
                 'issued_at' => now(),
                 'etims_status' => 'blocked_on_certification',
@@ -125,6 +132,167 @@ class PlatformBillingService
 
             return $invoice->load('items');
         });
+    }
+
+    /** Create the initial per-branch/per-user perpetual license invoice. */
+    public function purchasePerpetualLicense(Tenant $tenant, Plan $plan, ?string $notes = null): array
+    {
+        return DB::transaction(function () use ($tenant, $plan, $notes): array {
+            Tenant::query()->lockForUpdate()->findOrFail($tenant->id);
+            $plan = Plan::query()->lockForUpdate()->findOrFail($plan->id);
+            abort_unless($plan->is_active && $plan->pricing_model === 'one_off', 422, 'This perpetual license plan is unavailable.');
+
+            $subscription = Subscription::withoutGlobalScopes()
+                ->where('tenant_id', $tenant->id)
+                ->latest('id')
+                ->lockForUpdate()
+                ->first();
+            if ($subscription?->status === 'active' && (int) $subscription->plan_id === (int) $plan->id && $subscription->billing_cycle === 'one_off') {
+                throw ValidationException::withMessages(['plan_id' => 'This tenant already has permanent access on this plan.']);
+            }
+            if ($subscription && PlatformInvoice::query()
+                ->where('subscription_id', $subscription->id)
+                ->whereNotNull('subscription_plan_name')
+                ->whereNotIn('status', ['paid', 'voided', 'cancelled'])
+                ->exists()) {
+                throw ValidationException::withMessages(['plan_id' => 'A subscription plan invoice is already awaiting payment. Pay or cancel it before requesting another plan change.']);
+            }
+
+            $pricing = app(OneOffPlanPricing::class);
+            $counts = $pricing->tenantCounts($tenant);
+            $items = array_merge(
+                $pricing->licenseItems($plan, $counts),
+                $pricing->serviceItems($plan, $counts),
+            );
+            if ($items === [] || bccomp($pricing->total($items), '0.00', 2) <= 0) {
+                throw ValidationException::withMessages(['plan_id' => 'The perpetual license rates do not produce a payable amount for this tenant.']);
+            }
+
+            if (! $subscription) {
+                $subscription = Subscription::create([
+                    'tenant_id' => $tenant->id,
+                    'plan_id' => $plan->id,
+                    'status' => 'awaiting_payment',
+                    'billing_cycle' => 'one_off',
+                    'starts_at' => now(),
+                ]);
+            } else {
+                $subscriptionChanges = [
+                    'pending_plan_id' => $plan->id,
+                    'pending_billing_cycle' => 'one_off',
+                ];
+                if (in_array($subscription->status, ['trial', 'trialing'], true)) {
+                    $subscriptionChanges['status'] = 'awaiting_payment';
+                }
+                $subscription->forceFill($subscriptionChanges)->save();
+            }
+
+            $invoice = $this->generateInvoice(
+                tenant: $tenant,
+                subscription: $subscription,
+                items: $items,
+                dueDate: now()->addDays(7),
+                currency: $plan->currency ?: ($tenant->currency ?? 'KES'),
+                notes: $notes ?? 'Perpetual software license plus first-year hosting and maintenance support. Annual support renews yearly.',
+                billingCategory: 'perpetual_license',
+                periodStart: now()->toDateString(),
+                periodEnd: now()->addYearNoOverflow()->subDay()->toDateString(),
+            );
+            $invoice->forceFill([
+                'subscription_plan_id' => $plan->id,
+                'subscription_plan_name' => $plan->name,
+                'subscription_billing_cycle' => 'one_off',
+            ])->save();
+
+            return [$subscription, $invoice];
+        });
+    }
+
+    /** Issue due annual hosting and maintenance invoices for active perpetual licenses. */
+    public function billDuePerpetualServices(?Carbon $asOf = null): int
+    {
+        $asOf ??= now();
+        $subscriptionIds = Subscription::withoutGlobalScopes()
+            ->where('billing_cycle', 'one_off')
+            ->where('status', 'active')
+            ->whereNotNull('renews_at')
+            ->where('renews_at', '<=', $asOf)
+            ->orderBy('renews_at')
+            ->pluck('id');
+        $created = [];
+
+        foreach ($subscriptionIds as $subscriptionId) {
+            $invoice = DB::transaction(function () use ($subscriptionId, $asOf): ?PlatformInvoice {
+                $subscription = Subscription::withoutGlobalScopes()->lockForUpdate()->find($subscriptionId);
+                if (! $subscription || $subscription->status !== 'active' || $subscription->billing_cycle !== 'one_off' || ! $subscription->renews_at || $subscription->renews_at->gt($asOf)) {
+                    return null;
+                }
+
+                $periodStart = $subscription->renews_at->copy()->startOfDay();
+                $nextPeriodStart = $periodStart->copy()->addYearNoOverflow();
+                $periodEnd = $nextPeriodStart->copy()->subDay();
+                $nextPeriodStart->setTimeFromTimeString($subscription->renews_at->format('H:i:s'));
+                $alreadyInvoiced = PlatformInvoice::query()
+                    ->where('subscription_id', $subscription->id)
+                    ->where('billing_category', 'hosting_maintenance')
+                    ->whereDate('period_start', $periodStart->toDateString())
+                    ->exists();
+
+                $subscription->renews_at = $nextPeriodStart;
+                $subscription->save();
+                if ($alreadyInvoiced) {
+                    return null;
+                }
+
+                $plan = Plan::query()->find($subscription->plan_id);
+                $tenant = Tenant::query()->find($subscription->tenant_id);
+                if (! $plan || ! $tenant || $plan->pricing_model !== 'one_off') {
+                    return null;
+                }
+                $pricing = app(OneOffPlanPricing::class);
+                $items = $pricing->serviceItems($plan, $pricing->tenantCounts($tenant));
+                if ($items === []) {
+                    return null;
+                }
+
+                $invoice = $this->generateInvoice(
+                    tenant: $tenant,
+                    subscription: $subscription,
+                    items: $items,
+                    dueDate: $asOf->copy()->addDays(7),
+                    currency: $plan->currency ?: ($tenant->currency ?? 'KES'),
+                    notes: 'Annual hosting and maintenance support for a perpetual software license.',
+                    billingCategory: 'hosting_maintenance',
+                    periodStart: $periodStart,
+                    periodEnd: $periodEnd,
+                );
+                $invoice->forceFill([
+                    'subscription_plan_id' => $plan->id,
+                    'subscription_plan_name' => $plan->name,
+                    'subscription_billing_cycle' => 'one_off',
+                ])->save();
+
+                return $invoice->load('tenant');
+            });
+
+            if ($invoice) {
+                $created[] = $invoice;
+            }
+        }
+
+        foreach ($created as $invoice) {
+            try {
+                $this->notifications->invoiceIssued($invoice);
+            } catch (\Throwable $exception) {
+                Log::warning('Perpetual license service invoice was created but tenant notification failed.', [
+                    'invoice_id' => $invoice->id,
+                    'tenant_id' => $invoice->tenant_id,
+                    'error_class' => $exception::class,
+                ]);
+            }
+        }
+
+        return count($created);
     }
 
     /**
@@ -264,11 +432,12 @@ class PlatformBillingService
                 'paid_at' => $isPaid ? now() : $invoice->paid_at,
             ]);
 
-            if ($isPaid && $invoice->subscription_id) {
+            if ($isPaid && $invoice->subscription_id && $invoice->billing_category !== 'hosting_maintenance') {
                 $plan = $invoice->subscription_plan_id
                     ? Plan::query()->find($invoice->subscription_plan_id)
                     : null;
-                $planUnavailable = $invoice->subscription_plan_name !== null
+                $planUnavailable = $invoice->billing_category !== 'hosting_maintenance'
+                    && $invoice->subscription_plan_name !== null
                     && (! $plan || ! $plan->is_active);
                 if ($planUnavailable) {
                     $invoice->update([
@@ -285,6 +454,9 @@ class PlatformBillingService
                         }
                         if ($invoice->subscription_billing_cycle !== null) {
                             $changes['billing_cycle'] = $invoice->subscription_billing_cycle;
+                        }
+                        if ($invoice->billing_category === 'perpetual_license') {
+                            $changes['renews_at'] = now()->addYearNoOverflow();
                         }
                         if ($sub->pending_plan_id !== null && (int) $sub->pending_plan_id !== (int) $invoice->subscription_plan_id) {
                             $changes['pending_plan_id'] = $sub->pending_plan_id;
@@ -482,6 +654,9 @@ class PlatformBillingService
 
             // Update subscription state
             $sub = $invoice->subscription;
+            if ($invoice->billing_category === 'hosting_maintenance') {
+                continue;
+            }
             if ($stage === 'suspended') {
                 if ($sub && $sub->status !== 'suspended') {
                     $sub->update(['status' => 'suspended']);

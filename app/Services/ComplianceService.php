@@ -32,9 +32,15 @@ class ComplianceService
         $passedCount = $certifications->where('status', 'passed')->count();
         $totalCount = $certifications->count();
 
-        // Overall status is BLOCKED-ON-CERTIFICATION if any critical item is blocked or pending
-        $hasBlocked = $certifications->whereIn('status', ['blocked', 'failed', 'pending'])->isNotEmpty();
-        $overallEtimsStatus = $hasBlocked ? 'BLOCKED-ON-CERTIFICATION' : 'CERTIFIED';
+        $kraApproval = $certifications->firstWhere('certification_stage', 'kra_signoff');
+        $hasKraApprovalEvidence = $kraApproval
+            && $kraApproval->status === 'passed'
+            && filled($kraApproval->kra_reference)
+            && filled($kraApproval->details)
+            && $kraApproval->verified_at !== null
+            && $kraApproval->verified_by_user_id !== null;
+        $allChecksPassed = $totalCount > 0 && $passedCount === $totalCount;
+        $overallEtimsStatus = $allChecksPassed && $hasKraApprovalEvidence ? 'CERTIFIED' : 'BLOCKED-ON-CERTIFICATION';
 
         $totalTenants = Tenant::count();
         $totalShops = Shop::count();
@@ -91,14 +97,15 @@ class ComplianceService
             $before = [
                 'status' => $item->status,
                 'kra_reference' => $item->kra_reference,
+                'details' => $item->details,
             ];
 
             $item->update([
                 'status' => $status,
-                'kra_reference' => $kraReference ?? $item->kra_reference,
-                'details' => $details ?? $item->details,
-                'verified_at' => Carbon::now(),
-                'verified_by_user_id' => $user->id,
+                'kra_reference' => $kraReference,
+                'details' => $details,
+                'verified_at' => $status === 'passed' ? Carbon::now() : null,
+                'verified_by_user_id' => $status === 'passed' ? $user->id : null,
             ]);
 
             $this->auditRecorder->record(
@@ -240,50 +247,49 @@ class ComplianceService
      */
     public function ensureDefaultEtimsChecklist(): void
     {
-        if (PlatformEtimsCertification::count() > 0) {
-            return;
-        }
-
         $items = [
             [
                 'component_name' => 'Platform Invoicing Core & VAT Calculation',
                 'certification_stage' => 'technical_evaluation',
-                'status' => 'passed',
-                'details' => 'Standard 16% Kenyan VAT computation, line item breakdown, and invoice sequential numbering per Annex A 8.3.',
-                'kra_reference' => 'SPEC-KRA-ETIMS-001',
+                'status' => 'pending',
+                'details' => 'Application-level tax and item mapping exists. No KRA sandbox result or accepted invoice evidence is attached.',
+                'kra_reference' => null,
             ],
             [
-                'component_name' => 'Cryptographic Signature & Fiscal Hash Engine',
+                'component_name' => 'DigiTax OSCU Adapter & Callback Handling',
                 'certification_stage' => 'technical_evaluation',
-                'status' => 'passed',
-                'details' => 'Invoice payload hashing, public key signing, and verifiable QR code URL generation.',
-                'kra_reference' => 'SPEC-KRA-ETIMS-002',
+                'status' => 'pending',
+                'details' => 'The application submits through DigiTax and handles callbacks. KRA approval of the SangoPOS product/version is not evidenced here.',
+                'kra_reference' => null,
             ],
             [
-                'component_name' => 'Offline Buffering & Resubmission Engine',
+                'component_name' => 'Queue Retry & Duplicate Submission Safeguards',
                 'certification_stage' => 'technical_evaluation',
-                'status' => 'passed',
-                'details' => 'Sequential offline storage for intermittent connectivity with automatic sync.',
-                'kra_reference' => 'SPEC-KRA-ETIMS-003',
+                'status' => 'pending',
+                'details' => 'Background submission and bounded retries exist. KRA offline/VSCU behavior and operational recovery have not been certified.',
+                'kra_reference' => null,
             ],
             [
                 'component_name' => 'Virtual Sales Control Unit (VSCU) Connector',
                 'certification_stage' => 'sandbox_testing',
                 'status' => 'blocked',
-                'details' => 'Sandbox integration verified; awaiting official KRA live production API endpoint clearance (Annex A 8.8).',
-                'kra_reference' => 'KRA-CERT-PENDING-VSCU',
+                'details' => 'No KRA sandbox test report, vetting record, or application reference is recorded. DigiTax API-key verification alone does not establish KRA certification.',
+                'kra_reference' => null,
             ],
             [
-                'component_name' => 'KRA Production Transmission Gateway & Platform PIN',
+                'component_name' => 'KRA Production Approval & SangoPOS Product Registration',
                 'certification_stage' => 'kra_signoff',
                 'status' => 'blocked',
-                'details' => 'Live transmission gateway currently blocked pending official regulatory certification.',
-                'kra_reference' => 'KRA-REG-BLOCKED-GATE',
+                'details' => 'No KRA approval certificate for the SangoPOS product/version is recorded. Production authorization remains unverified.',
+                'kra_reference' => null,
             ],
         ];
 
         foreach ($items as $item) {
-            PlatformEtimsCertification::create($item);
+            PlatformEtimsCertification::query()->firstOrCreate(
+                ['component_name' => $item['component_name']],
+                $item,
+            );
         }
     }
 

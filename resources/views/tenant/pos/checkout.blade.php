@@ -4,31 +4,39 @@
 
 @push('styles')
 <style>
+    body.pos-terminal-layout { overflow: hidden; background: #f1f2f6; }
+    body.pos-terminal-layout .sidebar, body.pos-terminal-layout .top-bar { display: none; }
+    body.pos-terminal-layout .main-content, body.pos-terminal-layout .page-body { height: 100dvh; min-height: 0; overflow: hidden; }
+    body.pos-terminal-layout .page-body { padding: 0; }
+    body.pos-terminal-layout .page-body > .pos-mode-switcher { display: none; }
     .pos-grid {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 340px;
-        gap: 12px;
-        height: calc(100dvh - 128px);
-        min-height: 600px;
+        grid-template-columns: 56px minmax(0, 1fr) minmax(310px, 355px);
+        gap: 0;
+        height: 100%;
+        min-height: 0;
+        background: #fff;
         overflow: hidden;
     }
+    .pos-rail { display:flex; flex-direction:column; align-items:center; gap:9px; padding:12px 7px; border-right:1px solid #e8eaf0; background:#fff; }
+    .pos-rail a { display:grid; width:38px; height:38px; place-items:center; border-radius:10px; color:#7c8493; font-size:17px; text-decoration:none; }
+    .pos-rail a:hover, .pos-rail a.active { color:#fff; background:#3b82f6; }
+    .pos-rail .spacer { flex:1; }
     .pos-main {
         display: grid;
-        grid-template-rows: auto minmax(0, 1fr) 80px;
-        gap: 12px;
+        grid-template-rows: auto minmax(0, 1fr);
+        gap: 0;
         height: 100%;
         min-height: 0;
         min-width: 0;
         overflow: hidden;
     }
     .catalog-panel {
-        background: var(--clr-surface, #fff);
-        border-radius: var(--radius-card, 12px);
-        box-shadow: var(--shadow-sm);
-        padding: 8px;
+        background: #f6f7fa;
+        padding: 10px 16px 14px;
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 10px;
         min-height: 0;
         overflow: visible;
         position: relative;
@@ -38,92 +46,90 @@
     }
     .pos-search-row {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) minmax(170px, 220px);
         gap: 8px;
         align-items: center;
         flex: 0 0 auto;
     }
     .catalog-panel .ui-field { margin-bottom: 0; }
     .catalog-panel .ui-meta-row { min-height: 0; margin-top: 0; }
-    .category-filter { position: relative; }
-    .category-filter.is-open { z-index: 1000 !important; }
-    .category-filter-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; white-space: nowrap; }
-    .category-filter-menu { display: none; position: absolute; z-index: 99999 !important; top: calc(100% + 6px); right: 0; width: min(280px, 85vw); max-height: 320px; overflow-y: auto; padding: 6px; border-radius: 12px; border: none; background: var(--clr-surface); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.18), 0 4px 12px rgba(0, 0, 0, 0.08); }
-    .category-filter.is-open .category-filter-menu { display: grid; gap: 2px; }
-    .cat-pill {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        width: 100%;
-        min-height: 34px;
-        padding: 6px 10px;
-        border: 0;
-        border-radius: 8px;
-        background: transparent;
-        color: var(--clr-text);
-        text-align: left;
-        font-size: 13px;
-        font-weight: 600;
-        cursor: pointer;
-    }
-    .cat-pill:hover { background: transparent; box-shadow: var(--shadow-sm); }
-    .cat-pill.active { color: var(--clr-green); }
+    .category-select-wrap { position:relative; min-width:0; }
+    .category-select-wrap > i { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#788292; pointer-events:none; }
+    .category-select-wrap::after { content:""; position:absolute; right:14px; top:50%; width:7px; height:7px; border-right:1.5px solid #778191; border-bottom:1.5px solid #778191; transform:translateY(-70%) rotate(45deg); pointer-events:none; }
+    .category-select { width:100%; height:42px; padding:0 34px 0 36px; appearance:none; border:1px solid #e1e5ec; border-radius:999px; background:#fff; color:#344054; font:inherit; font-size:13px; cursor:pointer; }
+    .category-select:focus-visible { outline:3px solid rgba(59,130,246,.25); border-color:#3b82f6; }
     .product-cards-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
-        grid-auto-rows: minmax(232px, auto);
-        gap: 10px;
+        grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+        grid-auto-rows: max-content;
+        gap: 14px;
         overflow-y: auto;
         overflow-x: hidden;
-        padding: 0 4px 2px 0;
+        padding: 2px 8px 8px 0;
         flex: 1 1 auto;
         min-height: 0;
         align-content: start;
         scrollbar-width: thin;
         scrollbar-color: var(--clr-border) var(--clr-grey-tint);
     }
-    .product-card-btn {
-        border: none;
-        border-radius: 10px;
-        padding: 9px;
-        background: var(--clr-surface);
-        box-shadow: var(--shadow-sm);
-        cursor: pointer;
-        text-align: left;
-        display: flex;
-        flex-direction: column;
-        justify-content: flex-start;
-        gap: 7px;
-        min-width: 0;
-        width: 100%;
-        min-height: 232px;
-        box-sizing: border-box;
-        overflow: hidden;
+    .product-card {
+        display:flex;
+        flex-direction:column;
+        min-height:315px;
+        height:max-content;
+        overflow:hidden;
+        border: 1px solid #e9ebf0;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 2px 8px rgba(15,23,42,.05);
         transition: box-shadow var(--dur-fast), transform var(--dur-fast);
     }
-    .product-card-btn:hover {
+    .product-card-add {
+        border:0;
+        border-radius:0;
+        padding:0 0 8px;
+        background:transparent;
+        cursor:pointer;
+        text-align:left;
+        display:flex;
+        flex:1 1 auto;
+        flex-direction:column;
+        justify-content:flex-start;
+        gap:6px;
+        min-width:0;
+        width:100%;
+        box-sizing:border-box;
+        overflow:visible;
+    }
+    .product-card:hover {
         box-shadow: var(--shadow-md);
         transform: translateY(-1px);
     }
+    .product-card-add:focus-visible, .product-quick-btn:focus-visible { outline:3px solid rgba(59,130,246,.35); outline-offset:-3px; }
+    .product-quick-controls { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 12px 12px; height:34px; }
+    .product-quick-btn { width:32px; height:32px; border:0; border-radius:50%; background:#f0f2f6; color:#202938; font-size:20px; line-height:1; cursor:pointer; }
+    .product-quick-btn.plus { background:#3b82f6; color:#fff; }
+    .product-quick-btn:disabled { opacity:.4; cursor:not-allowed; }
+    .product-quick-count { min-width:24px; color:#202938; text-align:center; font-size:14px; font-weight:600; }
     .product-card-thumb {
         width: 100%;
-        height: 128px;
-        min-height: 128px;
-        flex: 0 0 128px;
+        height: 160px;
+        min-height: 160px;
+        flex: 0 0 160px;
         aspect-ratio: 4 / 3;
-        border-radius: 8px;
-        background: var(--clr-header-tint);
+        border-radius: 13px 13px 0 0;
+        background: #eef1f5;
         overflow: hidden;
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
-        padding: 8px;
+        padding: 0;
     }
     .product-card-thumb img {
         width: 100%;
         height: 100%;
-        object-fit: contain;
+        object-fit: cover;
         display: block;
     }
     .product-card-body {
@@ -132,68 +138,90 @@
         flex: 1 0 auto;
     }
     .product-card-name {
-        font-size: 12px;
+        font-size: 14px;
         font-weight: 600;
         color: #0f172a;
         line-height: 1.2;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
     .product-card-cat {
         font-size: 11px;
         color: #64748b;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        white-space: normal;
+        overflow-wrap: anywhere;
         display: block;
-        margin-top: 1px;
+        margin: 3px 0 0;
         line-height: 1.2;
     }
     .product-card-price {
         font-weight: 700;
-        color: #16a34a;
+        color: #2563eb;
         font-size: 12px;
         line-height: 1.2;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
     .product-card-stock {
         display: block;
-        color: var(--industry-supporting, #176b3a);
-        font-size: 12px;
-        font-weight: 700;
+        color: #818894;
+        font-size: 11px;
+        font-weight: 500;
         line-height: 1.25;
         white-space: normal;
     }
-    .product-card-stock.unavailable { color: var(--industry-highlight, #b94d00); }
+    .product-card-stock.unavailable { color: #b94d00; }
+    .product-card-body, .product-card-stock, .product-card-price { margin-left:12px; margin-right:12px; width:auto; }
     .pos-cart {
         min-height: 0;
         overflow-y: auto;
         overflow-x: hidden;
-        background: var(--clr-surface, #fff);
-        border-radius: var(--radius-card, 12px);
-        box-shadow: var(--shadow-sm);
+        background: #fff;
+        border-left: 1px solid #e8eaf0;
     }
     .pos-summary {
-        background: var(--clr-surface, #fff);
-        border-radius: var(--radius-card, 12px);
-        box-shadow: var(--shadow-sm);
-        padding: 18px;
+        background: #fff;
+        padding: 20px 16px 14px;
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
+        justify-content: flex-start;
         min-height: 0;
-        overflow-y: visible;
+        height: 100%;
+        overflow-y: auto;
+        overscroll-behavior: contain;
         position: relative;
     }
-    .pos-summary:has(.is-open) {
-        z-index: 100 !important;
-        overflow: visible !important;
-    }
+    .pos-summary:has(.is-open) { z-index: 100 !important; }
     .totals-line { display: flex; justify-content: space-between; padding: 5px 0; font-size: 13.5px; }
-    .totals-grand { font-size: 18px; font-weight: 700; color: var(--clr-green, #16a34a); border-top: 2px dashed var(--clr-border, #d4d4d8); padding-top: 10px; margin-top: 8px; }
+    .totals-grand { font-size: 16px; font-weight: 700; color: #202938; border-top: 1px dashed #d9dde5; padding-top: 10px; margin-top: 8px; }
+    .pos-summary > div:first-child { display:block; flex:0 0 auto; min-height:0; overflow:visible; }
+    .pos-order-items { flex:0 0 auto; min-height:0; max-height:none; overflow:visible; margin:10px -4px 14px; }
+    .pos-order-item { display:grid; grid-template-columns:54px minmax(0,1fr) auto; gap:10px; align-items:center; padding:8px 4px; border-bottom:1px solid #eff1f4; }
+    .pos-order-thumb { width:54px; height:54px; display:grid; place-items:center; overflow:hidden; border-radius:10px; background:#f0f2f6; color:#9aa1ad; }
+    .pos-order-thumb img { width:100%; height:100%; object-fit:cover; }
+    .pos-order-name { white-space:normal; overflow-wrap:anywhere; font-size:13px; line-height:1.3; font-weight:600; color:#202938; }
+    .pos-order-note { margin-top:3px; font-size:11px; color:#8a909c; }
+    .pos-order-price { align-self:end; font-size:13px; font-weight:700; color:#2563eb; white-space:normal; overflow-wrap:anywhere; text-align:right; }
+    .pos-order-controls { display:flex; align-items:center; gap:5px; margin-top:5px; }
+    .pos-order-controls .qty-input { width:38px; min-height:24px; height:24px; border:0; padding:1px; font-size:12px; }
+    .pos-order-controls .qty-btn { width:24px; height:24px; border-radius:50%; background:#f1f3f7; box-shadow:none; }
+    .pos-order-controls .qty-btn.plus { color:#fff; background:#3b82f6; }
+    .pos-order-controls .remove-item { border:0; padding:2px 4px; color:#8a909c; background:transparent; cursor:pointer; }
+    .pos-summary-actions { position:sticky; bottom:0; z-index:2; flex:0 0 auto; margin:12px -16px -14px; padding:12px 16px calc(24px + env(safe-area-inset-bottom)); background:#fff; box-shadow:0 -6px 16px rgba(15,23,42,.06); }
+    .pos-summary-actions #pay-btn { flex:0 0 44px; }
+    .pos-summary-actions #clear-btn { flex:0 0 40px; min-height:40px; }
+    .held-order-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 12px; }
+    .held-order-actions button { min-height:36px; padding:6px 8px; font-size:12px; }
+    .held-order-feedback { min-height:0; margin:-4px 0 8px; color:#526174; font-size:12px; }
+    .held-orders-panel { margin:0 0 12px; padding:12px; border:1px solid #dfe4ec; border-radius:10px; background:#fff; box-shadow:0 8px 20px rgba(15,23,42,.08); }
+    .held-orders-panel[hidden] { display:none; }
+    .held-orders-panel-title { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; }
+    .held-orders-list { display:grid; gap:8px; max-height:min(60vh,520px); overflow:auto; }
+    .held-order-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px; border:1px solid #e5e9f0; border-radius:10px; }
+    .held-order-select { flex:1; min-width:0; padding:0; border:0; background:transparent; text-align:left; cursor:pointer; }
+    .held-order-select:disabled { opacity:.6; cursor:wait; }
+    .held-order-row strong { display:block; color:#172033; }
+    .held-order-row small { display:block; margin-top:3px; color:#738094; line-height:1.4; }
     .qty-btn { width: 28px; height: 28px; border: none; background: transparent; box-shadow: var(--shadow-sm); border-radius: var(--radius-sm, 6px); cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
     .qty-btn:hover { background: transparent; box-shadow: var(--shadow-md); }
     .qty-input { width: 72px; min-height: 32px; padding: 4px 6px; border: 1px solid var(--clr-border, #d4d4d8); border-radius: var(--radius-sm, 6px); background: var(--clr-surface, #fff); color: var(--clr-text, #0f172a); text-align: center; font: inherit; }
@@ -201,24 +229,30 @@
     .modal-box { background: var(--clr-surface, #fff); border-radius: var(--radius-card, 12px); padding: 24px; width: 100%; max-width: 480px; box-shadow: var(--shadow-lg); }
 
     @media (max-width: 900px) {
-        .pos-grid { grid-template-columns: 1fr; height: auto; min-height: 0; overflow: visible; }
-        .pos-main { height: auto; overflow: visible; grid-template-rows: auto minmax(400px, 58vh) 140px; }
+        .pos-grid { grid-template-columns:48px minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; height:100%; min-height:0; overflow:hidden; }
+        .pos-rail { grid-row:1 / span 2; }
+        .pos-main { grid-row:1; height:100%; overflow:hidden; grid-template-rows:auto minmax(300px,1fr); }
         .catalog-panel { min-height: 0; }
         .product-cards-grid { min-height: 300px; }
-        .pos-summary { min-height: 320px; }
+        .pos-summary { grid-column:2; grid-row:2; height:42vh; min-height:280px; max-height:42vh; border-top:1px solid #e8eaf0; }
     }
-    @media (max-width: 480px) {
-        .pos-grid { gap: 8px; }
-        .category-filter-toggle .filter-button-label { display: none; }
-        .product-cards-grid { gap: 6px; }
-        .product-card-btn { padding: 8px; }
+    @media (max-width: 560px) {
+        body.pos-terminal-layout { overflow:auto; }
+        body.pos-terminal-layout .main-content, body.pos-terminal-layout .page-body { height:auto; min-height:100dvh; overflow:visible; }
+        .pos-grid { height:auto; min-height:100dvh; overflow:visible; }
+        .pos-main { min-height:75vh; }
+        .pos-summary { height:70vh; min-height:380px; max-height:none; }
+        .pos-search-row { grid-template-columns:minmax(0,1fr); }
+        .product-cards-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+        .product-card-thumb { height:120px; min-height:120px; flex-basis:120px; }
+        .product-card { min-height:280px; }
     }
 </style>
 @endpush
 
 @section('content')
 {{-- POS Terminal Mode Switcher Toolbar --}}
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
+<div class="pos-mode-switcher" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
     <div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;">
         @foreach($availableModes as $mKey => $mConfig)
             @if(count($availableModes) > 1)
@@ -251,16 +285,30 @@
     @include('tenant.pos.modes.garage')
 @else
 <div class="pos-grid">
+    <nav class="pos-rail" aria-label="Point of sale navigation">
+        <a href="{{ route('tenant.dashboard') }}" aria-label="Dashboard" title="Dashboard"><i class="bi bi-grid-1x2-fill"></i></a>
+        @foreach($availableModes as $mKey => $mConfig)
+            <a href="{{ route('tenant.pos.checkout', ['mode' => $mKey]) }}" class="{{ $mode === $mKey ? 'active' : '' }}" aria-label="{{ $mConfig['label'] }}" title="{{ $mConfig['label'] }}"><i class="bi {{ $mConfig['icon'] }}"></i></a>
+        @endforeach
+        @if(Route::has('tenant.tables.index'))<a href="{{ route('tenant.tables.index') }}" aria-label="Tables" title="Tables"><i class="bi bi-grid-3x3"></i></a>@endif
+        @if(Route::has('tenant.pos.sales'))<a href="{{ route('tenant.pos.sales') }}" aria-label="Sales history" title="Sales history"><i class="bi bi-receipt"></i></a>@endif
+        <a href="{{ route('tenant.shifts.show', $openShift) }}" aria-label="Cashier shift" title="Cashier shift"><i class="bi bi-clock-history"></i></a>
+        <span class="spacer"></span>
+        <a href="{{ route('tenant.dashboard') }}" aria-label="Back to dashboard" title="Back to dashboard"><i class="bi bi-box-arrow-left"></i></a>
+    </nav>
     <div class="pos-main">
         {{-- Compact Header Bar --}}
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; flex-shrink: 0;">
             <div>
-                <h1 class="page-title" style="font-size: 18px; margin: 0;">POS Terminal</h1>
+                <h1 class="page-title" style="font-size: 18px; margin: 0;">{{ $mode === 'salon' ? 'Salon Services Checkout' : 'POS Terminal' }}</h1>
                 <div class="muted" style="font-size: 12px;">
                     Shift: <strong>{{ $openShift->shift_number }}</strong> &bull;
                     Shop: <strong>{{ $openShift->shop->name }}</strong> &bull;
                     Cashier: <strong>{{ auth()->user()->name }}</strong>
                 </div>
+                @if($mode === 'salon')
+                    <div class="muted" style="font-size: 12px; margin-top: 5px;">Choose each service performed, adjust quantity if needed, then take payment to issue a receipt.</div>
+                @endif
             </div>
             <div style="display: flex; gap: 8px;">
                 <a href="{{ route('tenant.tables.index') }}" class="btn btn-outline btn-sm">
@@ -281,29 +329,20 @@
                     type="search"
                     id="barcode-scan-input"
                     name="barcode_scan"
-                    label="Scan barcode or search products"
+                    label="{{ $mode === 'salon' ? 'Search salon services' : 'Scan barcode or search products' }}"
                     leadingIcon="bi-upc-scan"
                     autocomplete="off"
                     autofocus
                 />
-
-                <div class="category-filter" id="category-filter">
-                    <button type="button" id="category-filter-toggle" class="btn btn-secondary category-filter-toggle" aria-expanded="false" aria-controls="category-filter-menu">
-                        <i class="bi bi-list" aria-hidden="true"></i>
-                        <span class="filter-button-label">Filters</span>
-                        <span id="selected-category-label">All Categories</span>
-                    </button>
-                    <div class="category-filter-menu" id="category-filter-menu" role="radiogroup" aria-label="Filter products by category">
-                        <button type="button" class="cat-pill active" data-category="" data-category-label="All Categories" role="radio" aria-checked="true">
-                            <span>All Categories</span><i class="bi bi-check2" aria-hidden="true"></i>
-                        </button>
+                <label class="category-select-wrap">
+                    <i class="bi bi-funnel" aria-hidden="true"></i>
+                    <select id="category-filter-select" class="category-select" aria-label="Filter products by category">
+                        <option value="">All Categories</option>
                         @foreach($categories as $category)
-                            <button type="button" class="cat-pill" data-category="{{ $category->id }}" data-category-label="{{ $category->name }}" role="radio" aria-checked="false">
-                                <span>{{ $category->name }}</span>
-                            </button>
+                            <option value="{{ $category->id }}">{{ $category->name }}</option>
                         @endforeach
-                    </div>
-                </div>
+                    </select>
+                </label>
             </div>
 
             {{-- Vertical Product Cards Grid (no slider) --}}
@@ -314,39 +353,29 @@
             </div>
         </div>
 
-        {{-- Active Cart --}}
-        <div class="pos-cart table-container">
-            <div class="table-scroll">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Item</th>
-                            <th style="width: 110px; text-align: center;">Qty</th>
-                            <th style="width: 95px; text-align: right;">Price</th>
-                            <th style="width: 75px; text-align: right;">Tax %</th>
-                            <th style="width: 100px; text-align: right;">Total</th>
-                            <th style="width: 44px; text-align: center;"></th>
-                        </tr>
-                    </thead>
-                    <tbody id="cart-rows">
-                        <tr id="empty-cart-row">
-                            <td colspan="6" style="text-align: center; color: var(--clr-muted); padding: 28px 16px;">
-                                <i class="bi bi-cart3" style="font-size: 22px; display: block; margin-bottom: 6px;"></i>
-                                Cart is empty. Click any product card or scan a barcode to add.
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
     </div>
 
     {{-- Order Summary & Checkout Sidebar --}}
     <div class="pos-summary">
         <div>
-            <h2 class="section-title" style="margin-bottom: 12px; border-bottom: 1px solid var(--clr-header-tint); padding-bottom: 8px; font-size: 16px;">
-                Order Summary
+            <h2 class="section-title" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;border-bottom:1px solid #eceef2;padding-bottom:12px;font-size:15px;">
+                <span>Current Order <strong id="order-number" style="display:block;font-size:19px;color:#111827;margin-top:5px;">New Sale</strong></span>
+                <span style="text-align:right;font-size:12px;color:#6b7280;">No. Table <strong id="order-table-label" style="display:block;font-size:16px;color:#111827;margin-top:5px;">{{ request('table_id') ? $tables->firstWhere('id', request('table_id'))?->name : '—' }}</strong></span>
             </h2>
+
+            <div class="held-order-actions">
+                <button type="button" id="save-held-order-btn" class="btn btn-secondary" disabled><i class="bi bi-pause-circle"></i> Save &amp; New</button>
+                <button type="button" id="open-held-orders-btn" class="btn btn-outline" aria-expanded="false" aria-controls="held-orders-panel"><i class="bi bi-inboxes"></i> Uncompleted <span id="held-order-count">0</span></button>
+            </div>
+            <div id="held-order-feedback" class="held-order-feedback" role="status" aria-live="polite"></div>
+            <div id="held-orders-panel" class="held-orders-panel" hidden>
+                <div class="held-orders-panel-title">
+                    <strong>Choose an uncompleted order</strong>
+                    <button type="button" id="close-held-orders-btn" class="btn btn-ghost btn-sm" aria-label="Close uncompleted orders">Close</button>
+                </div>
+                <div id="held-orders-list" class="held-orders-list" aria-live="polite"></div>
+                <p id="held-orders-feedback" class="held-order-feedback" role="status" aria-live="polite" style="margin:10px 0 0"></p>
+            </div>
 
             <div style="margin-bottom: 10px;">
                 <x-input type="select" id="register-select" name="register_id" label="Till / Register">
@@ -355,6 +384,14 @@
                     @endforeach
                 </x-input>
             </div>
+
+            @if($mode === 'salon')
+            <div style="display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:12px;">
+                <x-input type="text" id="salon-client-name" name="salon_client_name" label="Client name (optional)" maxlength="120" />
+                <x-input type="tel" id="salon-client-phone" name="salon_client_phone" label="Client phone (optional)" maxlength="32" />
+                <x-input type="text" id="salon-stylist-name" name="salon_stylist_name" label="Stylist / therapist (optional)" maxlength="120" />
+            </div>
+            @endif
 
             @if($tables->isNotEmpty())
             <div style="margin-bottom: 12px;">
@@ -368,6 +405,13 @@
                 </x-input>
             </div>
             @endif
+
+            <div id="cart-rows" class="pos-order-items" aria-live="polite">
+                <div id="empty-cart-row" style="text-align:center;color:#89919e;padding:20px 8px;font-size:12px;">
+                    <i class="bi bi-cart3" style="font-size:22px;display:block;margin-bottom:6px;"></i>
+                    Add a product to start this order.
+                </div>
+            </div>
 
             <div class="totals-line">
                 <span class="muted">Subtotal (Excl. Tax):</span>
@@ -387,7 +431,7 @@
             </div>
         </div>
 
-        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;">
+        <div class="pos-summary-actions" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;">
             <button type="button" id="pay-btn" class="btn btn-primary" style="height: 44px; font-size: 15px;" disabled>
                 <i class="bi bi-wallet2"></i>
                 <span>Complete Payment</span>
@@ -443,6 +487,7 @@
         </div>
 
         <div style="display: flex; gap: 10px; justify-content: flex-end;">
+            <button type="button" id="continue-next-order-btn" class="btn btn-secondary" style="display:none;">Continue to Next Order</button>
             <button type="button" id="cancel-pay-btn" class="btn btn-secondary">Cancel</button>
             <button type="button" id="submit-sale-btn" class="btn btn-primary">
                 <i class="bi bi-printer"></i>
@@ -451,11 +496,12 @@
         </div>
     </div>
 </div>
+
 @endif
 @endsection
 
 @push('scripts')
-@if($mode === 'retail')
+@if(in_array($mode, ['retail', 'salon'], true))
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">
     const shiftId = {{ $openShift->id }};
     const shopId = {{ $openShift->shop_id }};
@@ -465,12 +511,11 @@
     const catalogProducts = new Map();
     let mpesaIdempotencyKey = null;
     let mpesaPolling = false;
+    const mpesaPollingTransactions = new Set();
 
     const barcodeInput = document.getElementById('barcode-scan-input');
     const searchInput = barcodeInput;
-    const categoryFilter = document.getElementById('category-filter');
-    const categoryFilterToggle = document.getElementById('category-filter-toggle');
-    const selectedCategoryLabel = document.getElementById('selected-category-label');
+    const categoryFilterSelect = document.getElementById('category-filter-select');
     const cardsContainer = document.getElementById('product-cards-container');
     const cartRows = document.getElementById('cart-rows');
     const payBtn = document.getElementById('pay-btn');
@@ -487,7 +532,219 @@
     const stkStatus = document.getElementById('stk-status');
     const modalChange = document.getElementById('modal-change');
     const cancelPayBtn = document.getElementById('cancel-pay-btn');
+    const continueNextOrderBtn = document.getElementById('continue-next-order-btn');
     const submitSaleBtn = document.getElementById('submit-sale-btn');
+    const saveHeldOrderBtn = document.getElementById('save-held-order-btn');
+    const openHeldOrdersBtn = document.getElementById('open-held-orders-btn');
+    const heldOrderCount = document.getElementById('held-order-count');
+    const heldOrderFeedback = document.getElementById('held-order-feedback');
+    const heldOrdersPanel = document.getElementById('held-orders-panel');
+    const heldOrdersList = document.getElementById('held-orders-list');
+    const heldOrdersFeedback = document.getElementById('held-orders-feedback');
+    const orderNumberLabel = document.getElementById('order-number');
+    const orderTableLabel = document.getElementById('order-table-label');
+    let activeHeldOrderId = null;
+    let heldOrdersLoaded = false;
+    const heldOrdersUrl = @json(route('tenant.pos.held-orders.index'));
+    const saveHeldOrderUrl = @json(route('tenant.pos.held-orders.store'));
+    const heldOrderShowTemplate = @json(route('tenant.pos.held-orders.show', ['heldOrder' => '__ORDER__']));
+    const heldOrderCancelTemplate = @json(route('tenant.pos.held-orders.cancel', ['heldOrder' => '__ORDER__']));
+
+    function heldOrderUrl(template, id) {
+        return template.replace('__ORDER__', encodeURIComponent(String(id)));
+    }
+
+    function showHeldOrderFeedback(message, isError = false) {
+        heldOrderFeedback.textContent = message;
+        heldOrderFeedback.style.color = isError ? '#b42318' : '#526174';
+        heldOrdersFeedback.textContent = message;
+        heldOrdersFeedback.style.color = isError ? '#b42318' : '#526174';
+    }
+
+    async function refreshHeldOrders() {
+        const response = await fetch(heldOrdersUrl, { headers: { 'Accept': 'application/json' } });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Could not load uncompleted orders.');
+        const orders = data.orders || [];
+        heldOrdersLoaded = true;
+        heldOrderCount.textContent = String(orders.length);
+        if (!orders.length) {
+            heldOrdersList.innerHTML = '<p class="muted" style="padding:18px;text-align:center">There are no uncompleted orders for this shop.</p>';
+            return;
+        }
+        heldOrdersList.innerHTML = orders.map(order => {
+            const savedAt = order.updated_at ? new Date(order.updated_at).toLocaleString() : '';
+            const details = [
+                `${Number(order.item_count)} line${Number(order.item_count) === 1 ? '' : 's'}`,
+                `${Number(order.quantity_count)} item${Number(order.quantity_count) === 1 ? '' : 's'}`,
+                order.table_name ? `Table ${escapeHtml(order.table_name)}` : 'Walk-in',
+                order.cashier_name ? `Saved by ${escapeHtml(order.cashier_name)}` : '',
+                savedAt,
+            ].filter(Boolean).join(' · ');
+            const actions = order.can_resume
+                ? `<button type="button" class="btn btn-secondary btn-sm" data-cancel-held-order="${Number(order.id)}" aria-label="Cancel order ${escapeHtml(order.order_number)}" title="Cancel order"><i class="bi bi-x-circle"></i> Cancel</button>`
+                : '<span class="badge badge-warning" title="Check the M-Pesa status before resuming">Payment pending</span>';
+            const paymentNote = order.status === 'payment_pending' ? ' · Verify the customer payment before resuming' : '';
+            const selection = order.can_resume
+                ? `<button type="button" class="held-order-select" data-resume-held-order="${Number(order.id)}"><strong>#${escapeHtml(order.order_number)}</strong><small>${details}${paymentNote}</small><span class="btn btn-primary btn-sm" style="margin-top:8px">Select this order</span></button>`
+                : `<div class="held-order-select"><strong>#${escapeHtml(order.order_number)}</strong><small>${details}${paymentNote}</small></div>`;
+            return `<div class="held-order-row">${selection}<div style="display:flex;gap:6px;align-items:center;flex-shrink:0">${actions}</div></div>`;
+        }).join('');
+    }
+
+    async function saveCurrentHeldOrder(startNew = true) {
+        if (!cart.length) return null;
+        saveHeldOrderBtn.disabled = true;
+        saveHeldOrderBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> Saving…';
+        try {
+            const response = await fetch(saveHeldOrderUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify({
+                    held_order_id: activeHeldOrderId,
+                    shift_id: shiftId,
+                    shop_id: shopId,
+                    register_id: Number(document.getElementById('register-select').value),
+                    dining_table_id: tableSelect?.value ? Number(tableSelect.value) : null,
+                    items: cart.map(item => ({
+                        product_id: item.id,
+                        quantity: item.qty,
+                        batch_id: item.batch_id ?? null,
+                        prescription_id: item.prescription_id,
+                        pharmacist_user_id: item.pharmacist_user_id,
+                        discount: item.discount || 0,
+                    })),
+                }),
+            });
+            const data = await response.json();
+            if (!response.ok || !data.success) throw new Error(data.message || 'Could not save this order.');
+            if (!startNew) {
+                activeHeldOrderId = Number(data.order_id);
+                orderNumberLabel.textContent = `#${data.order_number}`;
+            }
+            showHeldOrderFeedback(`Order #${data.order_number} saved. Stock will be checked when it is completed.`);
+            if (startNew) {
+                cart = [];
+                activeHeldOrderId = null;
+                renderCart();
+                orderNumberLabel.textContent = 'New Sale';
+                if (tableSelect) {
+                    tableSelect.value = '';
+                    tableSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                updateOrderTableLabel();
+            }
+            await refreshHeldOrders();
+            return data;
+        } catch (error) {
+            showHeldOrderFeedback(error.message || 'Could not save this order.', true);
+            throw error;
+        } finally {
+            saveHeldOrderBtn.disabled = cart.length === 0;
+            saveHeldOrderBtn.innerHTML = '<i class="bi bi-pause-circle"></i> Save &amp; New';
+        }
+    }
+
+    async function loadHeldOrder(id) {
+        const selectionButtons = heldOrdersList.querySelectorAll('[data-resume-held-order]');
+        selectionButtons.forEach(button => { button.disabled = true; });
+        showHeldOrderFeedback('Opening order…');
+        try {
+            if (Number(activeHeldOrderId) === Number(id)) {
+                heldOrdersPanel.hidden = true;
+                openHeldOrdersBtn.setAttribute('aria-expanded', 'false');
+                return;
+            }
+            if (cart.length) await saveCurrentHeldOrder(true);
+            const response = await fetch(heldOrderUrl(heldOrderShowTemplate, id), { headers: { 'Accept': 'application/json' } });
+            const data = await response.json();
+            if (!response.ok || !data.order) throw new Error(data.message || 'Could not resume this order.');
+            const order = data.order;
+            cart = order.items.map(item => ({
+                id: Number(item.id), name: item.name, sku: item.sku,
+                price: parseFloat(item.selling_price), tax_rate: String(item.tax_rate || '0'), tax_type: item.tax_type || 'none',
+                track_stock: Boolean(item.track_stock), available_quantity: item.track_stock ? Number(item.available_quantity || 0) : null,
+                unit_of_measure: item.unit_of_measure || 'units', image_url: item.image_url || null,
+                requires_prescription: Boolean(item.requires_prescription), is_controlled_substance: Boolean(item.is_controlled_substance),
+                prescription_id: item.prescription_id ? Number(item.prescription_id) : null,
+                pharmacist_user_id: item.pharmacist_user_id ? Number(item.pharmacist_user_id) : null,
+                batch_id: item.batch_id ? Number(item.batch_id) : null, discount: Number(item.discount || 0), qty: Number(item.qty),
+            }));
+            activeHeldOrderId = Number(order.id);
+            orderNumberLabel.textContent = `#${order.order_number}`;
+            const registerSelect = document.getElementById('register-select');
+            if (order.register_id && registerSelect.querySelector(`option[value="${Number(order.register_id)}"]`)) registerSelect.value = String(order.register_id);
+            if (tableSelect) {
+                tableSelect.value = order.dining_table_id ? String(order.dining_table_id) : '';
+                tableSelect.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            updateOrderTableLabel();
+            renderCart();
+            heldOrdersPanel.hidden = true;
+            openHeldOrdersBtn.setAttribute('aria-expanded', 'false');
+            showHeldOrderFeedback(`Resumed order #${order.order_number}.`);
+        } catch (error) {
+            showHeldOrderFeedback(error.message || 'Could not resume this order.', true);
+        } finally {
+            selectionButtons.forEach(button => { button.disabled = false; });
+        }
+    }
+
+    async function cancelHeldOrder(id) {
+        if (!await window.BleMotion.confirm('Cancel this uncompleted order?')) return;
+        const response = await fetch(heldOrderUrl(heldOrderCancelTemplate, id), {
+            method: 'DELETE',
+            headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'), 'Accept': 'application/json' },
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+            showHeldOrderFeedback(data.message || 'Could not cancel this order.', true);
+            return;
+        }
+        showHeldOrderFeedback('Order cancelled.');
+        await refreshHeldOrders();
+    }
+
+    function updateOrderTableLabel() {
+        if (!orderTableLabel) return;
+        const selected = tableSelect?.selectedOptions?.[0];
+        orderTableLabel.textContent = tableSelect?.value ? (selected?.textContent.split(' (')[0] || 'Selected') : '—';
+    }
+
+    saveHeldOrderBtn.addEventListener('click', () => saveCurrentHeldOrder(true).catch(() => {}));
+    openHeldOrdersBtn.addEventListener('click', async () => {
+        const shouldOpen = heldOrdersPanel.hidden;
+        heldOrdersPanel.hidden = !shouldOpen;
+        openHeldOrdersBtn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+        if (!shouldOpen) return;
+        if (!heldOrdersLoaded) heldOrdersList.innerHTML = '<p class="muted" style="padding:18px;text-align:center">Loading uncompleted orders…</p>';
+        heldOrdersFeedback.textContent = '';
+        try {
+            await refreshHeldOrders();
+        } catch (error) {
+            showHeldOrderFeedback(error.message || 'Could not load uncompleted orders.', true);
+            if (!heldOrdersLoaded) heldOrdersList.innerHTML = '<p class="muted" style="padding:18px;text-align:center">Could not load the orders. Try again.</p>';
+        }
+    });
+    heldOrdersList.addEventListener('click', event => {
+        const resumeButton = event.target.closest('[data-resume-held-order]');
+        if (resumeButton) {
+            loadHeldOrder(resumeButton.dataset.resumeHeldOrder);
+            return;
+        }
+        const cancelButton = event.target.closest('[data-cancel-held-order]');
+        if (cancelButton) cancelHeldOrder(cancelButton.dataset.cancelHeldOrder);
+    });
+    document.getElementById('close-held-orders-btn').addEventListener('click', () => {
+        heldOrdersPanel.hidden = true;
+        openHeldOrdersBtn.setAttribute('aria-expanded', 'false');
+    });
+    tableSelect?.addEventListener('change', updateOrderTableLabel);
+    refreshHeldOrders().catch(() => { heldOrderCount.textContent = '0'; });
 
     function escapeHtml(str) {
         return String(str ?? '').replace(/[&<>"']/g, s => ({
@@ -499,6 +756,9 @@
         try {
             const params = new URLSearchParams();
             params.append('shop_id', shopId);
+            @if($mode === 'salon')
+            params.append('salon_services', '1');
+            @endif
             if (activeCategoryId) params.append('category_id', activeCategoryId);
             if (searchQuery) params.append('q', searchQuery);
 
@@ -525,12 +785,14 @@
             catalogProducts.set(String(p.id), p);
             const thumb = p.image_url
                 ? `<img src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.name)}" loading="lazy">`
-                : `<i class="bi bi-box-seam" style="font-size: 24px; color: #94a3b8;"></i>`;
+                : `<i class="bi bi-box-seam" style="font-size: 42px; color: #aeb6c3;"></i>`;
             const stockLabel = p.track_stock
                 ? `${Number(p.available_quantity || 0).toLocaleString(undefined, { maximumFractionDigits: 3 })} ${escapeHtml(p.unit_of_measure || 'units')} available`
                 : 'Stock not tracked';
+            const quantity = cart.find(item => Number(item.id) === Number(p.id))?.qty ?? 0;
             return `
-                <button type="button" class="product-card-btn" title="${escapeHtml(p.name)}" data-product-id="${Number(p.id)}">
+                <article class="product-card" data-product-id="${Number(p.id)}">
+                    <button type="button" class="product-card-add" title="Add ${escapeHtml(p.name)} to the current order">
                     <div class="product-card-thumb">${thumb}</div>
                     <div class="product-card-body">
                         <div class="product-card-name">${escapeHtml(p.name)}</div>
@@ -538,21 +800,45 @@
                     </div>
                     <span class="product-card-stock">${stockLabel}</span>
                     <div class="product-card-price">KES ${parseFloat(p.selling_price).toFixed(2)}</div>
-                </button>
+                    </button>
+                    <div class="product-quick-controls" aria-label="Quantity controls for ${escapeHtml(p.name)}">
+                        <button type="button" class="product-quick-btn minus" data-quick-action="decrease" aria-label="Remove one ${escapeHtml(p.name)}" ${quantity <= 0 ? 'disabled' : ''}>−</button>
+                        <span class="product-quick-count" aria-live="polite">${quantity}</span>
+                        <button type="button" class="product-quick-btn plus" data-quick-action="increase" aria-label="Add one ${escapeHtml(p.name)}">+</button>
+                    </div>
+                </article>
             `;
         }).join('');
-        cardsContainer.querySelectorAll('[data-product-id]').forEach(card => {
-            card.addEventListener('click', () => {
-                const product = catalogProducts.get(card.dataset.productId);
+        cardsContainer.querySelectorAll('.product-card').forEach(card => {
+            const product = catalogProducts.get(card.dataset.productId);
+            card.querySelector('.product-card-add').addEventListener('click', () => {
                 if (product) addToCart(product);
             });
+            card.querySelectorAll('[data-quick-action]').forEach(button => button.addEventListener('click', () => {
+                const item = cart.find(entry => Number(entry.id) === Number(product?.id));
+                if (button.dataset.quickAction === 'increase' && product) addToCart(product);
+                if (button.dataset.quickAction === 'decrease' && item) updateQty(item.id, -1);
+            }));
+        });
+        syncProductCards();
+    }
+
+    function syncProductCards() {
+        cardsContainer.querySelectorAll('.product-card').forEach(card => {
+            const item = cart.find(entry => Number(entry.id) === Number(card.dataset.productId));
+            const quantity = item?.qty ?? 0;
+            const count = card.querySelector('.product-quick-count');
+            const decreaseButton = card.querySelector('[data-quick-action="decrease"]');
+            if (count) count.textContent = String(quantity);
+            if (decreaseButton) decreaseButton.disabled = quantity <= 0;
         });
     }
 
     async function lookupBarcode(code) {
         if (!code.trim()) return;
         try {
-            const res = await fetch(`{{ route('tenant.products.lookup') }}?barcode=${encodeURIComponent(code.trim())}&shop_id=${shopId}`);
+            const salonServiceFilter = @json($mode === 'salon' ? '&salon_services=1' : '');
+            const res = await fetch(`{{ route('tenant.products.lookup') }}?barcode=${encodeURIComponent(code.trim())}&shop_id=${shopId}${salonServiceFilter}`);
             const data = await res.json();
             const matchedBarcode = String(data.product?.barcode ?? '').trim() === code.trim();
             const matchedSku = String(data.product?.sku ?? '').trim().toLowerCase() === code.trim().toLowerCase();
@@ -595,6 +881,7 @@
                 price: parseFloat(product.selling_price),
                 tax_rate: String(product.tax_rate || '0'),
                 tax_type: product.tax_type || 'none',
+                image_url: product.image_url || null,
                 track_stock: Boolean(product.track_stock),
                 available_quantity: product.track_stock ? Number(product.available_quantity) : null,
                 unit_of_measure: product.unit_of_measure || 'units',
@@ -690,14 +977,14 @@
     }
 
     function renderCart() {
+        syncProductCards();
+        saveHeldOrderBtn.disabled = cart.length === 0;
         if (cart.length === 0) {
             cartRows.innerHTML = `
-                <tr id="empty-cart-row">
-                    <td colspan="6" style="text-align: center; color: var(--clr-muted); padding: 28px 16px;">
-                        <i class="bi bi-cart3" style="font-size: 22px; display: block; margin-bottom: 6px;"></i>
-                        Cart is empty. Click any product card or scan a barcode to add.
-                    </td>
-                </tr>
+                <div id="empty-cart-row" style="text-align:center;color:#89919e;padding:20px 8px;font-size:12px;">
+                    <i class="bi bi-cart3" style="font-size:22px;display:block;margin-bottom:6px;"></i>
+                    Add a product to start this order.
+                </div>
             `;
             payBtn.disabled = true;
             document.getElementById('summary-subtotal').textContent = 'KES 0.00';
@@ -708,22 +995,20 @@
 
         payBtn.disabled = false;
         cartRows.innerHTML = cart.map(item => `
-            <tr>
-                <td title="${escapeHtml(item.name)}"><strong>${escapeHtml(item.name)}</strong><br><small class="muted">${escapeHtml(item.sku)}</small>${item.track_stock ? `<br><small class="muted">${Number(item.available_quantity).toLocaleString(undefined, { maximumFractionDigits: 3 })} ${escapeHtml(item.unit_of_measure)} available</small>` : ''}</td>
-                <td style="text-align: center;">
-                    <button type="button" class="qty-btn" onclick="updateQty(${item.id}, -1)">-</button>
-                    <input class="qty-input" type="number" min="0.001" step="0.001" value="${item.qty}" onchange="setQty(${item.id}, this.value)" aria-label="Quantity for ${escapeHtml(item.name)}" ${item.track_stock ? `max="${item.available_quantity}"` : ''}>
-                    <button type="button" class="qty-btn" onclick="updateQty(${item.id}, 1)" ${item.track_stock && item.qty >= item.available_quantity ? 'disabled title="Maximum available quantity reached"' : ''}>+</button>
-                </td>
-                <td style="text-align: right;">${Number(item.price).toFixed(2)}</td>
-                <td style="text-align: right;">${Number(item.tax_rate).toFixed(1)}%</td>
-                <td style="text-align: right; font-weight: 600;" class="text-green">${(item.price * item.qty).toFixed(2)}</td>
-                <td style="text-align: center;">
-                    <button type="button" class="btn-ghost danger" onclick="removeItem(${item.id})" aria-label="Remove item">
-                        <i class="bi bi-trash"></i>
-                    </button>
-                </td>
-            </tr>
+            <div class="pos-order-item">
+                <div class="pos-order-thumb">${item.image_url ? `<img src="${escapeHtml(item.image_url)}" alt="" loading="lazy">` : '<i class="bi bi-basket2" aria-hidden="true"></i>'}</div>
+                <div style="min-width:0;">
+                    <div class="pos-order-name" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
+                    <div class="pos-order-controls">
+                        <button type="button" class="qty-btn" onclick="updateQty(${item.id}, -1)" aria-label="Decrease ${escapeHtml(item.name)} quantity">−</button>
+                        <input class="qty-input" type="number" min="0.001" step="0.001" value="${item.qty}" onchange="setQty(${item.id}, this.value)" aria-label="Quantity for ${escapeHtml(item.name)}" ${item.track_stock ? `max="${item.available_quantity}"` : ''}>
+                        <button type="button" class="qty-btn plus" onclick="updateQty(${item.id}, 1)" aria-label="Increase ${escapeHtml(item.name)} quantity" ${item.track_stock && item.qty >= item.available_quantity ? 'disabled title="Maximum available quantity reached"' : ''}>+</button>
+                        <button type="button" class="remove-item" onclick="removeItem(${item.id})" aria-label="Remove ${escapeHtml(item.name)}"><i class="bi bi-trash3"></i></button>
+                    </div>
+                    ${item.track_stock ? `<div class="pos-order-note">${Number(item.available_quantity).toLocaleString(undefined, { maximumFractionDigits: 3 })} ${escapeHtml(item.unit_of_measure)} available</div>` : ''}
+                </div>
+                <div class="pos-order-price">KES ${(item.price * item.qty).toFixed(2)}</div>
+            </div>
         `).join('');
 
         const totals = calculateTotals();
@@ -734,10 +1019,14 @@
 
     function buildMpesaCheckoutPayload(phone) {
         return {
+            held_order_id: activeHeldOrderId,
             shift_id: shiftId,
             shop_id: shopId,
             register_id: parseInt(document.getElementById('register-select').value, 10),
             dining_table_id: tableSelect?.value ? parseInt(tableSelect.value, 10) : null,
+            @if($mode === 'salon')
+            notes: salonSaleNotes(),
+            @endif
             items: cart.map(item => ({
                 product_id: item.id,
                 quantity: item.qty,
@@ -750,8 +1039,23 @@
         };
     }
 
-    async function watchMpesaSale(transactionId) {
-        if (mpesaPolling) return;
+    @if($mode === 'salon')
+    function salonSaleNotes() {
+        const clientName = document.getElementById('salon-client-name')?.value.trim();
+        const clientPhone = document.getElementById('salon-client-phone')?.value.trim();
+        const stylistName = document.getElementById('salon-stylist-name')?.value.trim();
+        return [
+            clientName ? `Client: ${clientName}` : null,
+            clientPhone ? `Phone: ${clientPhone}` : null,
+            stylistName ? `Service provider: ${stylistName}` : null,
+        ].filter(Boolean).join(' | ') || null;
+    }
+    @endif
+
+    async function watchMpesaSale(transactionId, heldOrderId, pendingOrderNumber) {
+        const pollingId = String(transactionId);
+        if (mpesaPollingTransactions.has(pollingId)) return;
+        mpesaPollingTransactions.add(pollingId);
         mpesaPolling = true;
         const statusUrl = @json(route('tenant.pos.mpesa.status', ['transaction' => '__TRANSACTION__']));
         const startedAt = Date.now();
@@ -764,7 +1068,12 @@
                 if (!response.ok) continue;
                 const result = await response.json();
                 if (result.sale_status === 'completed' && result.receipt_url) {
-                    window.location.href = result.receipt_url;
+                    if (Number(activeHeldOrderId) === Number(heldOrderId)) {
+                        window.location.href = result.receipt_url;
+                    } else {
+                        showHeldOrderFeedback(`Payment completed for order #${pendingOrderNumber}.`);
+                        refreshHeldOrders().catch(() => {});
+                    }
                     return;
                 }
                 if (['failed', 'timed_out'].includes(result.transaction_status)) {
@@ -774,13 +1083,16 @@
                         ? 'No confirmation arrived. Check M-Pesa before retrying; this checkout remains open.'
                         : 'M-Pesa did not complete this payment. You can retry this checkout.';
                     sendStkBtn.disabled = false;
+                    if (result.transaction_status === 'failed') continueNextOrderBtn.style.display = 'none';
+                    refreshHeldOrders().catch(() => {});
                     return;
                 }
             }
             stkStatus.textContent = 'Still waiting for Safaricom confirmation. Check M-Pesa status before retrying.';
             sendStkBtn.disabled = false;
         } finally {
-            mpesaPolling = false;
+            mpesaPollingTransactions.delete(pollingId);
+            mpesaPolling = mpesaPollingTransactions.size > 0;
         }
     }
 
@@ -796,43 +1108,20 @@
         }
     });
 
-    document.querySelectorAll('.cat-pill').forEach(btn => {
-        btn.addEventListener('click', function () {
-            document.querySelectorAll('.cat-pill').forEach(b => {
-                b.classList.remove('active');
-                b.setAttribute('aria-checked', 'false');
-            });
-            this.classList.add('active');
-            this.setAttribute('aria-checked', 'true');
-            activeCategoryId = this.getAttribute('data-category');
-            selectedCategoryLabel.textContent = this.getAttribute('data-category-label');
-            categoryFilter.classList.remove('is-open');
-            categoryFilterToggle.setAttribute('aria-expanded', 'false');
-            fetchCatalog();
-        });
-    });
-
-    categoryFilterToggle.addEventListener('click', function () {
-        const isOpen = categoryFilter.classList.toggle('is-open');
-        categoryFilterToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-    });
-    document.addEventListener('click', function (event) {
-        if (!categoryFilter.contains(event.target)) {
-            categoryFilter.classList.remove('is-open');
-            categoryFilterToggle.setAttribute('aria-expanded', 'false');
-        }
-    });
-    categoryFilter.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape') {
-            categoryFilter.classList.remove('is-open');
-            categoryFilterToggle.setAttribute('aria-expanded', 'false');
-            categoryFilterToggle.focus();
-        }
+    categoryFilterSelect.addEventListener('change', function () {
+        activeCategoryId = this.value;
+        fetchCatalog();
     });
 
     clearBtn.addEventListener('click', function () {
         window.BleMotion.confirm('Clear all items in the cart?').then(function (confirmed) {
-            if (confirmed) { cart = []; mpesaIdempotencyKey = null; renderCart(); }
+            if (confirmed) {
+                cart = [];
+                activeHeldOrderId = null;
+                orderNumberLabel.textContent = 'New Sale';
+                mpesaIdempotencyKey = null;
+                renderCart();
+            }
         });
     });
 
@@ -842,13 +1131,38 @@
         tenderAmount.value = totals.grand.toFixed(2);
         modalChange.textContent = 'KES 0.00';
         stkStatus.style.display = 'none';
+        continueNextOrderBtn.style.display = 'none';
         window.BleMotion.openModal(modal);
         tenderAmount.focus();
         tenderAmount.select();
     });
 
     cancelPayBtn.addEventListener('click', function () {
+        if (continueNextOrderBtn.style.display !== 'none') {
+            stkStatus.textContent = 'The M-Pesa prompt is still being checked. Use Continue to Next Order to keep serving.';
+            return;
+        }
         window.BleMotion.closeModal(modal);
+    });
+
+    continueNextOrderBtn.addEventListener('click', function () {
+        if (!activeHeldOrderId) return;
+        const pendingOrderNumber = orderNumberLabel.textContent.replace(/^#/, '');
+        orderNumberLabel.dataset.pendingOrderNumber = pendingOrderNumber;
+        cart = [];
+        activeHeldOrderId = null;
+        orderNumberLabel.textContent = 'New Sale';
+        if (tableSelect) {
+            tableSelect.value = '';
+            tableSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        updateOrderTableLabel();
+        renderCart();
+        continueNextOrderBtn.style.display = 'none';
+        sendStkBtn.disabled = false;
+        window.BleMotion.closeModal(modal);
+        showHeldOrderFeedback(`Order #${pendingOrderNumber} is waiting for M-Pesa confirmation. You can continue serving.`);
+        refreshHeldOrders().catch(() => {});
     });
 
     tenderAmount.addEventListener('input', function () {
@@ -880,6 +1194,9 @@
         stkStatus.textContent = 'Sending STK Push prompt to ' + phone + '...';
 
         try {
+            await saveCurrentHeldOrder(false);
+            const pendingOrderId = activeHeldOrderId;
+            orderNumberLabel.dataset.pendingOrderNumber = orderNumberLabel.textContent.replace(/^#/, '');
             const res = await fetch("{{ route('tenant.pos.mpesa.stk-push') }}", {
                 method: 'POST',
                 headers: {
@@ -897,15 +1214,20 @@
             stkStatus.textContent = data.customer_message || (data.success ? 'STK Push sent!' : 'STK Push failed.');
             if (data.success && data.transaction_id) {
                 stkStatus.textContent = 'STK Push sent. Waiting for the customer to complete payment...';
-                watchMpesaSale(data.transaction_id);
+                continueNextOrderBtn.style.display = 'inline-flex';
+                sendStkBtn.disabled = true;
+                watchMpesaSale(data.transaction_id, pendingOrderId, orderNumberLabel.dataset.pendingOrderNumber);
             } else {
+                continueNextOrderBtn.style.display = 'none';
+                refreshHeldOrders().catch(() => {});
                 sendStkBtn.disabled = false;
             }
         } catch (e) {
+            continueNextOrderBtn.style.display = 'none';
             stkStatus.style.background = 'transparent';
             stkStatus.style.boxShadow = '0 4px 14px rgba(220, 38, 38, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06)';
             stkStatus.style.color = '#991b1b';
-            stkStatus.textContent = 'Network error sending STK Push.';
+            stkStatus.textContent = e.message || 'Network error sending STK Push.';
         } finally {
             if (!mpesaPolling) sendStkBtn.disabled = false;
         }
@@ -924,6 +1246,7 @@
         submitSaleBtn.textContent = 'Processing...';
 
         const payload = {
+            held_order_id: activeHeldOrderId,
             shift_id: shiftId,
             shop_id: shopId,
             register_id: parseInt(document.getElementById('register-select').value),
@@ -931,8 +1254,10 @@
             items: cart.map(i => ({
                 product_id: i.id,
                 quantity: i.qty,
+                batch_id: i.batch_id ?? null,
                 prescription_id: i.prescription_id,
-                pharmacist_user_id: i.pharmacist_user_id
+                pharmacist_user_id: i.pharmacist_user_id,
+                discount: i.discount || 0,
             })),
             payments: [{
                 method: paymentMethod.value,
@@ -940,6 +1265,10 @@
                 reference: document.getElementById('payment-ref')?.value || null
             }]
         };
+
+        @if($mode === 'salon')
+        payload.notes = salonSaleNotes();
+        @endif
 
         try {
             const res = await fetch("{{ route('tenant.pos.process') }}", {

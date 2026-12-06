@@ -267,11 +267,10 @@ a:hover {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  overflow-y: auto;
-  overflow-x: hidden;
+  position: relative;
+  align-self: stretch;
+  height: auto;
+  overflow: visible;
   transition: width var(--dur-base) var(--ease-smooth);
   z-index: 40;
 }
@@ -2746,6 +2745,8 @@ html, body {
     top: 0;
     height: 100dvh;
     width: 260px !important;
+    overflow-y: auto;
+    overflow-x: hidden;
     z-index: 60;
     transform: translateX(-100%);
     transition: transform var(--dur-base) var(--ease-smooth);
@@ -3068,3 +3069,32 @@ body.motion-modal-open #app { filter: blur(4px); }
 .otp-mode-toggle { display: block; margin: 0 auto 14px; padding: 4px 0; border: 0; background: transparent; color: var(--clr-green-hover); font-size: 12px; cursor: pointer; }
 .otp-mode-toggle:hover { color: var(--clr-green-active); text-decoration: underline; }
 .otp-error { margin: 0 0 12px; color: var(--clr-red); font-size: 12px; text-align: center; }
+
+/* Tenant subscription plan and payment cards */
+.subscription-plan-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 22px; margin-bottom: 24px; }
+.subscription-card.panel { min-width: 0; padding: 28px; border: 0 !important; border-radius: 18px; background: #fff; box-shadow: 0 14px 34px rgba(15, 35, 58, .14); }
+.subscription-card-title { margin: 0 0 18px; color: var(--clr-text); font-size: 18px; font-weight: 750; }
+.tenant-package-preview { padding: 0; border: 0; border-radius: 0; background: transparent; text-align: left; }
+.tenant-package-preview h3 { margin: 0 0 8px; color: var(--clr-green-hover); font-size: 24px; font-weight: 800; }
+.tenant-package-preview > p { font-size: 14px; }
+.tenant-package-price { margin: 18px 0; padding: 16px 0; border-top: 1px solid var(--clr-border); border-bottom: 1px solid var(--clr-border); color: var(--clr-text); font-size: 16px; font-weight: 750; line-height: 1.6; }
+.tenant-package-includes { margin: 18px 0; font-size: 14px; }
+.tenant-package-includes > strong { color: var(--clr-text); font-size: 14px; }
+.tenant-package-includes ul { display: flex; max-width: 100%; flex-direction: column; align-items: flex-start; gap: 9px; margin: 12px 0 0; padding: 0; list-style: none; }
+.tenant-package-includes li { display: flex; align-items: flex-start; justify-content: flex-start; gap: 9px; color: var(--clr-text); text-align: left; }
+.tenant-package-feature-icon { display: inline-flex; width: 20px; height: 20px; flex: 0 0 20px; align-items: center; justify-content: center; border-radius: 0; background: transparent; color: var(--clr-green-hover); font-size: 15px; font-weight: 850; }
+#preview-limits { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--clr-border); color: #34465c; font-size: 13px; line-height: 1.6; }
+.subscription-divider { margin: 24px 0; border: 0; border-top: 1px solid var(--clr-border); }
+.subscription-current-details { display: flex; flex-direction: column; gap: 11px; color: var(--clr-text); font-size: 13px; }
+.subscription-current-details > div { line-height: 1.55; }
+.subscription-choice-form { display: flex; flex-direction: column; gap: 16px; }
+.subscription-payment-summary { padding: 16px 18px; border-left: 4px solid var(--clr-green-hover); border-radius: 8px; background: #fff; box-shadow: 0 8px 22px rgba(15, 35, 58, .1); }
+.subscription-payment-label { margin-bottom: 5px; color: var(--clr-text); font-size: 13px; font-weight: 700; }
+.subscription-payment-summary strong { display: block; color: var(--clr-green-hover); font-size: 24px; font-weight: 850; font-variant-numeric: tabular-nums; }
+.subscription-payment-summary p { margin: 7px 0 0; color: #34465c; font-size: 12px; line-height: 1.5; }
+.subscription-choice-form > button { width: 100%; min-height: 46px; margin-top: 4px; }
+.subscription-pricing-note { margin: -4px 0 24px; font-size: 13px; }
+@media (max-width: 760px) {
+  .subscription-plan-layout { grid-template-columns: minmax(0, 1fr); }
+  .subscription-card.panel { padding: 22px; }
+}

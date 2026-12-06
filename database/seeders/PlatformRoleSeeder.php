@@ -39,6 +39,9 @@ class PlatformRoleSeeder extends Seeder
             'platform.audit.export' => ['audit', 'export'],
             'platform.support.view' => ['support', 'view'],
             'platform.compliance.view' => ['compliance', 'view'],
+            'platform.etims.manage' => ['compliance', 'etims.manage'],
+            'platform.integrations.mpesa.manage' => ['integrations', 'mpesa.manage'],
+            'platform.integrations.etims.manage' => ['integrations', 'etims.manage'],
             'platform.infrastructure.view' => ['infrastructure', 'view'],
         ];
 
@@ -56,7 +59,7 @@ class PlatformRoleSeeder extends Seeder
             'platform-operations-administrator' => ['Platform Operations Administrator', 'Tenant lifecycle, provisioning and infrastructure operations.', ['platform.dashboard.view', 'platform.tenants.view', 'platform.tenants.suspend', 'platform.tenants.reactivate', 'platform.provisioning.view', 'platform.provisioning.retry', 'platform.provisioning.abort', 'platform.infrastructure.view']],
             'billing-administrator' => ['Billing Administrator', 'Plans, subscriptions and platform billing.', ['platform.dashboard.view', 'platform.tenants.view', 'platform.billing.view', 'platform.billing.plans.manage', 'platform.billing.subscriptions.manage']],
             'support-agent' => ['Support Agent', 'Tenant metadata and support workflows.', ['platform.dashboard.view', 'platform.tenants.view', 'platform.support.view']],
-            'compliance-etims-officer' => ['Compliance / eTIMS Officer', 'Compliance metadata and eTIMS oversight.', ['platform.dashboard.view', 'platform.tenants.view', 'platform.compliance.view']],
+            'compliance-etims-officer' => ['Compliance / eTIMS Officer', 'Compliance metadata and eTIMS oversight.', ['platform.dashboard.view', 'platform.tenants.view', 'platform.compliance.view', 'platform.etims.manage', 'platform.integrations.etims.manage']],
             'platform-auditor' => ['Platform Auditor', 'Read-only audit and platform reports.', ['platform.dashboard.view', 'platform.tenants.view', 'platform.audit.view', 'platform.audit.export', 'platform.security.view', 'platform.billing.view']],
             'security-officer' => ['Security Officer', 'Security events, session revocation and account controls.', ['platform.dashboard.view', 'platform.security.view', 'platform.security.users.view', 'platform.security.users.status', 'platform.security.users.mfa-reset.request', 'platform.security.sessions.revoke', 'platform.security.approvals.review', 'platform.audit.view']],
         ];

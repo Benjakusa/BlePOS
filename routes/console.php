@@ -11,6 +11,7 @@ Artisan::command('inspire', function () {
 Schedule::command('platform:expire-approvals')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('platform:backup')->dailyAt('01:00')->withoutOverlapping();
 Schedule::command('platform:backup-prune')->dailyAt('02:00')->withoutOverlapping();
+Schedule::command('platform:bill-perpetual-services')->dailyAt('02:30')->withoutOverlapping();
 
 Schedule::command('health:heartbeat')->everyMinute()->withoutOverlapping();
 Schedule::command('health:check')->everyMinute()->withoutOverlapping();

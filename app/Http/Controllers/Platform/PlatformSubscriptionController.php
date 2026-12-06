@@ -7,13 +7,17 @@ use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Services\PlatformAuditRecorder;
+use App\Services\PlatformBillingService;
+use App\Services\WorkspaceNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class PlatformSubscriptionController extends Controller
 {
     public function __construct(
-        protected PlatformAuditRecorder $audit
+        protected PlatformAuditRecorder $audit,
+        protected PlatformBillingService $billing,
+        protected WorkspaceNotificationService $notifications,
     ) {}
 
     public function assign(Request $request, Tenant $tenant): RedirectResponse
@@ -22,12 +26,34 @@ class PlatformSubscriptionController extends Controller
 
         $validated = $request->validate([
             'plan_id' => ['required', 'integer', 'exists:plans,id'],
-            'billing_cycle' => ['required', 'string', 'in:monthly,annual'],
+            'billing_cycle' => ['required', 'string', 'in:monthly,annual,one_off'],
             'status' => ['required', 'string', 'in:trial,active,grace_period,past_due,suspended'],
         ]);
 
         $plan = Plan::query()->findOrFail($validated['plan_id']);
         abort_unless($plan->is_active, 422, 'Cannot assign an inactive plan.');
+
+        if ($plan->pricing_model === 'one_off') {
+            abort_unless($validated['billing_cycle'] === 'one_off', 422, 'Select the one-time perpetual license billing option.');
+            [$subscription, $invoice] = $this->billing->purchasePerpetualLicense(
+                tenant: $tenant,
+                plan: $plan,
+                notes: 'Perpetual software license assigned by platform billing staff.',
+            );
+            $this->notifications->invoiceIssued($invoice);
+            $this->audit->record(
+                actorId: $request->user('platform')?->id,
+                action: 'subscription.perpetual_license_invoice',
+                targetType: Subscription::class,
+                targetId: (string) $subscription->id,
+                details: ['tenant_id' => $tenant->id, 'plan_id' => $plan->id, 'invoice_id' => $invoice->id],
+            );
+
+            return redirect()->route('platform.invoices.show', $invoice)
+                ->with('notice', 'Perpetual license invoice issued. Permanent plan access starts after payment.');
+        }
+
+        abort_unless($plan->pricing_model === 'recurring' && in_array($validated['billing_cycle'], ['monthly', 'annual'], true), 422, 'Select a billing cycle supported by this plan.');
 
         $currentSub = Subscription::query()->where('tenant_id', $tenant->id)->latest()->first();
 

@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Jobs\SubmitEtimsInvoiceJob;
 use App\Models\CashierShift;
 use App\Models\CatalogItem;
 use App\Models\MpesaTransaction;
 use App\Models\PharmacyBatch;
+use App\Models\PosHeldOrder;
 use App\Models\Product;
 use App\Models\Register;
 use App\Models\Sale;
@@ -15,6 +17,7 @@ use App\Models\Shop;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class SaleService
@@ -57,7 +60,7 @@ class SaleService
         ], JSON_THROW_ON_ERROR));
 
         try {
-            return DB::transaction(function () use (
+            $sale = DB::transaction(function () use (
                 $shop,
                 $register,
                 $user,
@@ -205,6 +208,9 @@ class SaleService
                         'tax_rate' => $taxRate,
                         'tax_amount' => $taxAmount,
                         'total_price' => $lineTotal,
+                        'etims_tax_type_code' => $catalogItem->etims_tax_type_code,
+                        'etims_item_class_code' => $catalogItem->etims_item_class_code,
+                        'etims_item_type_code' => $catalogItem->etims_item_type_code,
                         'availability_release_at' => $product->is_reusable && $product->track_stock
                             ? now()->addHours((int) $product->availability_period_hours)
                             : null,
@@ -341,17 +347,41 @@ class SaleService
 
                 return $sale;
             });
+            $this->dispatchEtimsInvoiceIfEnabled($sale);
+
+            return $sale;
         } catch (QueryException $exception) {
             $message = strtolower($exception->getMessage());
             if (str_contains($message, 'unique') || str_contains($message, 'duplicate')) {
                 $existing = Sale::withoutGlobalScopes()->where('tenant_id', $shop->tenant_id)
                     ->where('idempotency_key', $idempotencyKey)->first();
                 if ($existing && hash_equals((string) $existing->idempotency_fingerprint, $idempotencyFingerprint)) {
+                    $this->dispatchEtimsInvoiceIfEnabled($existing);
+
                     return $existing;
                 }
             }
 
             throw $exception;
+        }
+    }
+
+    private function dispatchEtimsInvoiceIfEnabled(Sale $sale): void
+    {
+        try {
+            if (! app(\App\Services\Etims\EtimsService::class)->isEnabled((int) $sale->tenant_id)) return;
+            if (in_array($sale->etims_status, ['complete', 'pending', 'queued'], true)) return;
+
+            $sale->forceFill(['etims_status' => 'queued', 'etims_sync_status' => 'queued', 'etims_error' => null])->save();
+            SubmitEtimsInvoiceJob::dispatch((int) $sale->tenant_id, (int) $sale->id)->afterCommit();
+        } catch (\Throwable $exception) {
+            // Fiscalization must never roll back or interrupt a completed POS checkout.
+            $sale->forceFill(['etims_status' => 'failed', 'etims_sync_status' => 'failed', 'etims_error' => 'Could not enqueue DigiTax invoice submission.'])->save();
+            Log::error('Could not enqueue eTIMS invoice submission', [
+                'tenant_id' => $sale->tenant_id,
+                'sale_id' => $sale->id,
+                'error' => $exception->getMessage(),
+            ]);
         }
     }
 
@@ -464,7 +494,7 @@ class SaleService
                 $this->inventory->reserveForPendingSale($sale, $payload['items'], $user);
                 $this->inventory->settlePendingSaleReservation($sale, 'consumed');
 
-                return $this->createSale(
+                $completedSale = $this->createSale(
                     shop: Shop::query()->findOrFail($sale->shop_id),
                     register: Register::query()->findOrFail($sale->register_id),
                     user: $user,
@@ -476,6 +506,17 @@ class SaleService
                     idempotencyKey: (string) $sale->idempotency_key,
                     verifiedMpesaTransaction: $lockedTransaction,
                 );
+                PosHeldOrder::withoutGlobalScopes()
+                    ->where('tenant_id', $sale->tenant_id)
+                    ->where('pending_sale_id', $sale->id)
+                    ->update([
+                        'status' => 'completed',
+                        'completed_sale_id' => $completedSale->id,
+                        'pending_sale_id' => null,
+                        'completed_at' => now(),
+                    ]);
+
+                return $completedSale;
             } finally {
                 TenantContext::setTenant($previousTenant);
             }

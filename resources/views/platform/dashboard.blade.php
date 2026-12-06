@@ -122,7 +122,7 @@
         <i class="bi bi-receipt" style="font-size: 18px;"></i>
         <div>
             <strong>eTIMS Fiscal Subsystem:</strong> Status is <span class="badge badge-warning">{{ $compliance['metrics']['etims_status'] }}</span>
-            <span class="muted" style="margin-left: 8px;">(Regulatory compliance certified checklist tracking {{ $compliance['metrics']['cert_passed'] }}/{{ $compliance['metrics']['cert_total'] }} requirements)</span>
+            <span class="muted" style="margin-left: 8px;">(Internal readiness checks passed: {{ $compliance['metrics']['cert_passed'] }}/{{ $compliance['metrics']['cert_total'] }}; KRA approval evidence is tracked separately)</span>
         </div>
     </div>
     <a href="{{ route('platform.compliance.index') }}" class="btn btn-sm btn-secondary">
@@ -431,7 +431,7 @@
             <div class="stat-card" style="padding: 14px;">
                 <div class="stat-body">
                     <div class="stat-label">eTIMS Checklist</div>
-                    <div class="stat-value text-green" style="font-size: 20px;">{{ $compliance['metrics']['cert_passed'] }} / {{ $compliance['metrics']['cert_total'] }}</div>
+                    <div class="stat-value {{ $compliance['metrics']['etims_status'] === 'CERTIFIED' ? 'text-green' : 'text-warning' }}" style="font-size: 20px;">{{ $compliance['metrics']['cert_passed'] }} / {{ $compliance['metrics']['cert_total'] }}</div>
                 </div>
             </div>
             <div class="stat-card" style="padding: 14px;">

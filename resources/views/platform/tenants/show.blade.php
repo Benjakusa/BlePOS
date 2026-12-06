@@ -117,11 +117,15 @@
             </div>
             <div style="padding: 12px; border-radius: 6px; box-shadow: var(--shadow-sm);">
                 <div class="muted" style="font-size: 12px;">Billing Cycle</div>
-                <strong>{{ ucfirst($subscription->billing_cycle) }}</strong>
-                ({{ $subscription->plan->currency }} {{ number_format((float) ($subscription->billing_cycle === 'annual' ? $subscription->plan->annual_price : $subscription->plan->monthly_price), 2) }})
+                @if($subscription->billing_cycle === 'one_off')
+                    <strong>{{ $subscription->status === 'active' ? 'Permanent license' : 'One-time license payment pending' }}</strong><br><small class="muted">{{ $subscription->status === 'active' ? 'Annual hosting and maintenance support' : 'Access begins after the license and first-year support invoice is paid' }}</small>
+                @else
+                    <strong>{{ ucfirst($subscription->billing_cycle) }}</strong>
+                    ({{ $subscription->plan->currency }} {{ number_format((float) ($subscription->billing_cycle === 'annual' ? $subscription->plan->annual_price : $subscription->plan->monthly_price), 2) }})
+                @endif
             </div>
             <div style="padding: 12px; border-radius: 6px; box-shadow: var(--shadow-sm);">
-                <div class="muted" style="font-size: 12px;">Renews At</div>
+                <div class="muted" style="font-size: 12px;">{{ $subscription->billing_cycle === 'one_off' ? 'Next Service Invoice' : 'Renews At' }}</div>
                 <strong>{{ $subscription->renews_at ? $subscription->renews_at->format('M d, Y') : '—' }}</strong>
             </div>
             <div style="padding: 12px; border-radius: 6px; box-shadow: var(--shadow-sm);">
@@ -173,19 +177,24 @@
             <form action="{{ route('platform.tenants.subscription.assign', $tenant) }}" method="POST" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start;">
                 @csrf
                 <div style="min-width: 220px;">
-                    <x-input type="select" name="plan_id" label="Plan" :required="true">
+                    <x-input type="select" name="plan_id" id="plan_id" label="Plan" :required="true">
                         <option value="">— Select Plan —</option>
                         @foreach($availablePlans as $p)
-                            <option value="{{ $p->id }}" {{ ($subscription && $subscription->plan_id == $p->id) ? 'selected' : '' }}>
-                                {{ $p->name }} ({{ $p->currency }} {{ number_format((float) $p->monthly_price, 2) }}/mo)
+                            <option value="{{ $p->id }}" data-pricing-model="{{ $p->pricing_model }}" {{ ($subscription && $subscription->plan_id == $p->id) ? 'selected' : '' }}>
+                                @if($p->pricing_model === 'one_off')
+                                    {{ $p->name }} ({{ $p->currency }} {{ number_format((float) $p->one_time_package_price, 2) }} once + {{ $p->currency }} {{ number_format((float) $p->annual_support_price, 2) }}/year support)
+                                @else
+                                    {{ $p->name }} ({{ $p->currency }} {{ number_format((float) $p->monthly_price, 2) }}/mo)
+                                @endif
                             </option>
                         @endforeach
                     </x-input>
                 </div>
                 <div style="min-width: 140px;">
-                    <x-input type="select" name="billing_cycle" label="Billing Cycle" :required="true">
+                    <x-input type="select" name="billing_cycle" id="tenant-plan-billing-cycle" label="Billing Cycle" :required="true">
                         <option value="monthly" {{ ($subscription && $subscription->billing_cycle === 'monthly') ? 'selected' : '' }}>Monthly</option>
                         <option value="annual" {{ ($subscription && $subscription->billing_cycle === 'annual') ? 'selected' : '' }}>Annual</option>
+                        <option value="one_off" {{ ($subscription && $subscription->billing_cycle === 'one_off') ? 'selected' : '' }}>One-time perpetual license</option>
                     </x-input>
                 </div>
                 <div style="min-width: 130px;">
@@ -199,6 +208,23 @@
         </div>
     @endif
 </section>
+
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
+(() => {
+    const plan = document.getElementById('plan_id');
+    const cycle = document.getElementById('tenant-plan-billing-cycle');
+    if (!plan || !cycle) return;
+    const sync = () => {
+        const model = plan.selectedOptions[0]?.dataset.pricingModel || 'recurring';
+        Array.from(cycle.options).forEach(option => {
+            option.disabled = model === 'one_off' ? option.value !== 'one_off' : option.value === 'one_off';
+        });
+        if (cycle.selectedOptions[0]?.disabled) cycle.value = model === 'one_off' ? 'one_off' : 'monthly';
+    };
+    plan.addEventListener('change', sync);
+    sync();
+})();
+</script>
 
 @if(auth('platform')->user()->hasPermission('platform.modules.manage'))
     <section class="panel" style="max-width: 100%; margin-bottom: 24px;">

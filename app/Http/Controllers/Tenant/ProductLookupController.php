@@ -37,11 +37,14 @@ class ProductLookupController extends Controller
 
         $search = $request->string('q')->trim()->value() ?: $request->string('barcode')->trim()->value();
         $categoryId = $request->string('category_id')->trim()->value();
+        $salonServices = $request->boolean('salon_services');
+        abort_if($salonServices && ! in_array($tenant->industry, ['salon', 'beauty-salon', 'spa'], true), 403, 'Salon service lookup is only available to salon businesses.');
 
         $products = Product::query()
             ->with(['catalogItem.category'])
             ->addSelect(['available_quantity' => $availableStock])
             ->where('is_active', true)
+            ->when($salonServices, fn ($query) => $query->where('unit_of_measure', 'service')->where('track_stock', false))
             ->whereHas('catalogItem', fn ($catalog) => $catalog->where('is_active', true))
             ->where(function ($available) use ($shop): void {
                 $available->where('track_stock', false)

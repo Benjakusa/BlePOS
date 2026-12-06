@@ -9,12 +9,16 @@
         <p style="font-size: 13px; color: #64748b; margin: 4px 0 0 0;">Manage platform-level M-Pesa credentials and view tenant configuration summary.</p>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        @if(auth('platform')->user()->hasPermission('platform.billing.view'))
         <a href="{{ route('platform.mpesa.refunds.index') }}" class="btn btn-secondary" style="text-decoration: none;">
             <i class="bi bi-arrow-counterclockwise"></i> Refund review ({{ $pendingRefundCount }})
         </a>
+        @endif
+        @if(auth('platform')->user()->hasPermission('platform.integrations.mpesa.manage'))
         <a href="{{ route('platform.mpesa.create') }}" class="btn" style="text-decoration: none;">
             <i class="bi bi-plus-lg"></i> Add Platform Credential
         </a>
+        @endif
     </div>
 </div>
 
@@ -63,12 +67,14 @@
                         @endif
                     </div>
                     <div style="display: flex; gap: 8px; margin-top: 6px;">
+                        @if(auth('platform')->user()->hasPermission('platform.integrations.mpesa.manage'))
                         <a href="{{ route('platform.mpesa.edit', $cred) }}" class="btn btn-secondary" style="font-size: 12px; text-decoration: none;">Edit</a>
                         <form action="{{ route('platform.mpesa.destroy', $cred) }}" method="POST" data-motion-confirm="Delete platform credential?" style="margin: 0;">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="btn btn-secondary" style="font-size: 12px; color: #dc2626;">Delete</button>
                         </form>
+                        @endif
                     </div>
                 </div>
             @endforeach
