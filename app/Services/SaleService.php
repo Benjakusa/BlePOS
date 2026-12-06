@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\StockMovementType;
 use App\Jobs\SubmitEtimsInvoiceJob;
 use App\Models\CashierShift;
 use App\Models\CatalogItem;
@@ -14,6 +15,7 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SalePayment;
 use App\Models\Shop;
+use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -60,7 +62,7 @@ class SaleService
         ], JSON_THROW_ON_ERROR));
 
         try {
-            $sale = DB::transaction(function () use (
+            $sale = $this->inventory->runWithDeadlockRetry(function () use (
                 $shop,
                 $register,
                 $user,
@@ -132,21 +134,46 @@ class SaleService
                     'notes' => $notes,
                 ]);
 
+                // Lock all referenced products and catalog items in deterministic ascending product_id order.
+                $sortedProductIds = collect($items)
+                    ->pluck('product_id')
+                    ->map(fn ($id): int => (int) $id)
+                    ->unique()
+                    ->sort()
+                    ->values()
+                    ->all();
+
+                $lockedProducts = Product::query()
+                    ->where('tenant_id', $shop->tenant_id)
+                    ->where('is_active', true)
+                    ->whereIn('id', $sortedProductIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
+                $lockedCatalogItems = CatalogItem::query()
+                    ->where('tenant_id', $shop->tenant_id)
+                    ->whereIn('product_id', $sortedProductIds)
+                    ->where('is_active', true)
+                    ->orderBy('product_id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('product_id');
+
+                $stockDeductions = [];
+
                 foreach ($items as $itemData) {
-                    $product = Product::query()->where('tenant_id', $shop->tenant_id)
-                        ->where('is_active', true)->lockForUpdate()->findOrFail($itemData['product_id']);
-                    $catalogItem = CatalogItem::query()
-                        ->where('tenant_id', $shop->tenant_id)
-                        ->where('product_id', $product->id)
-                        ->where('is_active', true)
-                        ->lockForUpdate()
-                        ->firstOrFail();
+                    $productId = (int) $itemData['product_id'];
+                    $product = $lockedProducts->get($productId) ?? throw (new \Illuminate\Database\Eloquent\ModelNotFoundException)->setModel(Product::class, [$productId]);
+                    $catalogItem = $lockedCatalogItems->get($productId) ?? throw (new \Illuminate\Database\Eloquent\ModelNotFoundException)->setModel(CatalogItem::class, [$productId]);
                     abort_if(
                         $product->is_reusable && (! $product->track_stock || (int) $product->availability_period_hours < 1),
                         422,
                         'Reusable products must track stock and have a positive availability period.'
                     );
-                    $qty = (float) ($itemData['quantity'] ?? 1.0);
+                    $qtyStr = $this->inventory->normalizeDecimal($itemData['quantity'] ?? '1', 4);
+                    $qty = (float) $qtyStr;
                     if ($shop->tenant?->industry === 'pharmacy') {
                         abort_if(
                             ! empty($itemData['pharmacist_user_id']) && (int) $itemData['pharmacist_user_id'] !== (int) $user->id,
@@ -171,7 +198,7 @@ class SaleService
                     $discountEnabled = $user->hasPermission('pos.discount.apply') || $user->hasPermission('pos.sale.discount');
                     $discountOverride = $user->hasPermission('pos.discount.override');
                     abort_if(bccomp($itemDiscount, '0.00', 2) > 0 && ! $discountEnabled && ! $discountOverride, 403, 'Discount permission required.');
-                    $lineGross = bcmul($unitPrice, (string) $qty, 2);
+                    $lineGross = bcmul($unitPrice, $qtyStr, 2);
                     abort_if(bccomp($itemDiscount, $lineGross, 2) > 0, 422, 'Discount cannot exceed item price.');
                     if (bccomp($itemDiscount, '0.00', 2) > 0 && ! $discountOverride) {
                         $discountCapPercent = number_format((float) config('pos.max_discount_percent', 10), 2, '.', '');
@@ -179,7 +206,7 @@ class SaleService
                         abort_if(bccomp($itemDiscount, $discountCap, 2) > 0, 422, 'Discount exceeds the cashier discount limit. Supervisor approval is required.');
                     }
 
-                    $lineSub = bcsub(bcmul($unitPrice, (string) $qty, 4), $itemDiscount, 2);
+                    $lineSub = bcsub(bcmul($unitPrice, $qtyStr, 4), $itemDiscount, 2);
 
                     // Tax calculation
                     $taxRate = (string) $catalogItem->tax_rate;
@@ -201,7 +228,7 @@ class SaleService
                         'sale_id' => $sale->id,
                         'product_id' => $product->id,
                         'product_name' => $product->name,
-                        'quantity' => $qty,
+                        'quantity' => $qtyStr,
                         'unit_cost' => $product->cost_price,
                         'unit_price' => $unitPrice,
                         'discount_amount' => $itemDiscount,
@@ -216,24 +243,25 @@ class SaleService
                             : null,
                     ]);
 
-                    // Stock deduction
                     if ($product->track_stock) {
-                        $this->inventory->adjustStock(
-                            product: $product,
-                            shop: $shop,
-                            quantityDelta: -abs($qty),
-                            type: 'sale',
-                            user: $user,
-                            reason: "POS Sale #{$saleNumber}",
-                            referenceType: 'Sale',
-                            referenceId: (string) $sale->id
-                        );
+                        $stockDeductions[] = [
+                            'product' => $product,
+                            'quantity_delta' => '-'.ltrim($qtyStr, '-'),
+                            'type' => StockMovementType::SALE,
+                            'reason' => "POS Sale #{$saleNumber}",
+                            'reference_type' => 'Sale',
+                            'reference_id' => (string) $sale->id,
+                        ];
                     }
 
                     $subtotal = bcadd($subtotal, $lineSub, 2);
                     $discountTotal = bcadd($discountTotal, $itemDiscount, 2);
                     $taxTotal = bcadd($taxTotal, $taxAmount, 2);
                     $grandTotal = bcadd($grandTotal, $lineTotal, 2);
+                }
+
+                if ($stockDeductions !== []) {
+                    $this->inventory->adjustStockBatch($shop, $stockDeductions, $user);
                 }
 
                 foreach ($pharmacyDispensings as [$product, $qty, $batch, $itemData, $pharmacist]) {
@@ -575,43 +603,195 @@ class SaleService
     }
 
     /**
-     * Void a completed sale and reverse stock deductions.
+     * Void a completed sale and reverse stock deductions, shift totals, pharmacy dispensing, and accounting.
      */
     public function voidSale(Sale $sale, User $user, string $reason): Sale
     {
-        return DB::transaction(function () use ($sale, $user, $reason): Sale {
-            abort_unless($sale->isCompleted(), 422, 'Only completed sales can be voided.');
+        return $this->inventory->runWithDeadlockRetry(function () use ($sale, $user, $reason): Sale {
+            $lockedSale = Sale::withoutGlobalScopes()
+                ->whereKey($sale->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            // Reverse stock for all items
-            foreach ($sale->items as $item) {
-                if ($item->product->track_stock) {
-                    $this->inventory->adjustStock(
-                        product: $item->product,
-                        shop: $sale->shop,
-                        quantityDelta: (float) $item->quantity,
-                        type: 'void',
-                        user: $user,
-                        reason: "Void Sale #{$sale->sale_number}: {$reason}",
-                        referenceType: 'Sale',
-                        referenceId: (string) $sale->id
-                    );
+            abort_unless($lockedSale->isCompleted(), 422, 'Only completed sales can be voided.');
+
+            $alreadyVoidedInLedger = StockMovement::withoutGlobalScopes()
+                ->where('tenant_id', $lockedSale->tenant_id)
+                ->where('shop_id', $lockedSale->shop_id)
+                ->whereIn('reference_type', ['Sale', Sale::class])
+                ->where('reference_id', (string) $lockedSale->id)
+                ->where('type', StockMovementType::VOID->value)
+                ->lockForUpdate()
+                ->exists();
+            abort_if($alreadyVoidedInLedger, 422, 'This sale has already been voided in the inventory ledger.');
+
+            $shop = Shop::withoutGlobalScopes()->findOrFail($lockedSale->shop_id);
+            $saleItems = SaleItem::query()
+                ->where('sale_id', $lockedSale->id)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            // Identify exact original sale stock movements instead of blindly adding SaleItem quantities.
+            $originalSaleMovements = StockMovement::withoutGlobalScopes()
+                ->where('tenant_id', $lockedSale->tenant_id)
+                ->where('shop_id', $lockedSale->shop_id)
+                ->whereIn('reference_type', ['Sale', Sale::class])
+                ->where('reference_id', (string) $lockedSale->id)
+                ->where('type', StockMovementType::SALE->value)
+                ->orderBy('product_id')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            // Subtract any reusable_return quantities already processed by the scheduler for this sale's items.
+            $saleItemIds = $saleItems->pluck('id')->map(fn ($id): string => (string) $id)->all();
+            $alreadyReturnedByProduct = [];
+            if ($saleItemIds !== []) {
+                $reusableReturns = StockMovement::withoutGlobalScopes()
+                    ->where('tenant_id', $lockedSale->tenant_id)
+                    ->where('shop_id', $lockedSale->shop_id)
+                    ->where('reference_type', 'SaleItem')
+                    ->whereIn('reference_id', $saleItemIds)
+                    ->where('type', StockMovementType::REUSABLE_RETURN->value)
+                    ->lockForUpdate()
+                    ->get();
+
+                foreach ($reusableReturns as $returnMovement) {
+                    $pid = (int) $returnMovement->product_id;
+                    $qty = $this->inventory->normalizeDecimal((string) $returnMovement->quantity, 4);
+                    if (bccomp($qty, '0.0000', 4) > 0) {
+                        $alreadyReturnedByProduct[$pid] = isset($alreadyReturnedByProduct[$pid])
+                            ? bcadd($alreadyReturnedByProduct[$pid], $qty, 4)
+                            : $qty;
+                    }
                 }
             }
 
-            $sale->update([
+            // Aggregate deducted quantities per product from the original sale movements.
+            $deductedByProduct = [];
+            foreach ($originalSaleMovements as $movement) {
+                $pid = (int) $movement->product_id;
+                $rawQty = $this->inventory->normalizeDecimal((string) $movement->quantity, 4);
+                if (bccomp($rawQty, '0.0000', 4) >= 0) {
+                    continue;
+                }
+                $absQty = ltrim($rawQty, '-');
+                $deductedByProduct[$pid] = isset($deductedByProduct[$pid])
+                    ? bcadd($deductedByProduct[$pid], $absQty, 4)
+                    : $absQty;
+            }
+
+            ksort($deductedByProduct, SORT_NUMERIC);
+            $products = $deductedByProduct !== []
+                ? Product::withoutGlobalScopes()
+                    ->where('tenant_id', $lockedSale->tenant_id)
+                    ->whereIn('id', array_keys($deductedByProduct))
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id')
+                : collect();
+
+            $restorations = [];
+            foreach ($deductedByProduct as $productId => $deductedQty) {
+                $alreadyReturned = $alreadyReturnedByProduct[$productId] ?? '0.0000';
+                $toRestore = bcsub($deductedQty, $alreadyReturned, 4);
+                if (bccomp($toRestore, '0.0000', 4) <= 0) {
+                    continue;
+                }
+                $product = $products->get($productId);
+                if (! $product) {
+                    continue;
+                }
+                $restorations[] = [
+                    'product' => $product,
+                    'quantity_delta' => $toRestore,
+                    'type' => StockMovementType::VOID,
+                    'reason' => "Void Sale #{$lockedSale->sale_number}: {$reason}",
+                    'reference_type' => 'Sale',
+                    'reference_id' => (string) $lockedSale->id,
+                ];
+            }
+
+            if ($restorations !== []) {
+                $this->inventory->adjustStockBatch($shop, $restorations, $user);
+            }
+
+            // Mark pending reusable release schedules as closed so scheduled release never double-restores.
+            $now = now();
+            foreach ($saleItems as $saleItem) {
+                if ($saleItem->availability_release_at !== null && $saleItem->availability_released_at === null) {
+                    $saleItem->forceFill(['availability_released_at' => $now])->save();
+                }
+            }
+
+            // Reverse pharmacy batch and prescription dispensing logs if any.
+            $this->pharmacy->reverseSaleDispensing($lockedSale, $user, $reason);
+
+            // Reverse open cashier shift totals consistently.
+            if ($lockedSale->cashier_shift_id) {
+                $shift = CashierShift::withoutGlobalScopes()
+                    ->where('tenant_id', $lockedSale->tenant_id)
+                    ->whereKey($lockedSale->cashier_shift_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($shift && $shift->status === 'open') {
+                    $payments = SalePayment::query()
+                        ->where('sale_id', $lockedSale->id)
+                        ->orderBy('id')
+                        ->get();
+
+                    $cashAmount = '0.00';
+                    $mpesaAmount = '0.00';
+                    $cardAmount = '0.00';
+                    foreach ($payments as $payment) {
+                        $amt = $this->inventory->normalizeDecimal((string) $payment->amount, 2);
+                        if ($payment->payment_method === 'cash') {
+                            $cashAmount = bcadd($cashAmount, $amt, 2);
+                        } elseif ($payment->payment_method === 'mpesa') {
+                            $mpesaAmount = bcadd($mpesaAmount, $amt, 2);
+                        } elseif ($payment->payment_method === 'card') {
+                            $cardAmount = bcadd($cardAmount, $amt, 2);
+                        }
+                    }
+
+                    $changeDue = $this->inventory->normalizeDecimal((string) ($lockedSale->change_due ?? '0.00'), 2);
+                    $netCash = bccomp($cashAmount, $changeDue, 2) >= 0 ? bcsub($cashAmount, $changeDue, 2) : $cashAmount;
+
+                    $newCashSales = bcsub($this->inventory->normalizeDecimal((string) $shift->cash_sales, 2), $netCash, 2);
+                    $newMpesaSales = bcsub($this->inventory->normalizeDecimal((string) $shift->mpesa_sales, 2), $mpesaAmount, 2);
+                    $newCardSales = bcsub($this->inventory->normalizeDecimal((string) $shift->card_sales, 2), $cardAmount, 2);
+
+                    $shift->cash_sales = bccomp($newCashSales, '0.00', 2) < 0 ? '0.00' : $newCashSales;
+                    $shift->mpesa_sales = bccomp($newMpesaSales, '0.00', 2) < 0 ? '0.00' : $newMpesaSales;
+                    $shift->card_sales = bccomp($newCardSales, '0.00', 2) < 0 ? '0.00' : $newCardSales;
+                    $shift->expected_cash = $shift->calculateExpectedCash();
+                    $shift->save();
+                }
+            }
+
+            $lockedSale->update([
                 'status' => 'voided',
-                'notes' => trim(($sale->notes ?? '')."\nVoid reason: {$reason}"),
+                'notes' => trim(($lockedSale->notes ?? '')."\nVoid reason: {$reason}"),
             ]);
+
             app(TenantFinancialAuditRecorder::class)->record(
-                (int) $sale->tenant_id, (int) $sale->shop_id, (int) $user->id,
-                Sale::class, $sale->id, 'sale.voided', ['status' => 'completed', 'grand_total' => $sale->grand_total],
-                ['status' => 'voided', 'grand_total' => $sale->grand_total]
+                (int) $lockedSale->tenant_id,
+                (int) $lockedSale->shop_id,
+                (int) $user->id,
+                Sale::class,
+                $lockedSale->id,
+                'sale.voided',
+                ['status' => 'completed', 'grand_total' => $lockedSale->grand_total],
+                ['status' => 'voided', 'grand_total' => $lockedSale->grand_total, 'reason' => $reason]
             );
 
-            // Reverse double-entry general ledger journal entry
-            $this->accounting->voidSaleJournal($sale, $user, $reason);
+            // Reverse double-entry general ledger journal entry exactly once.
+            $this->accounting->voidSaleJournal($lockedSale, $user, $reason);
 
-            return $sale;
+            return $lockedSale->fresh();
         });
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Tenant\Garage;
 
+use App\Enums\StockMovementType;
 use App\Http\Controllers\Controller;
 use App\Models\GarageCustomer;
 use App\Models\GarageEstimate;
@@ -174,7 +175,7 @@ class GarageController extends Controller
                 product: $product,
                 shop: $shop,
                 quantityDelta: -abs((float) $data['quantity_used']),
-                type: 'internal_use',
+                type: StockMovementType::INTERNAL_USE,
                 user: $r->user(),
                 reason: "Consumed for garage job {$jobCard->job_number}",
                 referenceType: GarageJobCard::class,

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Tenant;
 
+use App\Enums\StockMovementType;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\CatalogItem;
@@ -343,7 +344,13 @@ class InventoryController extends Controller
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'shop_id' => ['required', 'integer', 'exists:shops,id'],
             'delta' => ['required', 'numeric', 'not_in:0'],
-            'type' => ['required', 'string', 'in:adjustment,waste,damage,return,internal_use'],
+            'type' => ['required', 'string', Rule::in([
+                StockMovementType::ADJUSTMENT->value,
+                StockMovementType::WASTE->value,
+                StockMovementType::DAMAGE->value,
+                StockMovementType::RETURN->value,
+                StockMovementType::INTERNAL_USE->value,
+            ])],
             'reason' => ['required', 'string', 'max:255'],
         ]);
 
@@ -465,7 +472,13 @@ class InventoryController extends Controller
         }
 
         if ($request->filled('type')) {
-            $query->where('type', $request->string('type'));
+            $typeParam = $request->string('type')->value();
+            $normalized = StockMovementType::tryFromLegacy($typeParam);
+            if ($normalized !== null && $normalized->value !== $typeParam) {
+                $query->whereIn('type', [$typeParam, $normalized->value]);
+            } else {
+                $query->where('type', $typeParam);
+            }
         }
 
         $movements = $query->paginate(50)->withQueryString();
@@ -475,6 +488,7 @@ class InventoryController extends Controller
             'tenant' => $tenant,
             'movements' => $movements,
             'shops' => $shops,
+            'movementTypes' => StockMovementType::cases(),
         ]);
     }
 }

@@ -290,11 +290,23 @@ class AccountingService
      */
     public function voidSaleJournal(Sale $sale, User $user, string $reason): ?JournalEntry
     {
+        $alreadyReversed = JournalEntry::query()
+            ->where('tenant_id', $sale->tenant_id)
+            ->where('reference_type', 'SaleVoid')
+            ->where('reference_id', (string) $sale->id)
+            ->lockForUpdate()
+            ->exists();
+
+        if ($alreadyReversed) {
+            return null;
+        }
+
         $originalEntry = JournalEntry::query()
             ->where('tenant_id', $sale->tenant_id)
             ->where('reference_type', 'Sale')
             ->where('reference_id', (string) $sale->id)
             ->where('status', 'posted')
+            ->lockForUpdate()
             ->with('lines')
             ->first();
 

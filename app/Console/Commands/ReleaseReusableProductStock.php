@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\StockMovementType;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
@@ -54,8 +55,8 @@ class ReleaseReusableProductStock extends Command
                 $inventory->adjustStock(
                     product: $product,
                     shop: $shop,
-                    quantityDelta: (float) $item->quantity,
-                    type: 'reusable_return',
+                    quantityDelta: (string) $item->quantity,
+                    type: StockMovementType::REUSABLE_RETURN,
                     reason: "Reusable availability period ended for Sale #{$sale->sale_number}",
                     referenceType: 'SaleItem',
                     referenceId: (string) $item->id,

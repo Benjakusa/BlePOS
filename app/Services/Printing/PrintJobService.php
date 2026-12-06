@@ -2,6 +2,7 @@
 
 namespace App\Services\Printing;
 
+use App\Enums\StockMovementType;
 use App\Models\Client;
 use App\Models\PrintJob;
 use App\Models\PrintJobItem;
@@ -398,7 +399,7 @@ class PrintJobService
                             $product,
                             $shop,
                             (float) $mat->quantity_used,
-                            'return',
+                            StockMovementType::RETURN,
                             $actor,
                             "Restored from cancelled print job {$locked->job_number}",
                             PrintJob::class,
@@ -532,7 +533,7 @@ class PrintJobService
                 $product,
                 $shop,
                 -($qty + $wastage),
-                'sale',
+                StockMovementType::SALE,
                 $actor,
                 "Consumed for print job {$job->job_number}",
                 PrintJob::class,

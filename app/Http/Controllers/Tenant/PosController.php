@@ -1301,10 +1301,10 @@ class PosController extends Controller
             'void_reason' => ['required_without:reason', 'string', 'max:300'],
         ]);
 
-        $this->saleService->voidSale($sale, $request->user(), $validated['reason'] ?? $validated['void_reason']);
+        $voidedSale = $this->saleService->voidSale($sale, $request->user(), $validated['reason'] ?? $validated['void_reason']);
 
         return redirect()->route('tenant.pos.sales')
-            ->with('success', "Sale #{$sale->receipt_number} has been voided.");
+            ->with('success', "Sale #{$voidedSale->sale_number} has been voided.");
     }
 
     private function modulePaymentAmount(string $operation, array $payload, int $tenantId): float

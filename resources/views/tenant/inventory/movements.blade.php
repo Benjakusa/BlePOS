@@ -27,13 +27,9 @@
         <div style="min-width: 180px;">
             <x-input type="select" name="type" label="Movement Type" :selected="request('type')">
                 <option value="">All Types</option>
-                <option value="sale" {{ request('type') === 'sale' ? 'selected' : '' }}>Sale</option>
-                <option value="purchase" {{ request('type') === 'purchase' ? 'selected' : '' }}>Purchase / Receive</option>
-                <option value="adjustment" {{ request('type') === 'adjustment' ? 'selected' : '' }}>Adjustment</option>
-                <option value="damage" {{ request('type') === 'damage' ? 'selected' : '' }}>Damage</option>
-                <option value="waste" {{ request('type') === 'waste' ? 'selected' : '' }}>Waste</option>
-                <option value="return" {{ request('type') === 'return' ? 'selected' : '' }}>Return</option>
-                <option value="void_return" {{ request('type') === 'void_return' ? 'selected' : '' }}>Void Reversal</option>
+                @foreach(($movementTypes ?? \App\Enums\StockMovementType::cases()) as $movementType)
+                    <option value="{{ $movementType->value }}" {{ request('type') === $movementType->value ? 'selected' : '' }}>{{ $movementType->label() }}</option>
+                @endforeach
             </x-input>
         </div>
         <div>
@@ -67,16 +63,17 @@
                     <td>{{ $m->shop->name }}</td>
                     <td><strong>{{ $m->product->name }}</strong><br><small class="muted">{{ $m->product->sku }}</small></td>
                     <td>
-                        @if($m->type === 'sale')
-                            <span class="badge badge-secondary">Sale</span>
-                        @elseif($m->type === 'purchase')
-                            <span class="badge badge-success">Receive</span>
-                        @elseif($m->type === 'void_return')
-                            <span class="badge badge-info">Void Return</span>
-                        @elseif(in_array($m->type, ['damage', 'waste']))
-                            <span class="badge badge-danger">{{ ucfirst($m->type) }}</span>
+                        @php($resolvedType = \App\Enums\StockMovementType::tryFromLegacy((string) $m->type))
+                        @if(in_array($m->type, ['sale', 'reserve_consume'], true))
+                            <span class="badge badge-secondary">{{ $resolvedType?->label() ?? ucfirst($m->type) }}</span>
+                        @elseif(in_array($m->type, ['receipt', 'purchase', 'batch_intake', 'return', 'reusable_return'], true))
+                            <span class="badge badge-success">{{ $resolvedType?->label() ?? ucfirst($m->type) }}</span>
+                        @elseif(in_array($m->type, ['void', 'void_return', 'reserve', 'reserve_release'], true))
+                            <span class="badge badge-info">{{ $resolvedType?->label() ?? ucfirst($m->type) }}</span>
+                        @elseif(in_array($m->type, ['damage', 'waste'], true))
+                            <span class="badge badge-danger">{{ $resolvedType?->label() ?? ucfirst($m->type) }}</span>
                         @else
-                            <span class="badge badge-warning">{{ ucfirst($m->type) }}</span>
+                            <span class="badge badge-warning">{{ $resolvedType?->label() ?? ucfirst($m->type) }}</span>
                         @endif
                     </td>
                     <td style="text-align: right;">{{ number_format((float) $m->balance_before, 2) }}</td>

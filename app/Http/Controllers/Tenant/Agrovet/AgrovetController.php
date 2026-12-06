@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Tenant\Agrovet;
 
+use App\Enums\StockMovementType;
 use App\Http\Controllers\Controller;
 use App\Models\AgrovetCreditLedger;
 use App\Models\AgrovetCustomer;
@@ -208,7 +209,7 @@ class AgrovetController extends Controller
                 product: $product,
                 shop: $shop,
                 quantityDelta: -abs((float) $data['quantity']),
-                type: 'sale',
+                type: StockMovementType::SALE,
                 user: $r->user(),
                 reason: "Agrovet Sale #{$saleNumber}",
                 referenceType: AgrovetSale::class,

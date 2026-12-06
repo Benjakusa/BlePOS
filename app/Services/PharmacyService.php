@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\StockMovementType;
 use App\Models\PharmacyBatch;
 use App\Models\PharmacyDispensingLog;
 use App\Models\PharmacyPrescription;
+use App\Models\PharmacyPrescriptionItem;
 use App\Models\InventoryStock;
 use App\Models\Product;
 use App\Models\Sale;
@@ -75,7 +77,7 @@ class PharmacyService
                     product: $product,
                     shop: $shop,
                     quantityDelta: $initialQty,
-                    type: 'batch_intake',
+                    type: StockMovementType::BATCH_INTAKE,
                     user: $user,
                     reason: "Pharmacy Batch Intake #{$batch->batch_number}",
                     referenceType: 'PharmacyBatch',
@@ -271,6 +273,85 @@ class PharmacyService
             'verified_by_user_id' => $verifiedBy?->id,
             'verified_at' => $verifiedBy ? now() : null,
         ]);
+    }
+
+    /**
+     * Reverse batch and prescription dispensing records when a pharmacy sale is voided.
+     */
+    public function reverseSaleDispensing(Sale $sale, User $user, string $reason): void
+    {
+        $logs = PharmacyDispensingLog::withoutGlobalScopes()
+            ->where('tenant_id', $sale->tenant_id)
+            ->where('shop_id', $sale->shop_id)
+            ->where('sale_id', $sale->id)
+            ->orderBy('batch_id')
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($logs as $log) {
+            if ($log->batch_id) {
+                $batch = PharmacyBatch::withoutGlobalScopes()
+                    ->where('tenant_id', $sale->tenant_id)
+                    ->where('shop_id', $sale->shop_id)
+                    ->whereKey($log->batch_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($batch) {
+                    $restoredQty = bcadd(
+                        $this->inventoryService->normalizeDecimal((string) $batch->current_quantity, 4),
+                        $this->inventoryService->normalizeDecimal((string) $log->quantity, 4),
+                        4
+                    );
+                    $batch->update(['current_quantity' => $restoredQty]);
+                }
+            }
+
+            if ($log->prescription_id) {
+                $prescription = PharmacyPrescription::withoutGlobalScopes()
+                    ->where('tenant_id', $sale->tenant_id)
+                    ->where('shop_id', $sale->shop_id)
+                    ->whereKey($log->prescription_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($prescription) {
+                    $prescriptionItem = PharmacyPrescriptionItem::query()
+                        ->where('prescription_id', $prescription->id)
+                        ->where('product_id', $log->product_id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($prescriptionItem) {
+                        $remainingDispensed = bcsub(
+                            $this->inventoryService->normalizeDecimal((string) $prescriptionItem->dispensed_quantity, 4),
+                            $this->inventoryService->normalizeDecimal((string) $log->quantity, 4),
+                            4
+                        );
+                        if (bccomp($remainingDispensed, '0.0000', 4) < 0) {
+                            $remainingDispensed = '0.0000';
+                        }
+                        $prescriptionItem->update(['dispensed_quantity' => $remainingDispensed]);
+
+                        if ($prescription->status === 'dispensed' && bccomp($remainingDispensed, $this->inventoryService->normalizeDecimal((string) $prescriptionItem->prescribed_quantity, 4), 4) < 0) {
+                            $prescription->update(['status' => 'active']);
+                        }
+                    }
+                }
+            }
+
+            app(TenantFinancialAuditRecorder::class)->record(
+                (int) $sale->tenant_id,
+                (int) $sale->shop_id,
+                $user->id,
+                PharmacyDispensingLog::class,
+                $log->id,
+                'pharmacy.dispensing_reversed',
+                ['batch_id' => $log->batch_id, 'quantity' => (string) $log->quantity],
+                ['sale_id' => $sale->id, 'reason' => $reason]
+            );
+        }
     }
 
     /**
