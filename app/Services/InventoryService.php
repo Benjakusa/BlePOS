@@ -228,6 +228,36 @@ class InventoryService
         }
 
         $deltaStr = $this->normalizeDecimal($quantityDelta, 4);
+        $resolvedUnitId = $unitId ?? $product->base_unit_id;
+        $resolvedQuantityInUnit = $quantityInUnit !== null
+            ? $this->normalizeDecimal($quantityInUnit, 4)
+            : $deltaStr;
+
+        if ($unitId !== null && $quantityInUnit === null && $product->base_unit_id !== null && (int) $unitId !== (int) $product->base_unit_id) {
+            $converter = app(UnitConverter::class);
+            $sign = str_starts_with($resolvedQuantityInUnit, '-') ? '-' : '';
+            $absInput = ltrim($resolvedQuantityInUnit, '-');
+            $convertedAbs = $converter->convert(
+                quantity: $absInput,
+                fromUnit: (int) $unitId,
+                toUnit: (int) $product->base_unit_id,
+                tenantId: (int) $shop->tenant_id,
+                productId: (int) $product->id,
+                scale: 4,
+            );
+            $deltaStr = $sign.$convertedAbs;
+            if ($unitCost !== null) {
+                $unitCost = $converter->convertUnitCost(
+                    costPerFromUnit: $unitCost,
+                    fromUnit: (int) $unitId,
+                    toUnit: (int) $product->base_unit_id,
+                    tenantId: (int) $shop->tenant_id,
+                    productId: (int) $product->id,
+                    scale: 4,
+                );
+            }
+        }
+
         $balanceBefore = $this->normalizeDecimal((string) $stock->quantity, 4);
         $reservedStr = $this->normalizeDecimal((string) $stock->reserved_quantity, 4);
         $balanceAfter = bcadd($balanceBefore, $deltaStr, 4);
@@ -318,8 +348,8 @@ class InventoryService
             'movement_group_id' => $movementGroupId,
             'idempotency_key' => $idempotencyKey,
             'quantity' => $deltaStr,
-            'unit_id' => $unitId,
-            'quantity_in_unit' => $quantityInUnit !== null ? $this->normalizeDecimal($quantityInUnit, 4) : null,
+            'unit_id' => $resolvedUnitId,
+            'quantity_in_unit' => $resolvedQuantityInUnit,
             'balance_before' => $balanceBefore,
             'balance_after' => $balanceAfter,
             'unit_cost' => $this->roundDecimal($movementUnitCost, 2),
