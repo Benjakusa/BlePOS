@@ -245,10 +245,12 @@ class AccountingService
             ];
         }
 
-        // 3. Inventory & COGS Entry (if products track stock and cost price > 0)
+        // 3. Inventory & COGS Entry (uses actual inventory issue cost snapshot on sale items)
         $totalCost = '0.00';
         foreach ($sale->items as $item) {
-            if ($item->product && $item->product->track_stock && (float) $item->unit_cost > 0) {
+            if ((float) ($item->cogs_total ?? 0) > 0) {
+                $totalCost = bcadd($totalCost, (string) $item->cogs_total, 2);
+            } elseif ($item->product && $item->product->track_stock && (float) $item->unit_cost > 0) {
                 $lineCost = bcmul((string) $item->unit_cost, (string) $item->quantity, 2);
                 $totalCost = bcadd($totalCost, $lineCost, 2);
             }

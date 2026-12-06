@@ -81,7 +81,8 @@ class PharmacyService
                     user: $user,
                     reason: "Pharmacy Batch Intake #{$batch->batch_number}",
                     referenceType: 'PharmacyBatch',
-                    referenceId: (string) $batch->id
+                    referenceId: (string) $batch->id,
+                    unitCost: $data['unit_cost'] ?? $product->cost_price,
                 );
             }
 

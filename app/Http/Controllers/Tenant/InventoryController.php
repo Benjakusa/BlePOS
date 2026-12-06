@@ -360,6 +360,8 @@ class InventoryController extends Controller
         $shop = Shop::query()->findOrFail($validated['shop_id']);
         abort_if((int) $shop->tenant_id !== (int) $tenant->id, 403);
 
+        $idempotencyKey = trim((string) ($request->header('Idempotency-Key') ?: $request->input('idempotency_key', '')));
+
         $this->inventoryService->adjustStock(
             product: $product,
             shop: $shop,
@@ -367,6 +369,7 @@ class InventoryController extends Controller
             type: $validated['type'],
             user: $request->user(),
             reason: $validated['reason'],
+            idempotencyKey: $idempotencyKey !== '' ? $idempotencyKey : null,
         );
 
         return redirect()->route('tenant.inventory.index', ['shop_id' => $shop->id])
@@ -421,7 +424,9 @@ class InventoryController extends Controller
         $shop = Shop::query()->findOrFail($validated['shop_id']);
         abort_if((int) $shop->tenant_id !== (int) $tenant->id, 403);
 
-        DB::transaction(function () use ($tenant, $product, $shop, $validated, $request): void {
+        $idempotencyKey = trim((string) ($request->header('Idempotency-Key') ?: $request->input('idempotency_key', '')));
+
+        DB::transaction(function () use ($tenant, $product, $shop, $validated, $request, $idempotencyKey): void {
             $product->update(array_filter([
                 'cost_price' => $validated['cost_price'],
                 'supplier_name' => $validated['supplier_name'] ?? $product->supplier_name,
@@ -440,13 +445,15 @@ class InventoryController extends Controller
                 $this->inventoryService->receiveStock(
                     product: $product,
                     shop: $shop,
-                    quantity: (float) $validated['quantity'],
+                    quantity: (string) $validated['quantity'],
                     user: $request->user(),
                     referenceId: $validated['reference_number'] ?? null,
                     supplierName: $validated['supplier_name'] ?? null,
                     batchNumber: $validated['batch_number'] ?? null,
                     expiryDate: $validated['expiry_date'] ?? null,
                     reason: $validated['notes'] ?? null,
+                    unitCost: (string) $validated['cost_price'],
+                    idempotencyKey: $idempotencyKey !== '' ? $idempotencyKey : null,
                 );
             }
         });

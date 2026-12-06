@@ -22,6 +22,7 @@ class SaleItem extends Model
         return [
             'quantity' => 'decimal:4',
             'unit_cost' => 'decimal:2',
+            'cogs_total' => 'decimal:2',
             'unit_price' => 'decimal:2',
             'discount_amount' => 'decimal:2',
             'tax_rate' => 'decimal:2',

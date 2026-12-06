@@ -24,6 +24,7 @@ class InventoryStock extends Model
         return [
             'quantity' => 'decimal:4',
             'reserved_quantity' => 'decimal:4',
+            'avg_cost' => 'decimal:4',
         ];
     }
 

@@ -125,9 +125,10 @@ class AgrovetController extends Controller
             $this->inventory->receiveStock(
                 product: $inventoryProduct,
                 shop: $agrovetProduct->shop,
-                quantity: (float) $data['quantity'],
+                quantity: (string) $data['quantity'],
                 user: $r->user(),
                 referenceId: (string) $purchase->id,
+                unitCost: (string) $data['unit_cost'],
             );
         });
 

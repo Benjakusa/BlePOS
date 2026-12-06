@@ -162,8 +162,9 @@ class SaleService
                     ->keyBy('product_id');
 
                 $stockDeductions = [];
+                $createdLineMap = [];
 
-                foreach ($items as $itemData) {
+                foreach ($items as $lineIndex => $itemData) {
                     $productId = (int) $itemData['product_id'];
                     $product = $lockedProducts->get($productId) ?? throw (new \Illuminate\Database\Eloquent\ModelNotFoundException)->setModel(Product::class, [$productId]);
                     $catalogItem = $lockedCatalogItems->get($productId) ?? throw (new \Illuminate\Database\Eloquent\ModelNotFoundException)->setModel(CatalogItem::class, [$productId]);
@@ -224,12 +225,19 @@ class SaleService
                         $lineTotal = $lineSub;
                     }
 
-                    SaleItem::query()->create([
+                    $movementGroupId = $product->track_stock ? (string) Str::ulid() : null;
+                    $applicableUnitCost = $product->track_stock
+                        ? $this->inventory->getApplicableUnitCost($product, $shop)
+                        : $this->inventory->normalizeDecimal((string) $product->cost_price, 4);
+
+                    $saleItem = SaleItem::query()->create([
                         'sale_id' => $sale->id,
                         'product_id' => $product->id,
+                        'movement_group_id' => $movementGroupId,
                         'product_name' => $product->name,
                         'quantity' => $qtyStr,
-                        'unit_cost' => $product->cost_price,
+                        'unit_cost' => $this->inventory->roundDecimal($applicableUnitCost, 2),
+                        'cogs_total' => '0.00',
                         'unit_price' => $unitPrice,
                         'discount_amount' => $itemDiscount,
                         'tax_rate' => $taxRate,
@@ -244,10 +252,13 @@ class SaleService
                     ]);
 
                     if ($product->track_stock) {
+                        $createdLineMap[$movementGroupId] = $saleItem;
                         $stockDeductions[] = [
                             'product' => $product,
                             'quantity_delta' => '-'.ltrim($qtyStr, '-'),
                             'type' => StockMovementType::SALE,
+                            'movement_group_id' => $movementGroupId,
+                            'idempotency_key' => "sale:{$sale->id}:line:{$lineIndex}:{$product->id}",
                             'reason' => "POS Sale #{$saleNumber}",
                             'reference_type' => 'Sale',
                             'reference_id' => (string) $sale->id,
@@ -261,7 +272,30 @@ class SaleService
                 }
 
                 if ($stockDeductions !== []) {
-                    $this->inventory->adjustStockBatch($shop, $stockDeductions, $user);
+                    $movements = $this->inventory->adjustStockBatch($shop, $stockDeductions, $user);
+                    $costByGroup = [];
+                    foreach ($movements as $movement) {
+                        if ($movement->movement_group_id) {
+                            $costByGroup[$movement->movement_group_id] = bcadd(
+                                $costByGroup[$movement->movement_group_id] ?? '0.0000',
+                                (string) ($movement->cost_total ?? '0.0000'),
+                                4
+                            );
+                        }
+                    }
+                    foreach ($createdLineMap as $groupId => $lineModel) {
+                        $groupCost = $costByGroup[$groupId] ?? '0.0000';
+                        $lineCogs = $this->inventory->roundDecimal($groupCost, 2);
+                        $lineQty = $this->inventory->normalizeDecimal((string) $lineModel->quantity, 4);
+                        $effectiveUnitCost = bccomp($lineQty, '0.0000', 4) > 0
+                            ? $this->inventory->roundDecimal(bcdiv($groupCost, $lineQty, 8), 2)
+                            : $lineModel->unit_cost;
+
+                        $lineModel->update([
+                            'unit_cost' => $effectiveUnitCost,
+                            'cogs_total' => $lineCogs,
+                        ]);
+                    }
                 }
 
                 foreach ($pharmacyDispensings as [$product, $qty, $batch, $itemData, $pharmacist]) {
@@ -489,6 +523,87 @@ class SaleService
         $this->inventory->settlePendingSaleReservation($sale, 'released');
     }
 
+    /** Mark a provider-confirmed failure and release its checkout reservation when no other attempt is active. */
+    public function markMpesaAttemptFailed(int $transactionId, string $resultCode, ?string $resultDescription = null): void
+    {
+        DB::transaction(function () use ($transactionId, $resultCode, $resultDescription): void {
+            $transaction = MpesaTransaction::query()->lockForUpdate()->findOrFail($transactionId);
+            if (! in_array($transaction->status, MpesaTransaction::CALLBACK_SETTLEABLE_STATUSES, true)) {
+                return;
+            }
+
+            $transaction->forceFill([
+                'status' => MpesaTransaction::STATUS_FAILED,
+                'result_code' => substr($resultCode, 0, 24),
+                'result_description' => $resultDescription === null ? null : substr($resultDescription, 0, 5000),
+            ])->save();
+
+            if (! $transaction->sale_id) {
+                return;
+            }
+
+            $activeAttempt = MpesaTransaction::query()
+                ->where('sale_id', $transaction->sale_id)
+                ->where('id', '!=', $transaction->id)
+                ->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)
+                ->exists();
+            if ($activeAttempt) {
+                return;
+            }
+
+            $sale = Sale::withoutGlobalScopes()->lockForUpdate()->find($transaction->sale_id);
+            if (! $sale || $sale->status !== 'pending_payment') {
+                return;
+            }
+
+            $this->releasePendingMpesaStock($sale);
+            PosHeldOrder::withoutGlobalScopes()
+                ->where('tenant_id', $transaction->tenant_id)
+                ->where('pending_sale_id', $sale->id)
+                ->update(['status' => 'held', 'pending_sale_id' => null]);
+        });
+    }
+
+    /** Escalate an unresolved payment without releasing its reserved stock or allowing a retry. */
+    public function flagMpesaManualReview(int $transactionId, string $reason): void
+    {
+        $saleId = DB::transaction(function () use ($transactionId, $reason): ?int {
+            $transaction = MpesaTransaction::query()->lockForUpdate()->findOrFail($transactionId);
+            if (! in_array($transaction->status, [
+                MpesaTransaction::STATUS_UNKNOWN,
+                MpesaTransaction::STATUS_SUCCEEDED_PENDING_RECEIPT,
+            ], true)) {
+                return null;
+            }
+
+            $transaction->forceFill([
+                'status' => MpesaTransaction::STATUS_MANUAL_REVIEW,
+                'manual_review_at' => now(),
+                'result_description' => substr($reason, 0, 5000),
+            ])->save();
+
+            return $transaction->sale_id ? (int) $transaction->sale_id : null;
+        });
+
+        if (! $saleId) {
+            return;
+        }
+
+        $sale = Sale::withoutGlobalScopes()->find($saleId);
+        $cashier = $sale ? User::withoutGlobalScopes()->find($sale->user_id) : null;
+        $cashier?->notify(new \App\Notifications\WorkspaceAlert([
+            'title' => 'M-Pesa payment needs manual review',
+            'message' => "Payment status for sale {$sale->sale_number} is unresolved. Stock remains reserved; do not retry this checkout until it is reviewed.",
+            'url' => route('tenant.pos.sales'),
+            'kind' => 'payment',
+        ]));
+        Log::warning('M-Pesa transaction escalated for manual review.', [
+            'transaction_id' => $transactionId,
+            'sale_id' => $saleId,
+            'reason' => substr($reason, 0, 500),
+        ]);
+    }
+
     /** Finalize a pending sale only from its persisted, confirmed M-Pesa transaction. */
     public function finalizeVerifiedMpesaSale(MpesaTransaction $transaction): Sale
     {
@@ -668,8 +783,9 @@ class SaleService
                 }
             }
 
-            // Aggregate deducted quantities per product from the original sale movements.
+            // Aggregate deducted quantities and actual cost snapshots per product from the original sale movements.
             $deductedByProduct = [];
+            $costByProduct = [];
             foreach ($originalSaleMovements as $movement) {
                 $pid = (int) $movement->product_id;
                 $rawQty = $this->inventory->normalizeDecimal((string) $movement->quantity, 4);
@@ -680,6 +796,13 @@ class SaleService
                 $deductedByProduct[$pid] = isset($deductedByProduct[$pid])
                     ? bcadd($deductedByProduct[$pid], $absQty, 4)
                     : $absQty;
+
+                $movementCost = $movement->cost_total !== null
+                    ? $this->inventory->normalizeDecimal((string) $movement->cost_total, 4)
+                    : bcmul($absQty, $this->inventory->normalizeDecimal((string) ($movement->unit_cost ?? '0.00'), 4), 4);
+                $costByProduct[$pid] = isset($costByProduct[$pid])
+                    ? bcadd($costByProduct[$pid], $movementCost, 4)
+                    : $movementCost;
             }
 
             ksort($deductedByProduct, SORT_NUMERIC);
@@ -693,6 +816,7 @@ class SaleService
                     ->keyBy('id')
                 : collect();
 
+            $voidGroupId = (string) Str::ulid();
             $restorations = [];
             foreach ($deductedByProduct as $productId => $deductedQty) {
                 $alreadyReturned = $alreadyReturnedByProduct[$productId] ?? '0.0000';
@@ -704,10 +828,18 @@ class SaleService
                 if (! $product) {
                     continue;
                 }
+                $totalProductCost = $costByProduct[$productId] ?? '0.0000';
+                $restoreUnitCost = bccomp($deductedQty, '0.0000', 4) > 0
+                    ? bcdiv($totalProductCost, $deductedQty, 4)
+                    : $this->inventory->normalizeDecimal((string) $product->cost_price, 4);
+
                 $restorations[] = [
                     'product' => $product,
                     'quantity_delta' => $toRestore,
                     'type' => StockMovementType::VOID,
+                    'movement_group_id' => $voidGroupId,
+                    'idempotency_key' => "void:{$lockedSale->id}:{$productId}",
+                    'unit_cost' => $restoreUnitCost,
                     'reason' => "Void Sale #{$lockedSale->sale_number}: {$reason}",
                     'reference_type' => 'Sale',
                     'reference_id' => (string) $lockedSale->id,

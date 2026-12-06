@@ -17,6 +17,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class InventoryService
@@ -37,8 +38,14 @@ class InventoryService
         ?string $batchNumber = null,
         ?string $expiryDate = null,
         bool $allowNegativeStock = false,
+        ?string $movementGroupId = null,
+        ?string $idempotencyKey = null,
+        float|string|null $unitCost = null,
+        ?int $unitId = null,
+        float|string|null $quantityInUnit = null,
     ): StockMovement {
         $movementType = $type instanceof StockMovementType ? $type : StockMovementType::from($type);
+        $normalizedKey = $idempotencyKey !== null && trim($idempotencyKey) !== '' ? trim($idempotencyKey) : null;
 
         return $this->runWithDeadlockRetry(function () use (
             $product,
@@ -52,7 +59,12 @@ class InventoryService
             $supplierName,
             $batchNumber,
             $expiryDate,
-            $allowNegativeStock
+            $allowNegativeStock,
+            $movementGroupId,
+            $normalizedKey,
+            $unitCost,
+            $unitId,
+            $quantityInUnit
         ): StockMovement {
             return $this->applyAdjustmentInTransaction(
                 product: $product,
@@ -67,6 +79,11 @@ class InventoryService
                 batchNumber: $batchNumber,
                 expiryDate: $expiryDate,
                 allowNegativeStock: $allowNegativeStock,
+                movementGroupId: $movementGroupId,
+                idempotencyKey: $normalizedKey,
+                unitCost: $unitCost,
+                unitId: $unitId,
+                quantityInUnit: $quantityInUnit,
             );
         });
     }
@@ -84,7 +101,12 @@ class InventoryService
      *     supplier_name?: ?string,
      *     batch_number?: ?string,
      *     expiry_date?: ?string,
-     *     allow_negative_stock?: bool
+     *     allow_negative_stock?: bool,
+     *     movement_group_id?: ?string,
+     *     idempotency_key?: ?string,
+     *     unit_cost?: float|string|null,
+     *     unit_id?: ?int,
+     *     quantity_in_unit?: float|string|null
      * }>  $operations
      * @return array<int, StockMovement>
      */
@@ -92,6 +114,8 @@ class InventoryService
         Shop $shop,
         array $operations,
         ?User $user = null,
+        ?string $movementGroupId = null,
+        ?string $idempotencyKey = null,
     ): array {
         if ($operations === []) {
             return [];
@@ -103,12 +127,43 @@ class InventoryService
             static fn (array $a, array $b): int => (int) $a['product']->id <=> (int) $b['product']->id
         );
 
-        return $this->runWithDeadlockRetry(function () use ($shop, $operations, $user): array {
-            $movements = [];
+        $batchKey = $idempotencyKey !== null && trim($idempotencyKey) !== '' ? trim($idempotencyKey) : null;
+        $defaultGroupId = $movementGroupId ?? ($batchKey ? null : (string) Str::ulid());
+
+        return $this->runWithDeadlockRetry(function () use ($shop, $operations, $user, $defaultGroupId, $batchKey): array {
+            // Lock all affected stock rows first in ascending product order to serialize duplicate requests.
             foreach ($operations as $op) {
+                $product = $op['product'];
+                if ((int) $product->tenant_id !== (int) $shop->tenant_id) {
+                    throw ValidationException::withMessages([
+                        'product' => 'Product does not belong to this business.',
+                    ]);
+                }
+                $this->lockOrCreateStockRow((int) $shop->tenant_id, (int) $shop->id, (int) $product->id);
+            }
+
+            if ($batchKey !== null) {
+                $existingBatch = StockMovement::withoutGlobalScopes()
+                    ->where('tenant_id', $shop->tenant_id)
+                    ->where(function ($q) use ($batchKey): void {
+                        $q->where('idempotency_key', $batchKey)
+                            ->orWhere('idempotency_key', 'like', $batchKey.':%');
+                    })
+                    ->orderBy('id')
+                    ->get();
+
+                if ($existingBatch->isNotEmpty()) {
+                    return $existingBatch->all();
+                }
+            }
+
+            $movements = [];
+            foreach ($operations as $idx => $op) {
                 $movementType = $op['type'] instanceof StockMovementType
                     ? $op['type']
                     : StockMovementType::from((string) $op['type']);
+
+                $opKey = $op['idempotency_key'] ?? ($batchKey !== null ? "{$batchKey}:{$idx}:{$op['product']->id}" : null);
 
                 $movements[] = $this->applyAdjustmentInTransaction(
                     product: $op['product'],
@@ -123,6 +178,11 @@ class InventoryService
                     batchNumber: $op['batch_number'] ?? null,
                     expiryDate: $op['expiry_date'] ?? null,
                     allowNegativeStock: (bool) ($op['allow_negative_stock'] ?? false),
+                    movementGroupId: $op['movement_group_id'] ?? $defaultGroupId,
+                    idempotencyKey: $opKey,
+                    unitCost: $op['unit_cost'] ?? null,
+                    unitId: $op['unit_id'] ?? null,
+                    quantityInUnit: $op['quantity_in_unit'] ?? null,
                 );
             }
 
@@ -143,6 +203,11 @@ class InventoryService
         ?string $batchNumber = null,
         ?string $expiryDate = null,
         bool $allowNegativeStock = false,
+        ?string $movementGroupId = null,
+        ?string $idempotencyKey = null,
+        float|string|null $unitCost = null,
+        ?int $unitId = null,
+        float|string|null $quantityInUnit = null,
     ): StockMovement {
         if ((int) $product->tenant_id !== (int) $shop->tenant_id) {
             throw ValidationException::withMessages([
@@ -151,6 +216,16 @@ class InventoryService
         }
 
         $stock = $this->lockOrCreateStockRow((int) $shop->tenant_id, (int) $shop->id, (int) $product->id);
+
+        if ($idempotencyKey !== null) {
+            $existing = StockMovement::withoutGlobalScopes()
+                ->where('tenant_id', $shop->tenant_id)
+                ->where('idempotency_key', $idempotencyKey)
+                ->first();
+            if ($existing) {
+                return $existing;
+            }
+        }
 
         $deltaStr = $this->normalizeDecimal($quantityDelta, 4);
         $balanceBefore = $this->normalizeDecimal((string) $stock->quantity, 4);
@@ -178,6 +253,59 @@ class InventoryService
             }
         }
 
+        $existingAvg = $this->normalizeDecimal((string) ($stock->avg_cost ?? '0.0000'), 4);
+        $productCost = $this->normalizeDecimal((string) ($product->cost_price ?? '0.00'), 4);
+        if (bccomp($existingAvg, '0.0000', 4) <= 0 && bccomp($balanceBefore, '0.0000', 4) > 0) {
+            $existingAvg = $productCost;
+        }
+
+        $movementUnitCost = $productCost;
+        $movementCostTotal = '0.0000';
+
+        if (bccomp($deltaStr, '0.0000', 4) > 0) {
+            $inboundUnitCost = $unitCost !== null
+                ? $this->normalizeDecimal($unitCost, 4)
+                : (bccomp($existingAvg, '0.0000', 4) > 0 && $movementType === StockMovementType::VOID ? $existingAvg : $productCost);
+
+            $shouldRecomputeAvg = in_array($movementType, [
+                StockMovementType::RECEIPT,
+                StockMovementType::BATCH_INTAKE,
+                StockMovementType::VOID,
+                StockMovementType::RETURN,
+            ], true) || $unitCost !== null;
+
+            if ($shouldRecomputeAvg) {
+                $positiveExistingQty = bccomp($balanceBefore, '0.0000', 4) > 0 ? $balanceBefore : '0.0000';
+                $totalQty = bcadd($positiveExistingQty, $deltaStr, 4);
+                if (bccomp($totalQty, '0.0000', 4) > 0) {
+                    $existingValue = bcmul($positiveExistingQty, $existingAvg, 8);
+                    $inboundValue = bcmul($deltaStr, $inboundUnitCost, 8);
+                    $newAvg = $this->roundDecimal(bcdiv(bcadd($existingValue, $inboundValue, 8), $totalQty, 8), 4);
+                } else {
+                    $newAvg = $inboundUnitCost;
+                }
+                $stock->avg_cost = $newAvg;
+            } elseif (bccomp((string) $stock->avg_cost, '0.0000', 4) <= 0) {
+                $stock->avg_cost = $inboundUnitCost;
+            }
+
+            if ($unitCost !== null && in_array($movementType, [StockMovementType::RECEIPT, StockMovementType::BATCH_INTAKE], true)) {
+                $product->cost_price = $this->roundDecimal($inboundUnitCost, 2);
+                $product->save();
+            }
+
+            $movementUnitCost = $inboundUnitCost;
+            $movementCostTotal = $this->roundDecimal(bcmul($deltaStr, $inboundUnitCost, 8), 4);
+        } elseif (bccomp($deltaStr, '0.0000', 4) < 0) {
+            $absDelta = ltrim($deltaStr, '-');
+            $issueUnitCost = $unitCost !== null
+                ? $this->normalizeDecimal($unitCost, 4)
+                : (bccomp($existingAvg, '0.0000', 4) > 0 ? $existingAvg : $productCost);
+
+            $movementUnitCost = $issueUnitCost;
+            $movementCostTotal = $this->roundDecimal(bcmul($absDelta, $issueUnitCost, 8), 4);
+        }
+
         $stock->quantity = $balanceAfter;
         $stock->save();
 
@@ -187,10 +315,15 @@ class InventoryService
             'product_id' => $product->id,
             'user_id' => $user?->id,
             'type' => $movementType->value,
+            'movement_group_id' => $movementGroupId,
+            'idempotency_key' => $idempotencyKey,
             'quantity' => $deltaStr,
+            'unit_id' => $unitId,
+            'quantity_in_unit' => $quantityInUnit !== null ? $this->normalizeDecimal($quantityInUnit, 4) : null,
             'balance_before' => $balanceBefore,
             'balance_after' => $balanceAfter,
-            'unit_cost' => $product->cost_price,
+            'unit_cost' => $this->roundDecimal($movementUnitCost, 2),
+            'cost_total' => $movementCostTotal,
             'supplier_name' => $supplierName ?? $product->supplier_name,
             'batch_number' => $batchNumber ?? $product->batch_number,
             'expiry_date' => $expiryDate ?? $product->expiry_date,
@@ -207,7 +340,12 @@ class InventoryService
             $movement->id,
             'stock.'.$movementType->value,
             ['quantity' => $balanceBefore],
-            ['quantity' => $balanceAfter, 'movement_id' => $movement->id]
+            [
+                'quantity' => $balanceAfter,
+                'movement_id' => $movement->id,
+                'movement_group_id' => $movementGroupId,
+                'cost_total' => $movementCostTotal,
+            ]
         );
 
         return $movement;
@@ -236,6 +374,7 @@ class InventoryService
             'product_id' => $productId,
             'quantity' => '0.0000',
             'reserved_quantity' => '0.0000',
+            'avg_cost' => '0.0000',
             'created_at' => $now,
             'updated_at' => $now,
         ]);
@@ -263,6 +402,20 @@ class InventoryService
         }
 
         return number_format((float) $value, $scale, '.', '');
+    }
+
+    /**
+     * Round a BCMath decimal string half-up to the requested scale without PHP floats.
+     */
+    public function roundDecimal(string $value, int $scale = 4): string
+    {
+        $normalized = bcadd($value, '0', $scale + 4);
+        $increment = '0.'.str_repeat('0', $scale).'5';
+        if (str_starts_with($normalized, '-')) {
+            return bcsub($normalized, $increment, $scale);
+        }
+
+        return bcadd($normalized, $increment, $scale);
     }
 
     /**
@@ -396,6 +549,7 @@ class InventoryService
                     'balance_before' => $stock->quantity,
                     'balance_after' => $stock->quantity,
                     'unit_cost' => $product->cost_price,
+                    'cost_total' => '0.0000',
                     'reference_type' => Sale::class,
                     'reference_id' => (string) $sale->id,
                     'reason' => "Reserved {$quantity} for pending M-Pesa sale {$sale->sale_number}",
@@ -456,6 +610,7 @@ class InventoryService
                     'balance_before' => $stock->quantity,
                     'balance_after' => $stock->quantity,
                     'unit_cost' => $product->cost_price,
+                    'cost_total' => '0.0000',
                     'reference_type' => Sale::class,
                     'reference_id' => (string) $sale->id,
                     'reason' => ucfirst($outcome)." reservation of {$resQty} for POS sale {$sale->sale_number}",
@@ -486,7 +641,11 @@ class InventoryService
         ?string $supplierName = null,
         ?string $batchNumber = null,
         ?string $expiryDate = null,
-        ?string $reason = null
+        ?string $reason = null,
+        float|string|null $unitCost = null,
+        ?string $idempotencyKey = null,
+        ?int $unitId = null,
+        float|string|null $quantityInUnit = null,
     ): StockMovement {
         $qtyStr = $this->normalizeDecimal($quantity, 4);
         if (bccomp($qtyStr, '0.0000', 4) < 0) {
@@ -504,8 +663,31 @@ class InventoryService
             referenceId: $referenceId,
             supplierName: $supplierName,
             batchNumber: $batchNumber,
-            expiryDate: $expiryDate
+            expiryDate: $expiryDate,
+            idempotencyKey: $idempotencyKey,
+            unitCost: $unitCost,
+            unitId: $unitId,
+            quantityInUnit: $quantityInUnit,
         );
+    }
+
+    /**
+     * Get the current applicable unit cost (weighted average cost if positive, else product cost_price).
+     */
+    public function getApplicableUnitCost(Product $product, Shop $shop): string
+    {
+        $stock = InventoryStock::withoutGlobalScopes()
+            ->where('tenant_id', $shop->tenant_id)
+            ->where('shop_id', $shop->id)
+            ->where('product_id', $product->id)
+            ->first();
+
+        $avgCost = $this->normalizeDecimal((string) ($stock?->avg_cost ?? '0.0000'), 4);
+        if (bccomp($avgCost, '0.0000', 4) > 0) {
+            return $avgCost;
+        }
+
+        return $this->normalizeDecimal((string) ($product->cost_price ?? '0.00'), 4);
     }
 
     /**

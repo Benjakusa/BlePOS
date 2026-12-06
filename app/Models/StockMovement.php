@@ -23,9 +23,11 @@ class StockMovement extends Model
     {
         return [
             'quantity' => 'decimal:4',
+            'quantity_in_unit' => 'decimal:4',
             'balance_before' => 'decimal:4',
             'balance_after' => 'decimal:4',
             'unit_cost' => 'decimal:2',
+            'cost_total' => 'decimal:4',
             'expiry_date' => 'date',
         ];
     }
