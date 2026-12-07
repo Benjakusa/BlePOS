@@ -18,11 +18,10 @@ class SubmitEtimsInvoiceJob implements ShouldBeUnique, ShouldQueue
 
     public int $tries = 3;
 
-    public bool $afterCommit = true;
-
     public function __construct(public readonly int $tenantId, public readonly int $saleId)
     {
         $this->onQueue('etims');
+        $this->afterCommit();
     }
 
     /** Exponential delay with jitter for retryable failures without Retry-After. */
