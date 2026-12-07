@@ -88,6 +88,32 @@ jobs:
           curl --fail --silent http://127.0.0.1:8000/api/health/live
           curl --fail --silent http://127.0.0.1:8000/api/health/ready
       - run: php artisan test --compact --coverage --min=1
+      - name: Re-run historically failing files in isolated processes
+        if: matrix.db_connection == 'sqlite' && matrix.php == '8.3'
+        shell: bash
+        run: |
+          test_files=(
+            tests/Feature/MpesaCredentialVaultTest.php
+            tests/Feature/PlatformIndustryTemplateManagementTest.php
+            tests/Feature/PlatformPlanAndSubscriptionTest.php
+            tests/Feature/PlatformRolePermissionMatrixTest.php
+            tests/Feature/PosProductImageAndStkPushTest.php
+            tests/Feature/PrintWorkOrderTest.php
+            tests/Feature/PublicWebsiteTest.php
+            tests/Feature/TenantAuthTest.php
+            tests/Feature/TenantCatalogTest.php
+            tests/Feature/TenantInventoryAuditIssueTest.php
+            tests/Feature/TenantPlatformCommunicationTest.php
+            tests/Feature/TenantStaffAndRoleIsolationTest.php
+            tests/Feature/TenantSubscriptionPaymentTest.php
+          )
+          failed=0
+          for test_file in "${test_files[@]}"; do
+            echo "::group::Isolated test process: ${test_file}"
+            php artisan test --compact "${test_file}" || failed=1
+            echo "::endgroup::"
+          done
+          exit "${failed}"
       - run: php scripts/progress-check --verify-count
       - run: vendor/bin/pint --test
       - run: npx playwright install --with-deps chromium
