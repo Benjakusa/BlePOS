@@ -1,11 +1,11 @@
 # BlePOS Progress Ledger
 
 ## Session header
-- Last updated: 2026-11-25 15:48 UTC / 18:48 EAT
+- Last updated: 2026-12-07 10:00 UTC / 13:00 EAT
 - Last agent / session ID: codex-progress-and-test-follow-up-2026-11-25
 - Current tier / phase: POS and tenant operations follow-up; five industry modules and employee activity reporting are in the worktree.
 - Build status: `npm run build` passed (2026-11-25).
-- Last full test run: `php artisan test --compact`, 304 tests and 2,802 assertions passed on local SQLite (2026-11-25).
+- Last full test run: `php artisan test --compact`, 461 tests and 4,153 assertions passed on local MySQL and SQLite (2026-12-07).
 - Resume verification: `vendor/bin/pint --dirty` and `vendor/bin/pint --test` passed; browser acceptance passed (4 end-to-end tests) against fresh isolated SQLite; migration and fixture seeding passed.
 - Git working branch / checkpoint: `main`; pushed commit `be0049b` (platform restart fix and centered authentication card).
 
@@ -35,7 +35,7 @@
 
 ## P0/P1 Remediation — 2026-11-25
 
-- Current suite: **CURRENT SUITE: 304 tests, 2,802 assertions** (`php artisan test --compact`, local SQLite). `README.md` and this ledger use the same marker; `scripts/progress-check --verify-count` compares it with a fresh suite run.
+- Current suite: **CURRENT SUITE: 461 tests, 4,153 assertions** (`php artisan test --compact`, local MySQL and SQLite). `README.md` and this ledger use the same marker; `scripts/progress-check --verify-count` compares it with a fresh suite run.
 - P0-1 POS: **PARTIAL**. Server DB prices/tax, discount permission/cap, required idempotency key, duplicate fingerprint, transaction stock lock, and payment/credit balance checks are covered. New adversarial tests include `test_sale_requires_an_idempotency_key_and_duplicate_key_returns_the_original_sale` and `test_discount_permission_does_not_allow_discount_above_the_configured_cap`. Initial pre-fix run: both tests failed (missing key accepted; above-cap discount accepted); current full suite passes. No real parallel-request concurrency test yet.
 - P0-2 billing: **PARTIAL**. STK creates pending payment attempts and activation is only in verified settlement/reconciliation paths; arbitrary service payment recording now requires source, evidence, and a platform reconciler. `test_billing_service_rejects_payment_without_verified_reconciliation_source` and tenant payment tests pass. Subscription `awaiting_payment` lifecycle and the full route-level step-up audit scenario still need coverage.
 - P0-3 callbacks: **PARTIAL**. Callback credential/checkout/merchant/amount/receipt validation, duplicate handling, failed-result recording, pending transaction persistence, unmatched callback retention, and token/IP throttling are implemented and tested in `MpesaCallbackReconciliationTest`. POS sale completion and stock deduction from a confirmed callback are not wired; no live provider callback was exercised.
@@ -66,7 +66,7 @@
 ## Latest session verification
 | Suite | Command | Date | Passed | Failed | Skipped | Notes |
 |---|---|---|---:|---:|---:|---|
-| Current authoritative PHP suite | `php artisan test --compact` | 2026-11-25 | 304 | 0 | 0 | **CURRENT SUITE: 304 tests, 2,802 assertions**; local SQLite only. |
+| Current authoritative PHP suite | `php artisan test --compact` | 2026-12-07 | 461 | 0 | 0 | **CURRENT SUITE: 461 tests, 4,153 assertions**; local MySQL and SQLite. |
 | Current PHP style | `vendor/bin/pint --test` | 2026-11-25 | Passed | — | — | Changed PHP files formatted; final style check recorded after remediation. |
 | Current frontend build | `npm run build` | 2026-11-25 | Passed | — | — | Vite production assets generated. |
 | Focused release hardening | `php artisan test --compact tests/Feature/ReleaseHardeningTest.php tests/Feature/TenantCatalogTest.php tests/Feature/PosProductImageAndStkPushTest.php tests/Feature/TenantPosAndShiftTest.php tests/Feature/PharmacyCheckoutSafetyTest.php` | 2026-11-25 | 18 | 0 | 0 | 96 assertions. |
