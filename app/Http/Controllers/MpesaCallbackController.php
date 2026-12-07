@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class MpesaCallbackController extends Controller
 {
@@ -200,6 +201,9 @@ class MpesaCallbackController extends Controller
                 'credential_id' => $credential->id,
                 'transaction_id' => $transaction->id,
                 'error_class' => $exception::class,
+                'failure_reason' => $exception instanceof HttpExceptionInterface
+                    ? substr($exception->getMessage(), 0, 300)
+                    : null,
             ]);
 
             try {
