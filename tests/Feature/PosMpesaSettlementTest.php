@@ -341,7 +341,7 @@ class PosMpesaSettlementTest extends TestCase
         $this->assertSame('completed', Sale::withoutGlobalScopes()->findOrFail($first->sale_id)->status);
         $this->assertSame('refund_required', $first->fresh()->status);
         $this->assertSame('confirmed', $second->fresh()->status);
-        $this->assertSame('QWE00000002', $second->fresh()->provider_receipt);
+        $this->assertSame('QWE'.str_pad((string) $second->id, 8, '0', STR_PAD_LEFT), $second->fresh()->provider_receipt);
         $this->assertSame(9.0, $this->product->fresh()->getStockInShop($this->shop));
         $this->assertDatabaseHas('notifications', ['notifiable_id' => $this->cashier->id]);
         $this->artisan('mpesa:report-unsettled-sales')->assertExitCode(1);
