@@ -49,7 +49,7 @@ class PlatformSecurityService
 
         $activeSessionsCount = PlatformSession::query()
             ->whereNull('revoked_at')
-            ->where('last_activity', '>=', Carbon::now()->subMinutes(30))
+            ->where('last_activity_at', '>=', Carbon::now()->subMinutes(30))
             ->count();
 
         $recentIncidents = PlatformSecurityIncident::query()

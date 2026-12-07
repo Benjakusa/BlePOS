@@ -153,7 +153,7 @@ class PlatformAnalyticsService
         $totalActiveTenants = Tenant::where('status', 'active')->count();
 
         $modules = Module::query()
-            ->withCount(['entitlements' => fn ($q) => $q->where('is_enabled', true)])
+            ->withCount(['entitlements' => fn ($q) => $q->where('status', 'enabled')])
             ->orderByDesc('entitlements_count')
             ->get();
 

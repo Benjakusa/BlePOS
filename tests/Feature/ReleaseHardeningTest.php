@@ -33,16 +33,21 @@ class ReleaseHardeningTest extends TestCase
 
     public function test_production_check_reports_all_configuration_violations(): void
     {
-        config([
-            'app.env' => 'testing', 'app.debug' => true, 'app.key' => '',
-            'session.secure' => false, 'platform.security.force_https' => false,
-            'database.default' => 'sqlite', 'filesystems.default' => 'local',
-            'platform.backup_disk' => 'local', 'queue.default' => 'sync',
-            'cache.default' => 'array', 'trustedproxy.proxies' => [],
-        ]);
-        $violations = app(ProductionConfiguration::class)->violations();
-        $this->assertCount(13, $violations);
-        $this->artisan('platform:production-check')->assertExitCode(1);
+        $database = config('database.default');
+        try {
+            config([
+                'app.env' => 'testing', 'app.debug' => true, 'app.key' => '',
+                'session.secure' => false, 'platform.security.force_https' => false,
+                'database.default' => 'sqlite', 'filesystems.default' => 'local',
+                'platform.backup_disk' => 'local', 'queue.default' => 'sync',
+                'cache.default' => 'array', 'trustedproxy.proxies' => [],
+            ]);
+            $violations = app(ProductionConfiguration::class)->violations();
+            $this->assertCount(13, $violations);
+            $this->artisan('platform:production-check')->assertExitCode(1);
+        } finally {
+            config(['database.default' => $database]);
+        }
     }
 
     public function test_production_check_rejects_platform_fallback_without_tenant_remittance_accounting(): void
