@@ -291,10 +291,12 @@ class TenantInventoryAuditIssueTest extends TestCase
             'occurred_at' => now(),
         ]);
 
+        DB::beginTransaction();
         try {
             DB::table('tenant_audit_events')->where('id', $id)->update(['event_name' => 'rewritten']);
             $this->fail('The database must reject edits to audit events.');
         } catch (QueryException) {
+            DB::rollBack();
             $this->assertDatabaseHas('tenant_audit_events', ['id' => $id, 'event_name' => 'stock.received']);
         }
     }
