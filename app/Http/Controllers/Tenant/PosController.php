@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Tenant;
 
+use App\Enums\ConsumptionPolicy;
 use App\Http\Controllers\Controller;
 use App\Models\CashierShift;
 use App\Models\Category;
@@ -31,6 +32,7 @@ use App\Models\Sale;
 use App\Models\Shop;
 use App\Services\ModuleService;
 use App\Services\MpesaStkPushService;
+use App\Services\RecipeService;
 use App\Services\SaleService;
 use App\Services\TenantContext;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
@@ -316,8 +318,8 @@ class PosController extends Controller
             $catalogItem = $product->catalogItem;
 
             $availableQty = null;
-            if ($product->consumptionPolicyEnum() === \App\Enums\ConsumptionPolicy::RECIPE) {
-                $availableQty = app(\App\Services\RecipeService::class)->calculateAvailableServings($product, $shop)['available_servings'];
+            if ($product->consumptionPolicyEnum() === ConsumptionPolicy::RECIPE) {
+                $availableQty = app(RecipeService::class)->calculateAvailableServings($product, $shop)['available_servings'];
             } elseif ($product->track_stock) {
                 $availableQty = max(0, (float) ($stock?->quantity ?? 0) - (float) ($stock?->reserved_quantity ?? 0));
             }
@@ -1273,7 +1275,7 @@ class PosController extends Controller
         $etimsQrUrl = $sale->etims_url ?: $sale->etims_offline_url;
         if ($etimsQrUrl) {
             try {
-                $renderer = new ImageRenderer(new RendererStyle(180, 2), new SvgImageBackEnd());
+                $renderer = new ImageRenderer(new RendererStyle(180, 2), new SvgImageBackEnd);
                 $etimsQrCode = 'data:image/svg+xml;base64,'.base64_encode((new Writer($renderer))->writeString($etimsQrUrl));
             } catch (\Throwable $exception) {
                 report($exception);

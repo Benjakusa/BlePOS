@@ -25,7 +25,7 @@ class OneOffPlanPricing
     }
 
     /** @param array{branches: int, users: int} $counts
-     *  @return array<int, array{description: string, quantity: int, unit_price: string}>
+     * @return array<int, array{description: string, quantity: int, unit_price: string}>
      */
     public function licenseItems(Plan $plan, array $counts): array
     {
@@ -57,7 +57,7 @@ class OneOffPlanPricing
     }
 
     /** @param array{branches: int, users: int} $counts
-     *  @return array<int, array{description: string, quantity: int, unit_price: string}>
+     * @return array<int, array{description: string, quantity: int, unit_price: string}>
      */
     public function serviceItems(Plan $plan, array $counts): array
     {

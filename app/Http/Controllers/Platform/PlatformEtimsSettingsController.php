@@ -77,7 +77,7 @@ class PlatformEtimsSettingsController extends Controller
 
         if (! $request->boolean('etims_enabled')) {
             DB::transaction(function () use ($settings, $actor, $audit): void {
-                $settings ??= new PlatformEtimsSetting();
+                $settings ??= new PlatformEtimsSetting;
                 $settings->etims_enabled = false;
                 $settings->updated_by_user_id = $actor->id;
                 $settings->save();
@@ -103,7 +103,7 @@ class PlatformEtimsSettingsController extends Controller
         abort_unless($apiKey !== '' && $verifiedFingerprint !== '' && hash_equals($verifiedFingerprint, $expectedFingerprint), 422, 'Verify the current platform DigiTax details before saving.');
 
         DB::transaction(function () use ($validated, $apiKey, $actor, $audit): void {
-            $settings = PlatformEtimsSetting::query()->lockForUpdate()->first() ?? new PlatformEtimsSetting();
+            $settings = PlatformEtimsSetting::query()->lockForUpdate()->first() ?? new PlatformEtimsSetting;
             $settings->fill([
                 'kra_pin' => strtoupper($validated['kra_pin']),
                 'etims_enabled' => true,

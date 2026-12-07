@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -105,7 +106,7 @@ class NotificationCenterController extends Controller
 
     private function canManageAuditIssues(object $user): bool
     {
-        return $user instanceof \App\Models\User
+        return $user instanceof User
             && ($user->isTenantOwner() || $user->hasRole('owner') || $user->hasPermission('users.manage'));
     }
 

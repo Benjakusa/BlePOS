@@ -3,12 +3,10 @@
 namespace Tests\Feature;
 
 use App\Enums\StockMovementType;
-use App\Models\Account;
 use App\Models\CashierShift;
 use App\Models\CatalogItem;
 use App\Models\InventoryStock;
 use App\Models\JournalEntry;
-use App\Models\PharmacyBatch;
 use App\Models\PharmacyPrescription;
 use App\Models\PharmacyPrescriptionItem;
 use App\Models\Product;
@@ -24,8 +22,8 @@ use App\Services\SaleService;
 use App\Services\ShopContext;
 use App\Services\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class InventoryPhase0StabilisationTest extends TestCase
@@ -266,7 +264,7 @@ class InventoryPhase0StabilisationTest extends TestCase
         try {
             $saleService->voidSale($sale, $cashier, 'Duplicate void request');
             $this->fail('Expected second void to fail.');
-        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+        } catch (HttpException $e) {
             $this->assertSame(422, $e->getStatusCode());
         }
 

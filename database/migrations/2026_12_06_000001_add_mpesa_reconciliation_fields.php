@@ -24,7 +24,7 @@ return new class extends Migration
         // succeeded_pending_receipt status. After that state exists, treat this migration
         // as irreversible rather than truncate or corrupt transaction-state data.
         if (DB::table('mpesa_transactions')->where('status', 'succeeded_pending_receipt')->exists()) {
-            throw new \RuntimeException('Cannot roll back M-Pesa reconciliation after succeeded_pending_receipt has been recorded.');
+            throw new RuntimeException('Cannot roll back M-Pesa reconciliation after succeeded_pending_receipt has been recorded.');
         }
 
         Schema::table('mpesa_transactions', function (Blueprint $table): void {

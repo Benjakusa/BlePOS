@@ -18,6 +18,7 @@ class ProductLookupController extends Controller
     public function __construct(
         private readonly RecipeService $recipes,
     ) {}
+
     public function lookup(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -107,6 +108,7 @@ class ProductLookupController extends Controller
 
         if ($request->has('barcode') && ! $request->has('q')) {
             $product = $products->first(fn (Product $item) => $item->barcode === $request->string('barcode')->trim()->value());
+
             return $product
                 ? response()->json(['found' => true, 'product' => $format($product)])
                 : response()->json(['found' => false]);

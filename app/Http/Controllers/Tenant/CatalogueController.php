@@ -92,6 +92,7 @@ class CatalogueController extends Controller
     public function show(Product $product): RedirectResponse
     {
         abort_if((int) $product->tenant_id !== (int) TenantContext::getTenantId(), 404);
+
         return redirect()->route('tenant.inventory.products.edit', $product);
     }
 

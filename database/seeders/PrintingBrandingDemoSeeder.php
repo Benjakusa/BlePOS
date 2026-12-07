@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\CatalogItem;
 use App\Models\Category;
 use App\Models\IndustryTemplate;
 use App\Models\InventoryStock;
@@ -11,7 +12,6 @@ use App\Models\PrintJobItem;
 use App\Models\PrintPayment;
 use App\Models\PrintQuote;
 use App\Models\Product;
-use App\Models\CatalogItem;
 use App\Models\Register;
 use App\Models\Shop;
 use App\Models\Subscription;

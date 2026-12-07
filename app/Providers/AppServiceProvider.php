@@ -2,24 +2,25 @@
 
 namespace App\Providers;
 
+use App\Database\Connectors\PostgresConnector;
 use App\Models\PrintJob;
 use App\Policies\PrintJobPolicy;
+use App\Services\Etims\DigitaxRetryAfterState;
+use App\Services\Etims\PacedDigitaxManager;
 use App\Services\MpesaCredentialResolver;
 use App\Services\MpesaEncryptionService;
 use App\Services\ProductionConfiguration;
-use App\Services\Etims\DigitaxRetryAfterState;
-use App\Services\Etims\PacedDigitaxManager;
-use Illuminate\Http\Client\Factory as HttpFactory;
-use Uzapoint\Digitax\Contracts\CredentialResolver;
-use Uzapoint\Digitax\DigitaxManager;
 use App\Support\ResilientVite;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Vite;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Uzapoint\Digitax\Contracts\CredentialResolver;
+use Uzapoint\Digitax\DigitaxManager;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -28,7 +29,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->bind('db.connector.pgsql', \App\Database\Connectors\PostgresConnector::class);
+        $this->app->bind('db.connector.pgsql', PostgresConnector::class);
         $this->app->singleton(MpesaEncryptionService::class);
         $this->app->singleton(MpesaCredentialResolver::class);
         $this->app->singleton(DigitaxRetryAfterState::class);

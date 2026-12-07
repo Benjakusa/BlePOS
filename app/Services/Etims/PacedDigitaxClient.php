@@ -3,16 +3,18 @@
 namespace App\Services\Etims;
 
 use GuzzleHttp\TransferStats;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\RateLimiter;
 use Psr\Http\Message\RequestInterface;
 use Uzapoint\Digitax\DigitaxClient;
+use Uzapoint\Digitax\Support\DigitaxCredentials;
 
 class PacedDigitaxClient extends DigitaxClient
 {
     public function __construct(
-        \Illuminate\Http\Client\Factory $http,
-        \Uzapoint\Digitax\Support\DigitaxCredentials $credentials,
+        Factory $http,
+        DigitaxCredentials $credentials,
         array $config,
         private readonly DigitaxRetryAfterState $retryAfterState,
     ) {

@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Jobs\ReconcileMpesaTransactionJob;
 use App\Models\MpesaTransaction;
 use App\Models\Sale;
 use App\Models\User;
-use App\Jobs\ReconcileMpesaTransactionJob;
 use App\Notifications\WorkspaceAlert;
 use App\Services\SaleService;
 use Illuminate\Console\Attributes\Description;

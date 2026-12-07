@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\CashierShift;
+use App\Models\CatalogItem;
 use App\Models\Category;
 use App\Models\FleetBooking;
 use App\Models\FleetCustomer;
@@ -18,7 +19,6 @@ use App\Models\IndustryTemplate;
 use App\Models\InventoryStock;
 use App\Models\Plan;
 use App\Models\Product;
-use App\Models\CatalogItem;
 use App\Models\Register;
 use App\Models\Shop;
 use App\Models\Subscription;
@@ -31,6 +31,7 @@ use App\Services\ModuleService;
 use App\Support\SeederScopeContext;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class DemoBusinessesSeeder extends Seeder
 {
@@ -205,7 +206,7 @@ class DemoBusinessesSeeder extends Seeder
     {
         foreach ($products as $item) {
             $category = Category::query()->updateOrCreate(
-                ['tenant_id' => $tenant->id, 'slug' => \Illuminate\Support\Str::slug($item['category'])],
+                ['tenant_id' => $tenant->id, 'slug' => Str::slug($item['category'])],
                 ['name' => $item['category'], 'description' => 'Demo '.$item['category'].' items.', 'is_active' => true],
             );
             $trackStock = $item['track_stock'] ?? true;

@@ -2,13 +2,17 @@
 
 namespace App\Services;
 
+use App\Models\CashierShift;
+use App\Models\Product;
+use App\Models\Sale;
+use App\Models\Shop;
+use App\Models\StockMovement;
+use App\Models\Tenant;
 use App\Models\TenantAuditIssue;
 use App\Models\TenantAuditIssueEvent;
-use App\Models\CashierShift;
-use App\Models\Shop;
-use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\WorkspaceAlert;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 class TenantAuditIssueService
@@ -141,10 +145,10 @@ class TenantAuditIssueService
     private function subjectType(array $evidence): ?string
     {
         return match (true) {
-            isset($evidence['product_id']) => \App\Models\Product::class,
-            isset($evidence['sale_id']) => \App\Models\Sale::class,
-            isset($evidence['movement_id']) => \App\Models\StockMovement::class,
-            isset($evidence['shift_id']) => \App\Models\CashierShift::class,
+            isset($evidence['product_id']) => Product::class,
+            isset($evidence['sale_id']) => Sale::class,
+            isset($evidence['movement_id']) => StockMovement::class,
+            isset($evidence['shift_id']) => CashierShift::class,
             default => null,
         };
     }
@@ -295,14 +299,14 @@ class TenantAuditIssueService
         return $user->hasRole('owner') || $user->isTenantOwner() || $user->hasPermission('users.manage');
     }
 
-    /** @return \Illuminate\Database\Eloquent\Collection<int, User> */
-    private function activeTenantAdministrators(TenantAuditIssue $issue): \Illuminate\Database\Eloquent\Collection
+    /** @return Collection<int, User> */
+    private function activeTenantAdministrators(TenantAuditIssue $issue): Collection
     {
         $previousTenant = TenantContext::getTenant();
         $previousAllowsAll = TenantContext::allowsAllTenants();
         $tenant = Tenant::withoutGlobalScopes()->find($issue->tenant_id);
         if (! $tenant) {
-            return new \Illuminate\Database\Eloquent\Collection;
+            return new Collection;
         }
 
         TenantContext::setTenant($tenant);

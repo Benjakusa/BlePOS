@@ -13,12 +13,14 @@ use App\Models\TenantRole;
 use App\Models\User;
 use App\Notifications\WorkspaceAlert;
 use App\Services\InventoryService;
-use App\Services\TenantAuditIssueService;
 use App\Services\TenantAuditIssueActionRegistry;
+use App\Services\TenantAuditIssueService;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class TenantInventoryAuditIssueTest extends TestCase
@@ -77,18 +79,18 @@ class TenantInventoryAuditIssueTest extends TestCase
     public function test_notification_poll_exposes_new_audit_alerts_for_the_live_in_app_popup(): void
     {
         [$tenant, $shop, $admin] = $this->makeWorkspace(['inventory.view', 'users.manage']);
-        $notificationId = (string) \Illuminate\Support\Str::uuid();
+        $notificationId = (string) Str::uuid();
         DB::table('notifications')->insert([
             'id' => $notificationId,
             'type' => WorkspaceAlert::class,
             'notifiable_type' => User::class,
             'notifiable_id' => $admin->id,
             'data' => json_encode([
-            'title' => 'Stock balance needs review',
-            'message' => 'The stock balance does not match the movement history.',
-            'url' => route('tenant.audit-issues.show', 321).'#resolution',
-            'kind' => 'audit_issue',
-            'severity' => 'high',
+                'title' => 'Stock balance needs review',
+                'message' => 'The stock balance does not match the movement history.',
+                'url' => route('tenant.audit-issues.show', 321).'#resolution',
+                'kind' => 'audit_issue',
+                'severity' => 'high',
             ], JSON_THROW_ON_ERROR),
             'created_at' => now(),
             'updated_at' => now(),
@@ -160,7 +162,7 @@ class TenantInventoryAuditIssueTest extends TestCase
         $this->actingAs($staff)->withSession(['active_shop_id' => $shop->id])
             ->post(route('tenant.audit-issues.investigate', $issue), ['note' => 'I checked the shelf.'])->assertForbidden();
 
-        $notificationId = (string) \Illuminate\Support\Str::uuid();
+        $notificationId = (string) Str::uuid();
         DB::table('notifications')->insert([
             'id' => $notificationId, 'type' => WorkspaceAlert::class, 'notifiable_type' => User::class,
             'notifiable_id' => $staff->id, 'data' => json_encode([
@@ -285,14 +287,14 @@ class TenantInventoryAuditIssueTest extends TestCase
             'event_name' => 'stock.received',
             'outcome' => 'succeeded',
             'method' => 'POST',
-            'correlation_id' => (string) \Illuminate\Support\Str::uuid(),
+            'correlation_id' => (string) Str::uuid(),
             'occurred_at' => now(),
         ]);
 
         try {
             DB::table('tenant_audit_events')->where('id', $id)->update(['event_name' => 'rewritten']);
             $this->fail('The database must reject edits to audit events.');
-        } catch (\Illuminate\Database\QueryException) {
+        } catch (QueryException) {
             $this->assertDatabaseHas('tenant_audit_events', ['id' => $id, 'event_name' => 'stock.received']);
         }
     }
@@ -301,7 +303,7 @@ class TenantInventoryAuditIssueTest extends TestCase
     {
         [$tenant, $shop, $user, $product] = $this->makeWorkspace(['inventory.view', 'inventory.adjust']);
         app(InventoryService::class)->receiveStock($product, $shop, '5', $user, 'Opening count');
-        $correlationId = (string) \Illuminate\Support\Str::uuid();
+        $correlationId = (string) Str::uuid();
 
         $this->actingAs($user)->withSession(['active_shop_id' => $shop->id])
             ->withHeader('X-Correlation-ID', $correlationId)
@@ -341,7 +343,7 @@ class TenantInventoryAuditIssueTest extends TestCase
         $product = Product::create([
             'tenant_id' => $tenant->id,
             'name' => 'Audit Test Product',
-            'sku' => 'AUD-'.strtoupper(substr((string) \Illuminate\Support\Str::uuid(), 0, 8)),
+            'sku' => 'AUD-'.strtoupper(substr((string) Str::uuid(), 0, 8)),
             'cost_price' => 10,
             'selling_price' => 20,
             'track_stock' => true,
@@ -352,7 +354,7 @@ class TenantInventoryAuditIssueTest extends TestCase
 
     private function makeUserWithPermissions(Tenant $tenant, Shop $shop, array $permissions): User
     {
-        $role = TenantRole::create(['tenant_id' => $tenant->id, 'name' => 'Audit role', 'slug' => 'audit-'.strtolower(substr((string) \Illuminate\Support\Str::uuid(), 0, 8))]);
+        $role = TenantRole::create(['tenant_id' => $tenant->id, 'name' => 'Audit role', 'slug' => 'audit-'.strtolower(substr((string) Str::uuid(), 0, 8))]);
         foreach ($permissions as $name) {
             $permission = TenantPermission::firstOrCreate(['name' => $name], ['group' => 'Inventory', 'description' => $name]);
             $role->permissions()->attach($permission->id);

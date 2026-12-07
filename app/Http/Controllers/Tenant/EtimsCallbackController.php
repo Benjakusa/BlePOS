@@ -21,7 +21,9 @@ class EtimsCallbackController extends Controller
         ]);
         $tenant = Tenant::query()->where('etims_callback_token_hash', CallbackToken::hash($token))->firstOrFail();
         $callback = DigitaxCallback::fromArray($validated);
-        if ($callback->isItemSync()) return response()->json(['received' => true]);
+        if ($callback->isItemSync()) {
+            return response()->json(['received' => true]);
+        }
 
         $traderInvoiceNumber = (string) ($callback->data['trader_invoice_number'] ?? '');
         abort_if($traderInvoiceNumber === '', 422, 'DigiTax callback is missing its trader invoice number.');

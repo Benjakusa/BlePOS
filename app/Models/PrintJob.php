@@ -15,15 +15,25 @@ class PrintJob extends Model
     use BelongsToShop, BelongsToTenant, SoftDeletes;
 
     public const STATUS_DRAFT = 'draft';
+
     public const STATUS_QUOTED = 'quoted';
+
     public const STATUS_APPROVED = 'approved';
+
     public const STATUS_IN_PRODUCTION = 'in_production';
+
     public const STATUS_FINISHING = 'finishing';
+
     public const STATUS_READY_FOR_PICKUP = 'ready_for_pickup';
+
     public const STATUS_COLLECTED = 'collected';
+
     public const STATUS_COMPLETED = 'completed';
+
     public const STATUS_CANCELLED = 'cancelled';
+
     public const STATUS_ON_HOLD = 'on_hold';
+
     public const STATUS_REWORK = 'rework';
 
     public const STATUSES = [

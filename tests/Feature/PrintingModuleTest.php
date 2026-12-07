@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Models\PrintJob;
 use App\Models\InventoryStock;
-use App\Models\Product;
+use App\Models\PrintJob;
 use App\Models\PrintQuote;
+use App\Models\Product;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Services\Printing\PrintJobService;

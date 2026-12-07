@@ -9,9 +9,9 @@ use App\Models\AgrovetCustomer;
 use App\Models\AgrovetProduct;
 use App\Models\AgrovetPurchase;
 use App\Models\AgrovetSale;
+use App\Models\AgrovetSupplier;
 use App\Models\CatalogItem;
 use App\Models\InventoryStock;
-use App\Models\AgrovetSupplier;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\Shop;
@@ -45,8 +45,7 @@ class AgrovetController extends Controller
             $product->setAttribute('on_hand', (float) ($stock?->quantity ?? 0));
         });
 
-        $lowStockProducts = $products->filter(fn (AgrovetProduct $product): bool =>
-            (float) $product->reorder_level > 0
+        $lowStockProducts = $products->filter(fn (AgrovetProduct $product): bool => (float) $product->reorder_level > 0
             && (float) $product->on_hand <= (float) $product->reorder_level
         );
         $inventoryProductIds = $products->pluck('inventory_product_id')->unique()->values();

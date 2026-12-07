@@ -26,6 +26,7 @@ class PrintingReconcilePaymentsCommand extends Command
             if (! $tx) {
                 $mismatches++;
                 Log::warning('print_job.reconcile.missing_mpesa_tx', ['payment_id' => $p->id]);
+
                 continue;
             }
             if ($tx->status === 'confirmed' && $p->status !== 'paid') {

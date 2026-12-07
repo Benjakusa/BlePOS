@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\CashierShift;
-use App\Models\TenantAuditIssue;
 use App\Models\CatalogItem;
 use App\Models\InventoryStock;
 use App\Models\Product;
@@ -11,6 +10,7 @@ use App\Models\Register;
 use App\Models\Sale;
 use App\Models\Shop;
 use App\Models\Tenant;
+use App\Models\TenantAuditIssue;
 use App\Models\TenantPermission;
 use App\Models\TenantRole;
 use App\Models\User;

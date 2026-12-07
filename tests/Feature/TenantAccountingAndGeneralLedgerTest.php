@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Account;
 use App\Models\CashierShift;
-use App\Models\Category;
 use App\Models\CatalogItem;
+use App\Models\Category;
 use App\Models\Expense;
 use App\Models\InventoryStock;
 use App\Models\JournalEntry;

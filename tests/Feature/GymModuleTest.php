@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\GymClass;
 use App\Models\GymClassBooking;
 use App\Models\GymMember;
+use App\Models\GymPayment;
 use App\Models\GymPlan;
 use App\Models\GymSubscription;
 use App\Models\MpesaCredential;
@@ -346,7 +347,7 @@ class GymModuleTest extends TestCase
             'reference' => 'UAB123XYZ',
         ]);
         TenantContext::setTenant($tenant);
-        $payment = \App\Models\GymPayment::where('subscription_id', $sub->id)->where('method', 'mpesa')->latest('id')->first();
+        $payment = GymPayment::where('subscription_id', $sub->id)->where('method', 'mpesa')->latest('id')->first();
         $this->assertSame('0722000020', $payment->payment_meta['mpesa_phone'] ?? null);
         $this->assertSame($tx->id, $payment->payment_meta['mpesa_transaction_id'] ?? null);
     }

@@ -18,6 +18,9 @@ use App\Models\SalePayment;
 use App\Models\Shop;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Notifications\WorkspaceAlert;
+use App\Services\Etims\EtimsService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -168,7 +171,7 @@ class SaleService
                 $resolverInputs = [];
                 foreach ($items as $lineIndex => $itemData) {
                     $productId = (int) $itemData['product_id'];
-                    $product = $lockedProducts->get($productId) ?? throw (new \Illuminate\Database\Eloquent\ModelNotFoundException)->setModel(Product::class, [$productId]);
+                    $product = $lockedProducts->get($productId) ?? throw (new ModelNotFoundException)->setModel(Product::class, [$productId]);
                     $resolverInputs[$lineIndex] = [
                         'product' => $product,
                         'product_id' => $productId,
@@ -186,8 +189,8 @@ class SaleService
 
                 foreach ($items as $lineIndex => $itemData) {
                     $productId = (int) $itemData['product_id'];
-                    $product = $lockedProducts->get($productId) ?? throw (new \Illuminate\Database\Eloquent\ModelNotFoundException)->setModel(Product::class, [$productId]);
-                    $catalogItem = $lockedCatalogItems->get($productId) ?? throw (new \Illuminate\Database\Eloquent\ModelNotFoundException)->setModel(CatalogItem::class, [$productId]);
+                    $product = $lockedProducts->get($productId) ?? throw (new ModelNotFoundException)->setModel(Product::class, [$productId]);
+                    $catalogItem = $lockedCatalogItems->get($productId) ?? throw (new ModelNotFoundException)->setModel(CatalogItem::class, [$productId]);
                     abort_if(
                         $product->is_reusable && (! $product->track_stock || (int) $product->availability_period_hours < 1),
                         422,
@@ -456,8 +459,12 @@ class SaleService
     private function dispatchEtimsInvoiceIfEnabled(Sale $sale): void
     {
         try {
-            if (! app(\App\Services\Etims\EtimsService::class)->isEnabled((int) $sale->tenant_id)) return;
-            if (in_array($sale->etims_status, ['complete', 'pending', 'queued'], true)) return;
+            if (! app(EtimsService::class)->isEnabled((int) $sale->tenant_id)) {
+                return;
+            }
+            if (in_array($sale->etims_status, ['complete', 'pending', 'queued'], true)) {
+                return;
+            }
 
             $sale->forceFill(['etims_status' => 'queued', 'etims_sync_status' => 'queued', 'etims_error' => null])->save();
             SubmitEtimsInvoiceJob::dispatch((int) $sale->tenant_id, (int) $sale->id)->afterCommit();
@@ -619,7 +626,7 @@ class SaleService
 
         $sale = Sale::withoutGlobalScopes()->find($saleId);
         $cashier = $sale ? User::withoutGlobalScopes()->find($sale->user_id) : null;
-        $cashier?->notify(new \App\Notifications\WorkspaceAlert([
+        $cashier?->notify(new WorkspaceAlert([
             'title' => 'M-Pesa payment needs manual review',
             'message' => "Payment status for sale {$sale->sale_number} is unresolved. Stock remains reserved; do not retry this checkout until it is reviewed.",
             'url' => route('tenant.pos.sales'),
@@ -628,7 +635,7 @@ class SaleService
         $message = "Payment status for sale {$sale?->sale_number} is unresolved. Reserved stock remains held; investigate before any retry.";
         PlatformUser::query()->where('status', 'active')->get()
             ->filter(fn (PlatformUser $user): bool => $user->hasPermission('platform.billing.subscriptions.manage'))
-            ->each(fn (PlatformUser $user) => $user->notify(new \App\Notifications\WorkspaceAlert([
+            ->each(fn (PlatformUser $user) => $user->notify(new WorkspaceAlert([
                 'title' => 'M-Pesa payment requires manual review',
                 'message' => $message,
                 'url' => route('platform.mpesa.refunds.index'),

@@ -49,6 +49,7 @@ class ReconcileCashShiftAuditCommand extends Command
                     $summary['shifts_checked']++;
                     if ($existing?->status === 'resolved') {
                         $summary['resolved_skipped']++;
+
                         continue;
                     }
 

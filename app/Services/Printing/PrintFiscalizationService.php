@@ -5,6 +5,7 @@ namespace App\Services\Printing;
 use App\Jobs\SubmitPrintJobFiscalizationJob;
 use App\Models\PrintJob;
 use App\Models\Tenant;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class PrintFiscalizationService
@@ -67,7 +68,7 @@ class PrintFiscalizationService
             // If an endpoint URL is configured and unreachable, mark failed for retry.
             $endpoint = config('services.etims.endpoint');
             if (is_string($endpoint) && $endpoint !== '') {
-                $response = \Illuminate\Support\Facades\Http::timeout(15)->post($endpoint, $payload);
+                $response = Http::timeout(15)->post($endpoint, $payload);
                 if (! $response->successful()) {
                     throw new \RuntimeException('eTIMS gateway returned HTTP '.$response->status());
                 }

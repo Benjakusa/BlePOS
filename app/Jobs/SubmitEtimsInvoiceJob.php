@@ -43,7 +43,9 @@ class SubmitEtimsInvoiceJob implements ShouldBeUnique, ShouldQueue
             ->where('status', 'completed')
             ->first();
 
-        if (! $sale || ! $etims->isEnabled($this->tenantId)) return;
+        if (! $sale || ! $etims->isEnabled($this->tenantId)) {
+            return;
+        }
 
         $result = $etims->issueInvoice($this->tenantId, $sale);
         if ($result?->retryable) {

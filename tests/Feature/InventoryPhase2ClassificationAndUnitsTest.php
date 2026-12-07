@@ -16,7 +16,6 @@ use App\Services\ShopContext;
 use App\Services\TenantContext;
 use App\Services\UnitConverter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 

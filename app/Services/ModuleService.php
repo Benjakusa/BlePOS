@@ -6,6 +6,7 @@ use App\Models\IndustryTemplate;
 use App\Models\Module;
 use App\Models\Tenant;
 use App\Models\TenantModuleEntitlement;
+use App\Services\Printing\PrintPricingService;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -150,7 +151,7 @@ class ModuleService
         }
 
         if ($module->slug === 'printing') {
-            app(\App\Services\Printing\PrintPricingService::class)->seedDefaultRulesForTenant($tenant->id);
+            app(PrintPricingService::class)->seedDefaultRulesForTenant($tenant->id);
         }
 
         return $entitlement;
@@ -197,7 +198,7 @@ class ModuleService
         ]);
 
         if ($module->slug === 'printing') {
-            app(\App\Services\Printing\PrintPricingService::class)->seedDefaultRulesForTenant($tenant->id);
+            app(PrintPricingService::class)->seedDefaultRulesForTenant($tenant->id);
         }
 
         return $entitlement;

@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Tenant;
 
 use App\Http\Controllers\Controller;
 use App\Models\CashierShift;
-use App\Models\SaleItem;
 use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Models\SalePayment;
 use App\Models\Scopes\ShopScope;
 use App\Models\Shop;
@@ -173,6 +173,7 @@ class TenantActivityController extends Controller
         }
 
         $lines = $this->employeePdfLines($report);
+
         return response($this->makeSimplePdf($lines), 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.$filename.'.pdf"',
@@ -300,18 +301,21 @@ class TenantActivityController extends Controller
     }
 
     /** @param array<int, mixed> $values
-     *  @return array<int, mixed>
+     * @return array<int, mixed>
      */
     private function safeCsvRow(array $values): array
     {
         return array_map(static function (mixed $value): mixed {
-            if (! is_string($value)) return $value;
+            if (! is_string($value)) {
+                return $value;
+            }
+
             return preg_match('/^[\s]*[=+@\-]/', $value) ? "'".$value : $value;
         }, $values);
     }
 
     /** @param array<string, mixed> $report
-     *  @return array<int, string>
+     * @return array<int, string>
      */
     private function employeePdfLines(array $report): array
     {
@@ -327,26 +331,36 @@ class TenantActivityController extends Controller
         ];
         if ($show('sales')) {
             array_push($lines, '', 'SALES SUMMARY (KES)', 'Completed sales: '.$summary['completed_count'].' | Gross: '.number_format($summary['gross_sales'], 2), 'Collected: '.number_format($summary['collected'], 2).' | Outstanding: '.number_format($summary['outstanding'], 2), 'Discounts: '.number_format($summary['discounts'], 2).' | Tax: '.number_format($summary['tax'], 2), 'Voided sales: '.$summary['voided_count'].' | Voided value: '.number_format($summary['voided_total'], 2), '', 'SALES');
-            foreach ($report['sales'] as $sale) $lines[] = $sale->created_at?->format('Y-m-d H:i').' | '.$sale->sale_number.' | '.$sale->status.' | KES '.number_format((float) $sale->grand_total, 2).' | Paid '.number_format((float) $sale->paid_total, 2);
+            foreach ($report['sales'] as $sale) {
+                $lines[] = $sale->created_at?->format('Y-m-d H:i').' | '.$sale->sale_number.' | '.$sale->status.' | KES '.number_format((float) $sale->grand_total, 2).' | Paid '.number_format((float) $sale->paid_total, 2);
+            }
         }
         if ($show('payments')) {
             $lines[] = '';
             $lines[] = 'PAYMENTS BY METHOD';
-            foreach ($report['paymentMix'] as $payment) $lines[] = $payment->payment_method.': KES '.number_format((float) $payment->amount, 2).' ('.$payment->payment_count.' payments)';
+            foreach ($report['paymentMix'] as $payment) {
+                $lines[] = $payment->payment_method.': KES '.number_format((float) $payment->amount, 2).' ('.$payment->payment_count.' payments)';
+            }
         }
         if ($show('products')) {
             $lines[] = '';
             $lines[] = 'TOP PRODUCTS';
-            foreach ($report['topProducts'] as $product) $lines[] = $product->product_name.' | Qty '.number_format((float) $product->quantity, 2).' | KES '.number_format((float) $product->sales_total, 2);
+            foreach ($report['topProducts'] as $product) {
+                $lines[] = $product->product_name.' | Qty '.number_format((float) $product->quantity, 2).' | KES '.number_format((float) $product->sales_total, 2);
+            }
         }
         if ($show('shifts')) {
             array_push($lines, '', 'CASHIER SHIFTS', 'Shift count: '.$summary['shift_count'].' | Recorded cash variance: '.number_format($summary['shift_variance'], 2));
-            foreach ($report['shifts'] as $shift) $lines[] = $shift->opened_at?->format('Y-m-d H:i').' | '.$shift->shop?->name.' | '.$shift->status.' | cash '.number_format((float) $shift->cash_sales, 2).' | variance '.($shift->variance === null ? 'open' : number_format((float) $shift->variance, 2));
+            foreach ($report['shifts'] as $shift) {
+                $lines[] = $shift->opened_at?->format('Y-m-d H:i').' | '.$shift->shop?->name.' | '.$shift->status.' | cash '.number_format((float) $shift->cash_sales, 2).' | variance '.($shift->variance === null ? 'open' : number_format((float) $shift->variance, 2));
+            }
         }
         if ($show('activity')) {
             $lines[] = '';
             $lines[] = 'RECORDED ACTIVITY';
-            foreach ($report['activityRows'] as $entry) $lines[] = $entry->occurred_at?->format('Y-m-d H:i').' | '.$entry->action.' | '.$entry->subject_label;
+            foreach ($report['activityRows'] as $entry) {
+                $lines[] = $entry->occurred_at?->format('Y-m-d H:i').' | '.$entry->action.' | '.$entry->subject_label;
+            }
         }
 
         return $lines;
@@ -356,7 +370,9 @@ class TenantActivityController extends Controller
     private function makeSimplePdf(array $lines): string
     {
         $pages = array_chunk($lines, 54);
-        if ($pages === []) $pages = [['No report data.']];
+        if ($pages === []) {
+            $pages = [['No report data.']];
+        }
         $objects = [1 => '<< /Type /Catalog /Pages 2 0 R >>', 3 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
         $kids = [];
         foreach ($pages as $index => $pageLines) {
@@ -385,7 +401,9 @@ class TenantActivityController extends Controller
         $xref = strlen($pdf);
         $size = max(array_keys($objects)) + 1;
         $pdf .= "xref\n0 ".$size."\n0000000000 65535 f \n";
-        for ($id = 1; $id < $size; $id++) $pdf .= sprintf("%010d 00000 n \n", $offsets[$id] ?? 0);
+        for ($id = 1; $id < $size; $id++) {
+            $pdf .= sprintf("%010d 00000 n \n", $offsets[$id] ?? 0);
+        }
         $pdf .= 'trailer << /Size '.$size." /Root 1 0 R >>\nstartxref\n".$xref."\n%%EOF";
 
         return $pdf;

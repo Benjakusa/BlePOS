@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
-use App\Models\CatalogItem;
 use App\Models\InventoryStock;
 use App\Models\Product;
 use App\Models\Shop;

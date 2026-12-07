@@ -443,7 +443,7 @@ class InventoryController extends Controller
             ->whereIn('shop_id', $shops->pluck('id'))
             ->get(['product_id', 'shop_id', 'quantity'])
             ->mapWithKeys(fn (InventoryStock $stock): array => [
-                $stock->product_id . ':' . $stock->shop_id => (string) $stock->quantity,
+                $stock->product_id.':'.$stock->shop_id => (string) $stock->quantity,
             ]);
 
         return view('tenant.inventory.adjust', [

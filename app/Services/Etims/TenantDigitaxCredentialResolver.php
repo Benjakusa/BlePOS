@@ -2,8 +2,8 @@
 
 namespace App\Services\Etims;
 
-use App\Models\Tenant;
 use App\Models\PlatformEtimsSetting;
+use App\Models\Tenant;
 use Throwable;
 use Uzapoint\Digitax\Contracts\CredentialResolver;
 use Uzapoint\Digitax\Support\DigitaxCredentials;

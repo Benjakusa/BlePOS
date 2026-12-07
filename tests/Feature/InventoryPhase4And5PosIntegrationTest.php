@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Enums\ConsumptionPolicy;
 use App\Enums\ProductItemType;
-use App\Enums\StockMovementType;
 use App\Models\CashierShift;
 use App\Models\CatalogItem;
 use App\Models\InventoryStock;
@@ -24,6 +23,7 @@ use App\Models\TenantRole;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\InventoryService;
+use App\Services\MpesaEncryptionService;
 use App\Services\RecipeService;
 use App\Services\SaleService;
 use App\Services\ShopContext;
@@ -208,7 +208,7 @@ class InventoryPhase4And5PosIntegrationTest extends TestCase
         $recipes = app(RecipeService::class);
         $saleService = app(SaleService::class);
 
-        $enc = app(\App\Services\MpesaEncryptionService::class);
+        $enc = app(MpesaEncryptionService::class);
         $credential = MpesaCredential::create([
             'owner_type' => 'branch',
             'owner_id' => $shop->id,

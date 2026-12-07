@@ -2,17 +2,23 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SubmitEtimsInvoiceJob;
+use App\Models\Product;
+use App\Models\Register;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Etims\EtimsService;
+use App\Services\Etims\TenantDigitaxCredentialResolver;
 use App\Services\TenantContext;
+use Database\Seeders\RestaurantTenantSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Bus;
-use Uzapoint\Digitax\Callbacks\CallbackToken;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
+use Uzapoint\Digitax\Callbacks\CallbackToken;
 
 class EtimsIntegrationTest extends TestCase
 {
@@ -22,7 +28,7 @@ class EtimsIntegrationTest extends TestCase
 
     private Shop $shop;
 
-    private \App\Models\Register $register;
+    private Register $register;
 
     private User $owner;
 
@@ -31,11 +37,11 @@ class EtimsIntegrationTest extends TestCase
         parent::setUp();
         TenantContext::clear();
         TenantContext::allowAllTenants();
-        $this->seed(\Database\Seeders\RestaurantTenantSeeder::class);
+        $this->seed(RestaurantTenantSeeder::class);
         $this->tenant = Tenant::withoutGlobalScopes()->where('slug', 'savanna-bistro-grill')->firstOrFail();
         TenantContext::setTenant($this->tenant);
         $this->shop = Shop::query()->where('tenant_id', $this->tenant->id)->firstOrFail();
-        $this->register = \App\Models\Register::query()->create([
+        $this->register = Register::query()->create([
             'tenant_id' => $this->tenant->id,
             'shop_id' => $this->shop->id,
             'name' => 'eTIMS Test Register',
@@ -101,7 +107,7 @@ class EtimsIntegrationTest extends TestCase
             'etims_api_key' => 'tenant-b-secret',
         ])->save();
 
-        $resolver = app(\App\Services\Etims\TenantDigitaxCredentialResolver::class);
+        $resolver = app(TenantDigitaxCredentialResolver::class);
         $tenantA = $resolver->resolve((int) $this->tenant->id);
         $tenantB = $resolver->resolve((int) $otherTenant->id);
 
@@ -159,7 +165,7 @@ class EtimsIntegrationTest extends TestCase
             'payment_status' => 'paid',
         ]);
 
-        $this->assertNull(app(\App\Services\Etims\EtimsService::class)->issueInvoice((int) $this->tenant->id, $sale));
+        $this->assertNull(app(EtimsService::class)->issueInvoice((int) $this->tenant->id, $sale));
         $this->assertSame('completed', $sale->fresh()->status);
     }
 
@@ -185,7 +191,7 @@ class EtimsIntegrationTest extends TestCase
             '*/sales-with-items' => Http::response(['message' => 'DigiTax unavailable'], 500),
         ]);
 
-        $result = app(\App\Services\Etims\EtimsService::class)->issueInvoice((int) $this->tenant->id, $sale);
+        $result = app(EtimsService::class)->issueInvoice((int) $this->tenant->id, $sale);
 
         $this->assertFalse($result->success);
         $this->assertSame('pending', $sale->fresh()->etims_status);
@@ -202,7 +208,7 @@ class EtimsIntegrationTest extends TestCase
             '*/sales-with-items' => Http::response(['message' => 'slow down'], 429, ['Retry-After' => '60']),
         ]);
 
-        $result = app(\App\Services\Etims\EtimsService::class)->issueInvoice((int) $this->tenant->id, $sale);
+        $result = app(EtimsService::class)->issueInvoice((int) $this->tenant->id, $sale);
 
         $this->assertTrue($result->retryable);
         $this->assertSame(60, $result->retryAfterSeconds);
@@ -246,7 +252,7 @@ class EtimsIntegrationTest extends TestCase
         $sale->refresh();
         $this->assertSame(1, $sale->etims_replay_attempts);
         $this->assertNotNull($sale->etims_replay_alerted_at);
-        Bus::assertDispatched(\App\Jobs\SubmitEtimsInvoiceJob::class, fn ($job): bool => $job->queue === 'etims');
+        Bus::assertDispatched(SubmitEtimsInvoiceJob::class, fn ($job): bool => $job->queue === 'etims');
         Http::assertNotSent(fn ($request) => $request->method() === 'POST');
     }
 
@@ -259,7 +265,7 @@ class EtimsIntegrationTest extends TestCase
             'etims_api_key' => 'tenant-secret-api-key',
             'etims_callback_token' => CallbackToken::generate(),
         ])->save();
-        $product = \App\Models\Product::query()->where('tenant_id', $this->tenant->id)->firstOrFail();
+        $product = Product::query()->where('tenant_id', $this->tenant->id)->firstOrFail();
         $sale = Sale::query()->create([
             'tenant_id' => $this->tenant->id,
             'shop_id' => $this->shop->id,
@@ -296,7 +302,7 @@ class EtimsIntegrationTest extends TestCase
             ]),
         ]);
 
-        $result = app(\App\Services\Etims\EtimsService::class)->issueInvoice((int) $this->tenant->id, $sale);
+        $result = app(EtimsService::class)->issueInvoice((int) $this->tenant->id, $sale);
 
         $this->assertTrue($result->success);
         $this->assertSame('complete', $sale->fresh()->etims_status);

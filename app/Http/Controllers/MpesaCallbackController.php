@@ -11,12 +11,13 @@ use App\Models\UnmatchedMpesaCallback;
 use App\Models\User;
 use App\Notifications\WorkspaceAlert;
 use App\Services\PlatformBillingService;
+use App\Services\Printing\PrintJobPaymentService;
 use App\Services\SaleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Carbon;
 
 class MpesaCallbackController extends Controller
 {
@@ -191,7 +192,7 @@ class MpesaCallbackController extends Controller
                 } elseif ($locked->sale_id) {
                     $sales->finalizeVerifiedMpesaSale($locked);
                 } elseif (is_string($locked->operation_type) && str_starts_with($locked->operation_type, 'print_job_')) {
-                    app(\App\Services\Printing\PrintJobPaymentService::class)->confirm($locked, (string) $receipt);
+                    app(PrintJobPaymentService::class)->confirm($locked, (string) $receipt);
                 }
             });
         } catch (\Throwable $exception) {

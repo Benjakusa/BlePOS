@@ -40,6 +40,7 @@ class ReconcileTenantInventoryCommand extends Command
                     $tenantIdFromEvidence = (int) ($discrepancy['tenant_id'] ?? $tenantId);
                     if ($tenantIdFromEvidence !== (int) $tenantId) {
                         report(new \RuntimeException('Skipped an inventory discrepancy with mismatched tenant ownership.'));
+
                         continue;
                     }
                     $shop = isset($discrepancy['shop_id']) ? Shop::withoutGlobalScopes()->where('tenant_id', $tenantId)->find($discrepancy['shop_id']) : null;
@@ -94,5 +95,4 @@ class ReconcileTenantInventoryCommand extends Command
 
         return $summary['errors'] === [] ? self::SUCCESS : self::FAILURE;
     }
-
 }

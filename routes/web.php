@@ -10,9 +10,9 @@ use App\Http\Controllers\Platform\PlatformAnnouncementController;
 use App\Http\Controllers\Platform\PlatformApprovalController;
 use App\Http\Controllers\Platform\PlatformAuditController;
 use App\Http\Controllers\Platform\PlatformComplianceController;
-use App\Http\Controllers\Platform\PlatformEtimsSettingsController;
 use App\Http\Controllers\Platform\PlatformDataProtectionController;
 use App\Http\Controllers\Platform\PlatformDunningController;
+use App\Http\Controllers\Platform\PlatformEtimsSettingsController;
 use App\Http\Controllers\Platform\PlatformIndustryTemplateController;
 use App\Http\Controllers\Platform\PlatformInfrastructureController;
 use App\Http\Controllers\Platform\PlatformInvoiceController;
@@ -44,10 +44,12 @@ use App\Http\Controllers\Tenant\Accounting\JournalEntryController;
 use App\Http\Controllers\Tenant\Agrovet\AgrovetController;
 use App\Http\Controllers\Tenant\Auth\TenantAuthController;
 use App\Http\Controllers\Tenant\Auth\TenantMfaController;
+use App\Http\Controllers\Tenant\Auth\TenantPasswordChangeController;
 use App\Http\Controllers\Tenant\Auth\TenantStepUpController;
 use App\Http\Controllers\Tenant\CashierShiftController;
 use App\Http\Controllers\Tenant\CatalogueController;
 use App\Http\Controllers\Tenant\CategoryController;
+use App\Http\Controllers\Tenant\EtimsSettingsController;
 use App\Http\Controllers\Tenant\Fleet\FleetController;
 use App\Http\Controllers\Tenant\Garage\GarageController;
 use App\Http\Controllers\Tenant\Gym\GymController;
@@ -60,10 +62,10 @@ use App\Http\Controllers\Tenant\Printing\PrintingController;
 use App\Http\Controllers\Tenant\ProductLookupController;
 use App\Http\Controllers\Tenant\RecipeController;
 use App\Http\Controllers\Tenant\TableController;
-use App\Http\Controllers\Tenant\TenantAuditIssueController;
 use App\Http\Controllers\Tenant\TenantActivityController;
 use App\Http\Controllers\Tenant\TenantAnalyticsController;
 use App\Http\Controllers\Tenant\TenantAnnouncementController;
+use App\Http\Controllers\Tenant\TenantAuditIssueController;
 use App\Http\Controllers\Tenant\TenantDashboardController;
 use App\Http\Controllers\Tenant\TenantInvitationController;
 use App\Http\Controllers\Tenant\TenantLegalDocumentController;
@@ -71,7 +73,6 @@ use App\Http\Controllers\Tenant\TenantRoleController;
 use App\Http\Controllers\Tenant\TenantSubscriptionController;
 use App\Http\Controllers\Tenant\TenantSupportCaseController;
 use App\Http\Controllers\Tenant\TenantUserController;
-use App\Http\Controllers\Tenant\EtimsSettingsController;
 use App\Http\Middleware\StartBleposSession;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -478,8 +479,8 @@ Route::middleware('web')->group(function (): void {
 });
 
 Route::middleware(['web', 'auth', 'tenant.password-change'])->prefix('tenant/password')->name('tenant.password.')->group(function (): void {
-    Route::get('/change-required', [\App\Http\Controllers\Tenant\Auth\TenantPasswordChangeController::class, 'show'])->name('change');
-    Route::post('/change-required', [\App\Http\Controllers\Tenant\Auth\TenantPasswordChangeController::class, 'update'])->middleware('throttle:10,1')->name('change.store');
+    Route::get('/change-required', [TenantPasswordChangeController::class, 'show'])->name('change');
+    Route::post('/change-required', [TenantPasswordChangeController::class, 'update'])->middleware('throttle:10,1')->name('change.store');
 });
 
 Route::middleware(['web', 'auth'])->prefix('tenant/mfa')->name('tenant.mfa.')->group(function (): void {

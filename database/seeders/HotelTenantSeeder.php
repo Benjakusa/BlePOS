@@ -2,11 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Models\CatalogItem;
 use App\Models\Category;
 use App\Models\InventoryStock;
 use App\Models\Plan;
 use App\Models\Product;
-use App\Models\CatalogItem;
 use App\Models\Register;
 use App\Models\Shop;
 use App\Models\Subscription;
@@ -16,10 +16,10 @@ use App\Models\TenantPermission;
 use App\Models\TenantRole;
 use App\Models\User;
 use App\Services\InventoryService;
+use App\Support\SeederScopeContext;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use App\Support\SeederScopeContext;
 
 class HotelTenantSeeder extends Seeder
 {

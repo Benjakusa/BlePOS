@@ -10,6 +10,7 @@ use App\Models\PrintJobMaterial;
 use App\Models\PrintJobStatusHistory;
 use App\Models\Product;
 use App\Models\Shop;
+use App\Models\StockMovement;
 use App\Models\Tenant;
 use App\Models\TenantActivityLog;
 use App\Models\User;
@@ -396,7 +397,7 @@ class PrintJobService
             // Restore consumed materials back to inventory atomically via StockMovement ledger
             $shop = Shop::withoutGlobalScopes()->find($locked->shop_id);
             if ($shop) {
-                $printMovements = \App\Models\StockMovement::withoutGlobalScopes()
+                $printMovements = StockMovement::withoutGlobalScopes()
                     ->where('tenant_id', $locked->tenant_id)
                     ->where('shop_id', $locked->shop_id)
                     ->where('reference_type', PrintJob::class)

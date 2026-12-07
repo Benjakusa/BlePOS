@@ -6,11 +6,11 @@ use App\Models\Sale;
 use App\Models\Tenant;
 use Illuminate\Support\Facades\Log;
 use Throwable;
+use Uzapoint\Digitax\Callbacks\DigitaxCallback;
 use Uzapoint\Digitax\Codes\InvoiceStatus;
 use Uzapoint\Digitax\Codes\Module;
 use Uzapoint\Digitax\Codes\PaymentType;
 use Uzapoint\Digitax\Codes\TaxType;
-use Uzapoint\Digitax\Callbacks\DigitaxCallback;
 use Uzapoint\Digitax\DigitaxManager;
 use Uzapoint\Digitax\Exceptions\DigitaxApiException;
 use Uzapoint\Digitax\Exceptions\DigitaxConnectionException;
@@ -62,7 +62,9 @@ class EtimsService
 
     public function issueInvoice(int $tenantId, Sale $sale): ?EtimsInvoiceResult
     {
-        if (! $this->isEnabled($tenantId)) return null;
+        if (! $this->isEnabled($tenantId)) {
+            return null;
+        }
         if ((int) $sale->tenant_id !== $tenantId || $sale->status !== 'completed') {
             return $this->failure($tenantId, $sale, 'Sale is not a completed sale for this tenant.', false);
         }
@@ -84,9 +86,12 @@ class EtimsService
             // after a timeout reconciles an already accepted DigiTax request instead of duplicating it.
             try {
                 $existing = $client->sales()->findByTraderInvoiceNumber($sale->sale_number, $settings->etims_digitax_business_id);
+
                 return $this->storeResult($tenantId, $sale, SaleResult::from($existing));
             } catch (DigitaxApiException $exception) {
-                if (! $exception->isNotFound()) throw $exception;
+                if (! $exception->isNotFound()) {
+                    throw $exception;
+                }
             }
 
             $items = [];
@@ -142,6 +147,7 @@ class EtimsService
             return $this->storeResult($tenantId, $sale, $result);
         } catch (DigitaxApiException|DigitaxConnectionException $exception) {
             $retryable = $exception->isRetryable();
+
             return $this->failure(
                 $tenantId,
                 $sale,
@@ -157,6 +163,7 @@ class EtimsService
                 'sale_id' => $sale->id,
                 'error' => $exception->getMessage(),
             ]);
+
             return $this->failure($tenantId, $sale, $exception->getMessage(), false);
         }
     }

@@ -3,11 +3,11 @@
 namespace App\Services;
 
 use App\Enums\StockMovementType;
+use App\Models\InventoryStock;
 use App\Models\PharmacyBatch;
 use App\Models\PharmacyDispensingLog;
 use App\Models\PharmacyPrescription;
 use App\Models\PharmacyPrescriptionItem;
-use App\Models\InventoryStock;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\Shop;

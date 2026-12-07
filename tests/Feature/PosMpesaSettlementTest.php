@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\ReconcileMpesaTransactionJob;
 use App\Models\CashierShift;
 use App\Models\CatalogItem;
 use App\Models\InventoryStock;
@@ -12,12 +13,11 @@ use App\Models\Register;
 use App\Models\Sale;
 use App\Models\Shop;
 use App\Models\User;
-use App\Jobs\ReconcileMpesaTransactionJob;
+use App\Services\InventoryService;
 use App\Services\MpesaStkPushService;
 use App\Services\SaleService;
-use App\Services\TenantContext;
 use App\Services\ShopContext;
-use App\Services\InventoryService;
+use App\Services\TenantContext;
 use Database\Seeders\MpesaSandboxSeeder;
 use Database\Seeders\RestaurantTenantSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;

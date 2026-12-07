@@ -2,12 +2,12 @@
 
 namespace Database\Seeders;
 
+use App\Models\CatalogItem;
 use App\Models\Category;
 use App\Models\DiningTable;
 use App\Models\InventoryStock;
 use App\Models\Plan;
 use App\Models\Product;
-use App\Models\CatalogItem;
 use App\Models\Register;
 use App\Models\Shop;
 use App\Models\Subscription;

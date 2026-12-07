@@ -3,8 +3,8 @@
 namespace App\Http\Middleware;
 
 use App\Models\Sale;
-use App\Models\TenantAuditEvent;
 use App\Models\TenantActivityLog;
+use App\Models\TenantAuditEvent;
 use App\Services\ShopContext;
 use App\Services\TenantContext;
 use Illuminate\Database\Eloquent\Model;
