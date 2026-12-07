@@ -66,7 +66,10 @@ class PlatformAuditIntegrityTest extends TestCase
     public function test_verifier_detects_a_tampered_entry_after_database_protection_is_removed(): void
     {
         $entry = app(PlatformAuditRecorder::class)->record(null, 'system.started', details: ['original' => true]);
-        DB::unprepared('DROP TRIGGER platform_audit_log_no_update');
+        $dropTrigger = DB::getDriverName() === 'pgsql'
+            ? 'DROP TRIGGER platform_audit_log_no_update ON platform_audit_log'
+            : 'DROP TRIGGER platform_audit_log_no_update';
+        DB::unprepared($dropTrigger);
         DB::table('platform_audit_log')->where('id', $entry->id)->update(['details' => '{"original":false}']);
 
         $result = app(PlatformAuditVerifier::class)->verify();
