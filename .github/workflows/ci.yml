@@ -62,6 +62,7 @@ jobs:
       DB_USERNAME: ${{ matrix.db_username }}
       DB_PASSWORD: test-password
       CACHE_STORE: array
+      SESSION_DRIVER: database
     steps:
       - uses: actions/checkout@v4
       - run: cp .env.example .env
