@@ -306,7 +306,7 @@ class PlatformAnalyticsService
                 $tenants = Tenant::with(['shops', 'users', 'subscriptions.plan'])->get();
                 $rows[] = ['Tenant ID', 'Tenant Name', 'Code', 'Status', 'Industry Template', 'Shop Count', 'Staff Count', 'Active Plan', 'Total Gross Sales (KES)', 'M-Pesa Vault Configured', 'Created At'];
                 foreach ($tenants as $t) {
-                    $grossSales = (float) Sale::where('tenant_id', $t->id)->where('status', 'completed')->sum('total_amount');
+                    $grossSales = (float) Sale::where('tenant_id', $t->id)->where('status', 'completed')->sum('grand_total');
                     $activeSub = $t->subscriptions->firstWhere('status', 'active') ?? $t->subscriptions->first();
                     $hasMpesa = MpesaCredential::where('tenant_id', $t->id)->exists();
 

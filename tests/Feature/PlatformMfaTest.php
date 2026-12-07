@@ -102,7 +102,7 @@ class PlatformMfaTest extends TestCase
 
     public function test_a_successful_login_from_a_different_client_records_and_sends_a_security_alert(): void
     {
-        $this->travelTo('1970-01-01 00:00:59');
+        $this->travelTo(now()->setTimestamp(1111111109));
         $user = PlatformUser::factory()->create([
             'totp_secret' => 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
             'mfa_confirmed_at' => now(),
@@ -127,7 +127,7 @@ class PlatformMfaTest extends TestCase
             ])->assertRedirect(route('platform.mfa.challenge'));
         $this->withCookie(config('session.platform.cookie'), app('session.store')->getId());
 
-        $this->post(route('platform.mfa.verify'), ['code' => '287082'])->assertRedirect(route('platform.dashboard'));
+        $this->post(route('platform.mfa.verify'), ['code' => '081804'])->assertRedirect(route('platform.dashboard'));
 
         $this->assertDatabaseHas('platform_security_events', [
             'platform_user_id' => $user->id,
