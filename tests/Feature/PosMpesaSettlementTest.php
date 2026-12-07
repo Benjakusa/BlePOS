@@ -108,6 +108,12 @@ class PosMpesaSettlementTest extends TestCase
     public function test_successful_callback_completes_sale_and_deducts_stock_once(): void
     {
         $transaction = $this->startStkSale();
+        $sale = Sale::withoutGlobalScopes()->findOrFail($transaction->sale_id);
+        $pendingCheckout = array_reverse($sale->pending_checkout_data, true);
+        $pendingCheckout['items'][0] = array_reverse($pendingCheckout['items'][0], true);
+        $pendingCheckout['payments'][0] = array_reverse($pendingCheckout['payments'][0], true);
+        $sale->forceFill(['pending_checkout_data' => $pendingCheckout])->save();
+
         $payload = $this->callbackPayload((int) $transaction->amount, $transaction);
         $callbackUrl = route('mpesa.callback', $this->credential->callback_token);
 

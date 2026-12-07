@@ -57,7 +57,7 @@ class SaleService
     ): Sale {
         abort_if(trim($idempotencyKey) === '' || strlen($idempotencyKey) > 100, 422, 'A valid idempotency key is required for every sale.');
 
-        $idempotencyFingerprint = hash('sha256', json_encode([
+        $idempotencyFingerprint = $this->checkoutFingerprint([
             'shop_id' => $shop->id,
             'register_id' => $register->id,
             'user_id' => $user->id,
@@ -66,7 +66,7 @@ class SaleService
             'items' => $items,
             'payments' => $payments,
             'notes' => $notes,
-        ], JSON_THROW_ON_ERROR));
+        ]);
 
         try {
             $sale = $this->inventory->runWithDeadlockRetry(function () use (
@@ -479,6 +479,26 @@ class SaleService
         }
     }
 
+    /** @param array<string, mixed> $checkout */
+    private function checkoutFingerprint(array $checkout): string
+    {
+        $canonicalize = function (array $value) use (&$canonicalize): array {
+            foreach ($value as $key => $item) {
+                if (is_array($item)) {
+                    $value[$key] = $canonicalize($item);
+                }
+            }
+
+            if (! array_is_list($value)) {
+                ksort($value);
+            }
+
+            return $value;
+        };
+
+        return hash('sha256', json_encode($canonicalize($checkout), JSON_THROW_ON_ERROR));
+    }
+
     /** Create a server-priced pending sale before sending the customer's STK prompt. */
     public function createPendingMpesaSale(
         Shop $shop,
@@ -497,7 +517,7 @@ class SaleService
         abort_if(bccomp($grandTotal, number_format((float) ceil((float) $grandTotal), 2, '.', ''), 2) !== 0, 422, 'M-Pesa STK sales must total a whole shilling. Adjust the cart or use another payment method.');
 
         $payments = [['method' => 'mpesa', 'amount' => $grandTotal, 'reference' => null]];
-        $fingerprint = hash('sha256', json_encode([
+        $fingerprint = $this->checkoutFingerprint([
             'shop_id' => $shop->id,
             'register_id' => $register->id,
             'user_id' => $user->id,
@@ -506,7 +526,7 @@ class SaleService
             'items' => $items,
             'payments' => $payments,
             'notes' => $notes,
-        ], JSON_THROW_ON_ERROR));
+        ]);
         $payload = [
             'items' => $items,
             'payments' => $payments,
