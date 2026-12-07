@@ -63,6 +63,10 @@ return new class extends Migration
         });
 
         // Expand status column from legacy enum to varchar(32) for full 11-state lifecycle
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE print_jobs DROP CONSTRAINT IF EXISTS print_jobs_status_check');
+        }
+
         Schema::table('print_jobs', function (Blueprint $table) {
             $table->string('status', 32)->default('draft')->change();
         });
