@@ -14,14 +14,17 @@ jobs:
         include:
           - database: sqlite
             db_connection: sqlite
+            db_port: 0
             db_database: database/database.sqlite
             db_username: root
           - database: mysql
             db_connection: mysql
+            db_port: 3306
             db_database: blepos_test
             db_username: root
           - database: postgres
             db_connection: pgsql
+            db_port: 5432
             db_database: blepos_test
             db_username: postgres
     services:
@@ -52,6 +55,7 @@ jobs:
     env:
       DB_CONNECTION: ${{ matrix.db_connection }}
       DB_DATABASE: ${{ matrix.db_database }}
+      DB_PORT: ${{ matrix.db_port }}
       DB_HOST: 127.0.0.1
       DB_USERNAME: ${{ matrix.db_username }}
       DB_PASSWORD: test-password
