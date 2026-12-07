@@ -94,7 +94,11 @@ jobs:
           done
           curl --fail --silent http://127.0.0.1:8000/api/health/live
           curl --fail --silent http://127.0.0.1:8000/api/health/ready
-      - run: php artisan test --compact --coverage --min=1
+      - name: Run application test suite
+        shell: bash
+        run: |
+          set -o pipefail
+          php artisan test --compact --coverage --min=1 2>&1 | tee /tmp/phpunit-results.log
       - name: Re-run historically failing files in isolated processes
         if: matrix.db_connection == 'sqlite' && matrix.php == '8.3'
         shell: bash
@@ -122,6 +126,8 @@ jobs:
           done
           exit "${failed}"
       - run: php scripts/progress-check --verify-count
+        env:
+          PHPUNIT_OUTPUT_FILE: /tmp/phpunit-results.log
       - run: vendor/bin/pint --test
       - run: npx playwright install --with-deps chromium
       - run: php artisan db:seed --class=RestaurantTenantSeeder --force
