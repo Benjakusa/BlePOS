@@ -14,8 +14,8 @@ return new class extends Migration
             $table->char('uuid', 36)->unique();
             $table->enum('owner_type', ['platform', 'tenant', 'branch'])->index();
             $table->unsignedInteger('owner_id')->nullable();
-            $table->unsignedInteger('tenant_id')->nullable();
-            $table->unsignedInteger('branch_id')->nullable();
+            $table->unsignedBigInteger('tenant_id')->nullable();
+            $table->unsignedBigInteger('branch_id')->nullable();
             $table->enum('environment', ['sandbox', 'production'])->default('sandbox');
             $table->string('shortcode', 20);
             $table->text('passkey');
@@ -59,7 +59,7 @@ return new class extends Migration
             $table->string('action', 50);
             $table->string('owner_type', 20);
             $table->unsignedInteger('owner_id')->nullable();
-            $table->unsignedInteger('tenant_id')->nullable();
+            $table->unsignedBigInteger('tenant_id')->nullable();
             $table->string('shortcode', 20);
             $table->string('environment', 20);
             $table->json('changes')->nullable();

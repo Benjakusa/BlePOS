@@ -25,8 +25,8 @@ return new class extends Migration
             $table->string('result_code', 24)->nullable();
             $table->timestamp('confirmed_at')->nullable();
             $table->timestamps();
-            $table->unique(['mpesa_credential_id', 'checkout_request_id']);
-            $table->unique(['mpesa_credential_id', 'provider_receipt']);
+            $table->unique(['mpesa_credential_id', 'checkout_request_id'], 'mpesa_tx_cred_checkout_unique');
+            $table->unique(['mpesa_credential_id', 'provider_receipt'], 'mpesa_tx_cred_receipt_unique');
         });
 
         Schema::create('unmatched_mpesa_callbacks', function (Blueprint $table): void {

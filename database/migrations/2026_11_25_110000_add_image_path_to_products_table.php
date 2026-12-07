@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('products', function (Blueprint $table): void {
-            $table->string('image_path', 500)->nullable()->after('description');
+            $table->string('image_path', 500)->nullable();
         });
     }
 
