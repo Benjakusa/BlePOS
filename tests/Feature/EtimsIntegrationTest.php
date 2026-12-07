@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Bus;
 use Uzapoint\Digitax\Callbacks\CallbackToken;
 use Tests\TestCase;
 
@@ -192,6 +193,63 @@ class EtimsIntegrationTest extends TestCase
         $this->assertNotEmpty($sale->fresh()->etims_error);
     }
 
+    public function test_digitax_429_retry_after_is_returned_for_the_queue_job_delay(): void
+    {
+        $this->enableDigitax();
+        $sale = $this->makeReplaySale('SL-ETIMS-429-001');
+        Http::fake([
+            '*/sale/digitax-business-a/SL-ETIMS-429-001' => Http::response(['message' => 'not found'], 404),
+            '*/sales-with-items' => Http::response(['message' => 'slow down'], 429, ['Retry-After' => '60']),
+        ]);
+
+        $result = app(\App\Services\Etims\EtimsService::class)->issueInvoice((int) $this->tenant->id, $sale);
+
+        $this->assertTrue($result->retryable);
+        $this->assertSame(60, $result->retryAfterSeconds);
+        Http::assertSent(fn ($request) => $request->method() === 'POST' && str_ends_with($request->url(), '/sales-with-items'));
+    }
+
+    public function test_replay_finds_existing_digitax_invoice_without_dispatching_a_second_submission(): void
+    {
+        $this->enableDigitax();
+        $sale = $this->makeReplaySale('SL-ETIMS-REPLAY-FOUND-001');
+        Bus::fake();
+        Http::fake([
+            '*/sale/digitax-business-a/SL-ETIMS-REPLAY-FOUND-001' => Http::response([
+                'id' => 'digitax-existing-1',
+                'status' => 'complete',
+                'receipt_number' => 'KRA-EXISTING-1',
+            ]),
+        ]);
+
+        $this->artisan('etims:replay-failed-submissions')->assertSuccessful();
+
+        $this->assertSame('KRA-EXISTING-1', $sale->fresh()->etims_receipt_number);
+        $this->assertSame(1, $sale->fresh()->etims_replay_attempts);
+        Bus::assertNothingDispatched();
+        Http::assertSent(fn ($request) => $request->method() === 'GET' && str_ends_with($request->url(), '/SL-ETIMS-REPLAY-FOUND-001'));
+        Http::assertNotSent(fn ($request) => $request->method() === 'POST');
+    }
+
+    public function test_replay_dispatches_only_after_lookup_misses_and_alerts_at_the_configured_cap(): void
+    {
+        $this->enableDigitax();
+        config(['digitax.replay_max_attempts' => 1, 'digitax.replay_interval_minutes' => 1]);
+        $sale = $this->makeReplaySale('SL-ETIMS-REPLAY-MISS-001');
+        Bus::fake();
+        Http::fake([
+            '*/sale/digitax-business-a/SL-ETIMS-REPLAY-MISS-001' => Http::response(['message' => 'not found'], 404),
+        ]);
+
+        $this->artisan('etims:replay-failed-submissions')->assertSuccessful();
+
+        $sale->refresh();
+        $this->assertSame(1, $sale->etims_replay_attempts);
+        $this->assertNotNull($sale->etims_replay_alerted_at);
+        Bus::assertDispatched(\App\Jobs\SubmitEtimsInvoiceJob::class, fn ($job): bool => $job->queue === 'etims');
+        Http::assertNotSent(fn ($request) => $request->method() === 'POST');
+    }
+
     public function test_completed_sale_is_submitted_once_and_digitax_fields_are_saved(): void
     {
         $this->tenant->forceFill([
@@ -293,5 +351,29 @@ class EtimsIntegrationTest extends TestCase
 
         $this->assertSame('KRA-CALLBACK-1', $sale->fresh()->etims_receipt_number);
         $this->assertSame('digitax-sale-callback-1', $sale->fresh()->digitax_sale_id);
+    }
+
+    private function enableDigitax(): void
+    {
+        $this->tenant->forceFill([
+            'etims_enabled' => true,
+            'etims_mode' => 'sandbox',
+            'etims_digitax_business_id' => 'digitax-business-a',
+            'etims_api_key' => 'tenant-a-secret',
+        ])->save();
+    }
+
+    private function makeReplaySale(string $saleNumber): Sale
+    {
+        return Sale::query()->create([
+            'tenant_id' => $this->tenant->id,
+            'shop_id' => $this->shop->id,
+            'register_id' => $this->register->id,
+            'user_id' => $this->owner->id,
+            'sale_number' => $saleNumber,
+            'status' => 'completed',
+            'payment_status' => 'paid',
+            'etims_status' => 'failed',
+        ]);
     }
 }

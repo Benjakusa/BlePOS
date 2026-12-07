@@ -190,6 +190,12 @@ class InfrastructureService
             $failedLimit = (int) config('health.failed_jobs_max', 25);
             $failedCount = DB::table('failed_jobs')->limit($failedLimit + 1)->get(['id'])->count();
             $pendingCount = Queue::size();
+            $etimsPendingCount = Queue::size('etims');
+            $queueConnection = Queue::connection();
+            $etimsOldestCreatedAt = method_exists($queueConnection, 'creationTimeOfOldestPendingJob')
+                ? $queueConnection->creationTimeOfOldestPendingJob('etims')
+                : null;
+            $etimsOldestAge = $etimsOldestCreatedAt ? max(0, now()->timestamp - (int) $etimsOldestCreatedAt) : 0;
             $connection = config('queue.default');
 
             $latency = round((microtime(true) - $start) * 1000, 2);
@@ -198,6 +204,10 @@ class InfrastructureService
                 'connection' => $connection,
                 'failed_jobs_count' => $failedCount,
                 'pending_jobs_count' => $pendingCount,
+                'etims_queue' => [
+                    'pending_jobs_count' => $etimsPendingCount,
+                    'oldest_pending_age_seconds' => $etimsOldestAge,
+                ],
             ];
 
             if ($connection === 'sync') {
@@ -220,6 +230,12 @@ class InfrastructureService
             }
 
             if ($status !== 'unhealthy' && ($failedCount > $failedLimit || $pendingCount > (int) config('health.queue_max_pending', 1000))) {
+                $status = 'degraded';
+            }
+            if ($status !== 'unhealthy' && (
+                $etimsPendingCount > (int) config('health.etims_queue_max_pending', 500)
+                || $etimsOldestAge > (int) config('health.etims_queue_max_age_seconds', 300)
+            )) {
                 $status = 'degraded';
             }
         } catch (\Throwable) {
@@ -395,6 +411,7 @@ class InfrastructureService
         ];
         if ($includeExternal) {
             $probes['mpesa_endpoint'] = $this->probeMpesaEndpoint();
+            $probes['digitax_endpoint'] = $this->probeDigitaxEndpoint();
         }
 
         $overall = 'healthy';
@@ -426,6 +443,39 @@ class InfrastructureService
             'overall' => $overall,
             'probes' => $probes,
         ];
+    }
+
+    /** Check DigiTax endpoint reachability without credentials or a transaction. */
+    public function probeDigitaxEndpoint(): array
+    {
+        $start = microtime(true);
+        if (! config('health.digitax_probe_enabled', true)) {
+            return ['subsystem' => 'digitax_endpoint', 'status' => 'not_configured', 'latency_ms' => 0, 'details' => ['probe' => 'disabled']];
+        }
+
+        $url = rtrim((string) config('digitax.base_url', ''), '/');
+        if ($url === '') {
+            return ['subsystem' => 'digitax_endpoint', 'status' => 'not_configured', 'latency_ms' => 0, 'details' => ['probe' => 'no_endpoint_configured']];
+        }
+
+        try {
+            $response = Http::timeout(3)->acceptJson()->get($url);
+            $reachable = $response->status() < 500;
+
+            return [
+                'subsystem' => 'digitax_endpoint',
+                'status' => $reachable ? 'healthy' : 'degraded',
+                'latency_ms' => round((microtime(true) - $start) * 1000, 2),
+                'details' => ['http_status' => $response->status(), 'connectivity' => $reachable ? 'reachable' : 'server_error'],
+            ];
+        } catch (\Throwable) {
+            return [
+                'subsystem' => 'digitax_endpoint',
+                'status' => 'degraded',
+                'latency_ms' => round((microtime(true) - $start) * 1000, 2),
+                'details' => ['connectivity' => 'unavailable'],
+            ];
+        }
     }
 
     /** Send rate-limited alerts through the configured Laravel log channel. */

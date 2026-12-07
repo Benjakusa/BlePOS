@@ -21,9 +21,9 @@ class TenantRoleTemplateService
         'shifts.manage' => ['group' => 'Cash Management', 'description' => 'Open, reconcile, and close cashier shifts.'],
         'catalog.products.manage' => ['group' => 'Catalog', 'description' => 'Create and edit products.'],
         'catalog.categories.manage' => ['group' => 'Catalog', 'description' => 'Create and edit product categories.'],
-        'inventory.view' => ['group' => 'Inventory', 'description' => 'View stock levels and movements.'],
-        'inventory.receive' => ['group' => 'Inventory', 'description' => 'Receive stock into a location.'],
-        'inventory.adjust' => ['group' => 'Inventory', 'description' => 'Adjust stock quantities.'],
+        'inventory.view' => ['group' => 'Inventory', 'description' => 'View products, on-hand stock, stock movements, audit findings, and enabled recipe or batch screens.'],
+        'inventory.receive' => ['group' => 'Inventory', 'description' => 'Create or edit inventory products and receive stock into a location.'],
+        'inventory.adjust' => ['group' => 'Inventory', 'description' => 'Set verified physical stock counts, apply audited corrections, record waste/damage/returns/internal use, and edit recipe versions.'],
         'accounting.view' => ['group' => 'Finance', 'description' => 'View accounting ledgers and reports.'],
         'reports.sales.view' => ['group' => 'Reports', 'description' => 'View business sales and operational analytics.'],
         'users.manage' => ['group' => 'Administration', 'description' => 'Create staff and assign roles.'],
@@ -150,10 +150,10 @@ class TenantRoleTemplateService
         return self::PERMISSIONS;
     }
 
-    /** @return list<string>|null Null keeps an existing customized role unchanged. */
-    private function permissionsForRole(TenantRole $role, ?string $industry): ?array
+    /** @return list<string>|null Null means this role has no template recommendation. */
+    public function recommendedPermissionsForRole(string $roleSlug, ?string $industry): ?array
     {
-        $slug = $role->slug;
+        $slug = $roleSlug;
 
         if (str_contains($slug, 'cashier')) {
             return ['pos.sale.create', 'pos.sales.view', 'shifts.view', 'shifts.manage'];
@@ -161,6 +161,26 @@ class TenantRoleTemplateService
 
         if (str_contains($slug, 'pharmacist')) {
             return ['pos.sale.create', 'pos.sales.view', 'shifts.view', 'shifts.manage', 'catalog.products.manage', 'inventory.view', 'inventory.receive'];
+        }
+
+        if (str_contains($slug, 'housekeeping-manager')) {
+            return ['inventory.view', 'inventory.receive', 'inventory.adjust'];
+        }
+
+        if (str_contains($slug, 'restaurant-supervisor')) {
+            return ['pos.sale.create', 'pos.sales.view', 'shifts.view', 'shifts.manage', 'inventory.view', 'inventory.receive', 'inventory.adjust', 'catalog.products.manage', 'reports.sales.view'];
+        }
+
+        if (preg_match('/chef|kitchen/', $slug)) {
+            return ['inventory.view'];
+        }
+
+        if (preg_match('/bartender|waiter/', $slug)) {
+            return ['pos.sale.create', 'pos.sales.view', 'shifts.view', 'inventory.view'];
+        }
+
+        if (preg_match('/inventory-controller|inventory-manager|stock-controller|storekeeper/', $slug)) {
+            return ['inventory.view', 'inventory.receive', 'inventory.adjust', 'catalog.products.manage'];
         }
 
         if (in_array($industry, ['gym-fitness', 'gym'], true)) {
@@ -255,7 +275,7 @@ class TenantRoleTemplateService
     /** @param Collection<string, int> $permissionIds */
     private function applyDefaultPermissions(TenantRole $role, Tenant $tenant, $permissionIds): void
     {
-        $grants = $this->permissionsForRole($role, $tenant->industry);
+        $grants = $this->recommendedPermissionsForRole($role->slug, $tenant->industry);
         if ($grants !== null) {
             $role->permissions()->sync(collect($grants)->map(fn (string $name) => $permissionIds->get($name))->filter()->values()->all());
         }
@@ -283,10 +303,12 @@ class TenantRoleTemplateService
         $slug = Str::slug($name);
         $responsibility = match (true) {
             str_contains($slug, 'cashier') => 'Processes permitted sales and manages assigned cashier shifts.',
-            str_contains($slug, 'inventory'), str_contains($slug, 'stock-controller'), str_contains($slug, 'storekeeper'), str_contains($slug, 'warehouse') => 'Monitors stock and performs authorized receiving and adjustments.',
+            str_contains($slug, 'inventory-controller'), str_contains($slug, 'stock-controller'), str_contains($slug, 'storekeeper'), str_contains($slug, 'warehouse') => 'Maintains product records, receives stock, performs physical count corrections, and reviews stock movements.',
+            str_contains($slug, 'chef'), str_contains($slug, 'kitchen') => 'Reviews stock and enabled recipes for kitchen preparation workflows.',
+            str_contains($slug, 'bartender'), str_contains($slug, 'waiter') => 'Processes permitted service sales and reviews available stock.',
+            str_contains($slug, 'housekeeping-manager') => 'Coordinates housekeeping supplies, receiving, and authorized stock corrections.',
+            str_contains($slug, 'inventory') => 'Monitors stock and performs authorized receiving and adjustments.',
             str_contains($slug, 'pharmacist') => 'Handles pharmacy dispensing and stock operations within the configured pharmacy controls.',
-            str_contains($slug, 'waiter') => 'Supports table service and customer orders where those workflows are enabled.',
-            str_contains($slug, 'chef'), str_contains($slug, 'kitchen') => 'Handles kitchen preparation workflows where enabled.',
             str_contains($slug, 'front-desk'), str_contains($slug, 'receptionist') => 'Supports customer intake and assigned front-office workflows.',
             str_contains($slug, 'trainer') => 'Manages assigned gym classes and trainer records.',
             str_contains($slug, 'inspector') => 'Records inspections for assigned vehicles.',

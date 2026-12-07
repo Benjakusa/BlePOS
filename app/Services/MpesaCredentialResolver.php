@@ -71,12 +71,22 @@ class MpesaCredentialResolver
             throw new RuntimeException('No active M-Pesa credential configured for this context.');
         }
 
+        return $this->resolveCredential($credential, $resolvedVia);
+    }
+
+    /** Resolve a specific stored credential for an already-created payment attempt. */
+    public function resolveCredential(MpesaCredential $credential, ?string $resolvedVia = null): array
+    {
+        if (! $credential->is_active) {
+            throw new RuntimeException('The M-Pesa credential for this transaction is no longer active.');
+        }
+
         Log::info('MpesaCredentialResolver: credential resolved', [
             'credential_id' => $credential->id,
             'owner_type' => $credential->owner_type,
             'shortcode' => $credential->shortcode,
-            'resolved_via' => $resolvedVia,
-            'environment' => $environment,
+            'resolved_via' => $resolvedVia ?? $credential->owner_type,
+            'environment' => $credential->environment,
         ]);
 
         return [
@@ -89,7 +99,7 @@ class MpesaCredentialResolver
             'security_credential' => $credential->security_credential ? $this->encryption->decrypt($credential->security_credential) : null,
             'callback_token' => $credential->callback_token,
             'environment' => $credential->environment,
-            'resolved_via' => $resolvedVia,
+            'resolved_via' => $resolvedVia ?? $credential->owner_type,
         ];
     }
 }

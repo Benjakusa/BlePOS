@@ -12,11 +12,17 @@ use App\Models\Register;
 use App\Models\Sale;
 use App\Models\Shop;
 use App\Models\User;
+use App\Jobs\ReconcileMpesaTransactionJob;
+use App\Services\MpesaStkPushService;
+use App\Services\SaleService;
+use App\Services\TenantContext;
+use App\Services\ShopContext;
 use App\Services\InventoryService;
 use Database\Seeders\MpesaSandboxSeeder;
 use Database\Seeders\RestaurantTenantSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class PosMpesaSettlementTest extends TestCase
@@ -42,6 +48,8 @@ class PosMpesaSettlementTest extends TestCase
         parent::setUp();
         $this->seed(RestaurantTenantSeeder::class);
         $this->seed(MpesaSandboxSeeder::class);
+        TenantContext::allowAllTenants();
+        ShopContext::allowAllShops();
 
         $this->cashier = User::query()->where('email', 'restaurant.owner@blepos.co.ke')->firstOrFail();
         $this->shop = Shop::query()->where('tenant_id', $this->cashier->tenant_id)->firstOrFail();
@@ -134,15 +142,17 @@ class PosMpesaSettlementTest extends TestCase
         $this->assertDatabaseHas('unmatched_mpesa_callbacks', ['reason' => 'amount_mismatch']);
     }
 
-    public function test_timeout_notifies_cashier_and_sale_can_still_settle_from_late_callback(): void
+    public function test_timeout_keeps_stock_reserved_and_late_callback_can_still_settle(): void
     {
+        Queue::fake();
         $transaction = $this->startStkSale();
         $this->travel(11)->minutes();
         $this->artisan('mpesa:expire-pending-transactions')->assertExitCode(0);
 
-        $this->assertSame('timed_out', $transaction->fresh()->status);
+        $this->assertSame('unknown', $transaction->fresh()->status);
         $this->assertDatabaseHas('notifications', ['notifiable_id' => $this->cashier->id]);
-        $this->assertSame('0.0000', (string) InventoryStock::withoutGlobalScopes()->where('shop_id', $this->shop->id)->where('product_id', $this->product->id)->value('reserved_quantity'));
+        $this->assertSame('1.0000', (string) InventoryStock::withoutGlobalScopes()->where('shop_id', $this->shop->id)->where('product_id', $this->product->id)->value('reserved_quantity'));
+        Queue::assertPushed(ReconcileMpesaTransactionJob::class);
         $this->postJson(route('mpesa.callback', $this->credential->callback_token), $this->callbackPayload(500, $transaction))
             ->assertOk()->assertJsonPath('ResultCode', 0);
 
@@ -151,22 +161,180 @@ class PosMpesaSettlementTest extends TestCase
         $this->assertSame('0.0000', (string) InventoryStock::withoutGlobalScopes()->where('shop_id', $this->shop->id)->where('product_id', $this->product->id)->value('reserved_quantity'));
     }
 
-    public function test_second_paid_attempt_for_same_sale_is_flagged_for_refund_review(): void
+    public function test_query_success_waits_for_callback_receipt_then_settles_once(): void
+    {
+        $transaction = $this->startStkSale();
+        Http::fake([
+            'https://sandbox.safaricom.co.ke/oauth/v1/generate*' => Http::response(['access_token' => 'stk-test-token'], 200),
+            'https://sandbox.safaricom.co.ke/mpesa/stkpushquery/v1/query' => Http::response([
+                'ResponseCode' => '0',
+                'ResultCode' => '0',
+                'ResultDesc' => 'The service request is processed successfully.',
+                'MerchantRequestID' => $transaction->merchant_request_id,
+                'CheckoutRequestID' => $transaction->checkout_request_id,
+            ], 200),
+        ]);
+
+        (new ReconcileMpesaTransactionJob($transaction->id))->handle(
+            app(MpesaStkPushService::class),
+            app(SaleService::class),
+        );
+
+        $transaction->refresh();
+        $sale = Sale::withoutGlobalScopes()->findOrFail($transaction->sale_id);
+        $stock = InventoryStock::withoutGlobalScopes()->where('shop_id', $this->shop->id)->where('product_id', $this->product->id)->firstOrFail();
+        $this->assertSame('succeeded_pending_receipt', $transaction->status);
+        $this->assertNull($transaction->provider_receipt);
+        $this->assertSame('pending_payment', $sale->status);
+        $this->assertSame(10.0, $this->product->fresh()->getStockInShop($this->shop));
+        $this->assertSame('1.0000', (string) $stock->reserved_quantity);
+
+        $this->postJson(route('mpesa.callback', $this->credential->callback_token), $this->callbackPayload(500, $transaction))
+            ->assertOk()->assertJsonPath('ResultCode', 0);
+
+        $transaction->refresh();
+        $this->assertSame('confirmed', $transaction->status);
+        $this->assertSame('QWE'.str_pad((string) $transaction->id, 8, '0', STR_PAD_LEFT), $transaction->provider_receipt);
+        $this->assertSame('completed', $sale->fresh()->status);
+        $this->assertSame(1, $sale->payments()->count());
+        $this->assertSame(9.0, $this->product->fresh()->getStockInShop($this->shop));
+        $this->assertSame('0.0000', (string) $stock->fresh()->reserved_quantity);
+    }
+
+    public function test_query_failure_marks_attempt_failed_and_releases_reserved_stock(): void
+    {
+        $transaction = $this->startStkSale();
+        Http::fake([
+            'https://sandbox.safaricom.co.ke/oauth/v1/generate*' => Http::response(['access_token' => 'stk-test-token'], 200),
+            'https://sandbox.safaricom.co.ke/mpesa/stkpushquery/v1/query' => Http::response([
+                'ResponseCode' => '0',
+                'ResultCode' => '1032',
+                'ResultDesc' => 'Request cancelled by the user.',
+                'MerchantRequestID' => $transaction->merchant_request_id,
+                'CheckoutRequestID' => $transaction->checkout_request_id,
+            ], 200),
+        ]);
+
+        (new ReconcileMpesaTransactionJob($transaction->id))->handle(
+            app(MpesaStkPushService::class),
+            app(SaleService::class),
+        );
+
+        $this->assertSame('failed', $transaction->fresh()->status);
+        $this->assertSame('1032', $transaction->fresh()->result_code);
+        $this->assertSame('0.0000', (string) InventoryStock::withoutGlobalScopes()
+            ->where('shop_id', $this->shop->id)->where('product_id', $this->product->id)->value('reserved_quantity'));
+        $this->assertSame(10.0, $this->product->fresh()->getStockInShop($this->shop));
+        $this->assertFalse(MpesaTransaction::query()->where('sale_id', $transaction->sale_id)
+            ->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)->exists());
+    }
+
+    public function test_manual_review_after_query_success_keeps_reserved_stock(): void
+    {
+        $transaction = $this->startStkSale();
+        $transaction->forceFill([
+            'status' => MpesaTransaction::STATUS_SUCCEEDED_PENDING_RECEIPT,
+            'result_code' => '0',
+            'reconciled_at' => now()->subMinutes(31),
+        ])->save();
+
+        $this->artisan('mpesa:expire-pending-transactions')->assertExitCode(0);
+
+        $transaction->refresh();
+        $stock = InventoryStock::withoutGlobalScopes()->where('shop_id', $this->shop->id)
+            ->where('product_id', $this->product->id)->firstOrFail();
+        $this->assertSame(MpesaTransaction::STATUS_MANUAL_REVIEW, $transaction->status);
+        $this->assertNotNull($transaction->manual_review_at);
+        $this->assertSame('1.0000', (string) $stock->reserved_quantity);
+        $this->assertSame(10.0, $this->product->fresh()->getStockInShop($this->shop));
+    }
+
+    public function test_server_rejects_a_direct_new_stk_post_for_unknown_or_query_success_checkout(): void
+    {
+        $transaction = $this->startStkSale();
+        $transaction->forceFill(['status' => MpesaTransaction::STATUS_UNKNOWN])->save();
+        $this->assertDirectStkRetryRejected($transaction);
+
+        $transaction->forceFill([
+            'status' => MpesaTransaction::STATUS_SUCCEEDED_PENDING_RECEIPT,
+            'reconciled_at' => now(),
+            'result_code' => '0',
+        ])->save();
+        $this->assertDirectStkRetryRejected($transaction);
+
+        $this->assertSame(1, MpesaTransaction::query()->where('sale_id', $transaction->sale_id)->count());
+        $this->assertSame(1, Sale::withoutGlobalScopes()->whereKey($transaction->sale_id)->count());
+    }
+
+    public function test_success_callback_after_query_failure_is_flagged_for_refund_review(): void
+    {
+        $failedAttempt = $this->startStkSale();
+        Http::fake([
+            'https://sandbox.safaricom.co.ke/oauth/v1/generate*' => Http::response(['access_token' => 'stk-test-token'], 200),
+            'https://sandbox.safaricom.co.ke/mpesa/stkpushquery/v1/query' => Http::response([
+                'ResponseCode' => '0',
+                'ResultCode' => '1032',
+                'ResultDesc' => 'Request cancelled by the user.',
+                'MerchantRequestID' => $failedAttempt->merchant_request_id,
+                'CheckoutRequestID' => $failedAttempt->checkout_request_id,
+            ], 200),
+            'https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest' => function () {
+                $this->stkAttempt++;
+
+                return Http::response([
+                    'MerchantRequestID' => 'merchant-pos-'.$this->stkAttempt,
+                    'CheckoutRequestID' => 'checkout-pos-'.$this->stkAttempt,
+                    'ResponseCode' => '0',
+                    'CustomerMessage' => 'STK sent',
+                ], 200);
+            },
+        ]);
+        (new ReconcileMpesaTransactionJob($failedAttempt->id))->handle(
+            app(MpesaStkPushService::class),
+            app(SaleService::class),
+        );
+
+        $this->assertSame(MpesaTransaction::STATUS_FAILED, $failedAttempt->fresh()->status);
+        $this->assertSame('0.0000', (string) InventoryStock::withoutGlobalScopes()
+            ->where('shop_id', $this->shop->id)->where('product_id', $this->product->id)->value('reserved_quantity'));
+        $this->assertFalse(MpesaTransaction::query()->where('sale_id', $failedAttempt->sale_id)
+            ->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)->exists());
+
+        $retryAttempt = $this->startStkSale();
+        $this->assertNotSame($failedAttempt->id, $retryAttempt->id);
+        $this->assertSame('1.0000', (string) InventoryStock::withoutGlobalScopes()
+            ->where('shop_id', $this->shop->id)->where('product_id', $this->product->id)->value('reserved_quantity'));
+
+        $this->postJson(route('mpesa.callback', $this->credential->callback_token), $this->callbackPayload(500, $failedAttempt))
+            ->assertOk()->assertJsonPath('ResultDesc', 'Payment arrived after reconciliation failure; refund review is required.');
+
+        $this->assertSame(MpesaTransaction::STATUS_REFUND_REQUIRED, $failedAttempt->fresh()->status);
+        $this->assertSame(MpesaTransaction::STATUS_PENDING, $retryAttempt->fresh()->status);
+        $this->assertSame('pending_payment', Sale::withoutGlobalScopes()->findOrFail($failedAttempt->sale_id)->status);
+        $this->assertSame('1.0000', (string) InventoryStock::withoutGlobalScopes()
+            ->where('shop_id', $this->shop->id)->where('product_id', $this->product->id)->value('reserved_quantity'));
+        $this->assertSame('QWE'.str_pad((string) $failedAttempt->id, 8, '0', STR_PAD_LEFT), $failedAttempt->fresh()->provider_receipt);
+
+        $this->postJson(route('mpesa.callback', $this->credential->callback_token), $this->callbackPayload(500, $failedAttempt))
+            ->assertOk()->assertJsonPath('ResultDesc', 'Duplicate callback acknowledged.');
+        $this->assertSame(MpesaTransaction::STATUS_REFUND_REQUIRED, $failedAttempt->fresh()->status);
+    }
+
+    public function test_late_payment_from_failed_attempt_is_refunded_while_retry_can_settle(): void
     {
         $first = $this->startStkSale();
-        $this->travel(11)->minutes();
-        $this->artisan('mpesa:expire-pending-transactions')->assertExitCode(0);
+        app(SaleService::class)->markMpesaAttemptFailed($first->id, '1032', 'Request cancelled.');
         $second = $this->startStkSale();
         $this->assertSame($first->sale_id, $second->sale_id);
 
         $this->postJson(route('mpesa.callback', $this->credential->callback_token), $this->callbackPayload(500, $first))
-            ->assertOk();
+            ->assertOk()->assertJsonPath('ResultDesc', 'Payment arrived after reconciliation failure; refund review is required.');
         $this->postJson(route('mpesa.callback', $this->credential->callback_token), $this->callbackPayload(500, $second))
-            ->assertOk()->assertJsonPath('ResultDesc', 'Payment received; settlement requires refund review.');
+            ->assertOk()->assertJsonPath('ResultDesc', 'Payment confirmed.');
 
         $this->assertSame('completed', Sale::withoutGlobalScopes()->findOrFail($first->sale_id)->status);
-        $this->assertSame('confirmed', $first->fresh()->status);
-        $this->assertSame('refund_required', $second->fresh()->status);
+        $this->assertSame('refund_required', $first->fresh()->status);
+        $this->assertSame('confirmed', $second->fresh()->status);
         $this->assertSame('QWE00000002', $second->fresh()->provider_receipt);
         $this->assertSame(9.0, $this->product->fresh()->getStockInShop($this->shop));
         $this->assertDatabaseHas('notifications', ['notifiable_id' => $this->cashier->id]);
@@ -198,7 +366,7 @@ class PosMpesaSettlementTest extends TestCase
             'phone_number' => '0712345678',
         ], ['Idempotency-Key' => 'pos-stk-test-001']);
 
-        $response->assertStatus(409);
+        $response->assertAccepted();
         $this->assertSame(1, Sale::withoutGlobalScopes()->where('tenant_id', $this->shop->tenant_id)->count());
         $this->assertSame(1, MpesaTransaction::query()->where('sale_id', $transaction->sale_id)->count());
     }
@@ -224,6 +392,19 @@ class PosMpesaSettlementTest extends TestCase
         return $transaction;
     }
 
+    private function assertDirectStkRetryRejected(MpesaTransaction $transaction): void
+    {
+        $response = $this->actingAs($this->cashier, 'web')->postJson(route('tenant.pos.mpesa.stk-push'), [
+            'shift_id' => $this->shift->id,
+            'shop_id' => $this->shop->id,
+            'register_id' => $this->register->id,
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
+            'phone_number' => '0712345678',
+        ], ['Idempotency-Key' => 'pos-stk-test-001']);
+
+        $response->assertStatus(409)->assertJsonPath('transaction_id', $transaction->id);
+    }
+
     private function callbackPayload(int $amount, MpesaTransaction $transaction): array
     {
         return [
@@ -235,6 +416,7 @@ class PosMpesaSettlementTest extends TestCase
                 'CallbackMetadata' => ['Item' => [
                     ['Name' => 'Amount', 'Value' => $amount],
                     ['Name' => 'MpesaReceiptNumber', 'Value' => 'QWE'.str_pad((string) $transaction->id, 8, '0', STR_PAD_LEFT)],
+                    ['Name' => 'TransactionDate', 'Value' => now()->format('YmdHis')],
                 ]],
             ]],
         ];

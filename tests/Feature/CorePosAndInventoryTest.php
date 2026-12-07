@@ -206,6 +206,53 @@ class CorePosAndInventoryTest extends TestCase
         ]);
     }
 
+    public function test_selling_one_from_79_keeps_stock_and_movement_ledger_at_78(): void
+    {
+        $tenant = Tenant::factory()->create();
+        TenantContext::setTenant($tenant);
+        $shop = Shop::factory()->create(['tenant_id' => $tenant->id]);
+        $register = Register::create(['tenant_id' => $tenant->id, 'shop_id' => $shop->id, 'name' => 'Lane 79', 'code' => 'L79']);
+        $cashier = User::factory()->forTenant($tenant)->create();
+        $product = Product::create([
+            'tenant_id' => $tenant->id, 'name' => '79 Unit Test Item', 'sku' => 'AUD-79',
+            'cost_price' => 10, 'selling_price' => 20, 'track_stock' => true,
+        ]);
+        CatalogItem::create([
+            'tenant_id' => $tenant->id, 'product_id' => $product->id, 'selling_price' => 20,
+            'tax_rate' => 0, 'tax_type' => 'inclusive', 'is_active' => true,
+        ]);
+        $inventory = app(InventoryService::class);
+        $saleService = app(SaleService::class);
+        $inventory->receiveStock($product, $shop, 79, $cashier, 'Opening stock');
+
+        $sale = $saleService->createSale(
+            shop: $shop,
+            register: $register,
+            user: $cashier,
+            items: [['product_id' => $product->id, 'quantity' => 1]],
+            payments: [['method' => 'cash', 'amount' => 20]],
+            idempotencyKey: 'audit-opening-79-sale',
+        );
+
+        $this->assertSame('completed', $sale->status);
+        $this->assertSame('78.0000', $inventory->getStockDecimal($product, $shop));
+        $this->assertSame('78.0000', number_format((float) StockMovement::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)->where('shop_id', $shop->id)->where('product_id', $product->id)->sum('quantity'), 4, '.', ''));
+        $this->assertSame(1, StockMovement::withoutGlobalScopes()->where('product_id', $product->id)->where('type', 'sale')->count());
+
+        $retry = $saleService->createSale(
+            shop: $shop,
+            register: $register,
+            user: $cashier,
+            items: [['product_id' => $product->id, 'quantity' => 1]],
+            payments: [['method' => 'cash', 'amount' => 20]],
+            idempotencyKey: 'audit-opening-79-sale',
+        );
+        $this->assertSame($sale->id, $retry->id);
+        $this->assertSame('78.0000', $inventory->getStockDecimal($product, $shop));
+        $this->assertSame(1, StockMovement::withoutGlobalScopes()->where('product_id', $product->id)->where('type', 'sale')->count());
+    }
+
     public function test_void_sale_reverses_stock_deduction(): void
     {
         $tenant = Tenant::factory()->create();

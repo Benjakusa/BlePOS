@@ -3,8 +3,12 @@
 namespace App\Services;
 
 use App\Models\MpesaTransaction;
+use App\Models\MpesaCredential;
 use App\Models\PlatformPayment;
 use App\Models\Sale;
+use App\Jobs\ReconcileMpesaTransactionJob;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -52,7 +56,7 @@ class MpesaStkPushService
                 $sale = Sale::withoutGlobalScopes()->lockForUpdate()->findOrFail($saleId);
                 abort_unless((int) $sale->tenant_id === (int) $tenantId && (int) $sale->shop_id === (int) $branchId
                     && $sale->status === 'pending_payment', 409, 'This POS checkout is no longer awaiting payment.');
-                abort_if(MpesaTransaction::query()->where('sale_id', $sale->id)->where('status', 'pending')->exists(), 409, 'An STK request is already pending for this checkout.');
+                abort_if(MpesaTransaction::query()->where('sale_id', $sale->id)->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)->exists(), 409, 'An M-Pesa attempt is still being checked for this checkout.');
             }
 
             return MpesaTransaction::query()->create([
@@ -77,79 +81,11 @@ class MpesaStkPushService
             : config('services.mpesa.production_base_url');
 
         try {
-            $oauthResponse = Http::withBasicAuth($cred['consumer_key'], $cred['consumer_secret'])
-                ->timeout(15)
-                ->get("{$baseUrl}/oauth/v1/generate", ['grant_type' => 'client_credentials']);
-
-            $accessToken = $oauthResponse->json('access_token');
-            if (! $oauthResponse->successful() || empty($accessToken)) {
-                throw new RuntimeException('Unable to obtain M-Pesa OAuth access token.');
-            }
-
-            $timestamp = now()->format('YmdHis');
-            $password = base64_encode($cred['shortcode'].$cred['passkey'].$timestamp);
-            $callbackPath = route('mpesa.callback', ['token' => $cred['callback_token']], false);
-            $callbackBaseUrl = trim((string) config('services.mpesa.callback_base_url', ''));
-            $callbackUrl = $callbackBaseUrl === ''
-                ? route('mpesa.callback', ['token' => $cred['callback_token']])
-                : rtrim($callbackBaseUrl, '/').'/'.ltrim($callbackPath, '/');
-
-            $stkResponse = Http::withToken($accessToken)
-                ->timeout(20)
-                ->post("{$baseUrl}/mpesa/stkpush/v1/processrequest", [
-                    'BusinessShortCode' => $cred['shortcode'],
-                    'Password' => $password,
-                    'Timestamp' => $timestamp,
-                    'TransactionType' => 'CustomerPayBillOnline',
-                    'Amount' => (int) ceil($amount),
-                    'PartyA' => $formattedPhone,
-                    'PartyB' => $cred['shortcode'],
-                    'PhoneNumber' => $formattedPhone,
-                    'CallBackURL' => $callbackUrl,
-                    'AccountReference' => substr($accountReference, 0, 12),
-                    'TransactionDesc' => substr($description, 0, 13),
-                ]);
-
-            $data = $stkResponse->json() ?? [];
-            $initiated = $stkResponse->successful() && (($data['ResponseCode'] ?? null) === '0');
-            $checkoutRequestId = $data['CheckoutRequestID'] ?? null;
-            $merchantRequestId = $data['MerchantRequestID'] ?? null;
-            $transaction->forceFill([
-                'checkout_request_id' => $checkoutRequestId,
-                'merchant_request_id' => $merchantRequestId,
-                'status' => $initiated && $checkoutRequestId && $merchantRequestId ? 'pending' : 'failed',
-                'result_code' => isset($data['ResponseCode']) ? (string) $data['ResponseCode'] : (isset($data['errorCode']) ? (string) $data['errorCode'] : null),
-            ])->save();
-
-            $logContext = [
-                'credential_id' => $cred['credential_id'],
-                'resolved_via' => $cred['resolved_via'],
-                'environment' => $cred['environment'],
-                'amount' => (int) ceil($amount),
-                'status' => $transaction->status,
-                'transaction_id' => $transaction->id,
-                'http_status' => $stkResponse->status(),
-                'response_code' => $data['ResponseCode'] ?? $data['errorCode'] ?? null,
-                'provider_message' => $this->safeProviderMessage($data),
-            ];
-            if ($transaction->status === 'pending') {
-                Log::info('M-Pesa STK Push request processed', $logContext);
-            } else {
-                Log::warning('M-Pesa STK Push request rejected by provider', $logContext);
-            }
-
-            return [
-                'status' => $transaction->status === 'pending' ? 'initiated' : 'failed',
-                'transaction_id' => $transaction->id,
-                'credential_id' => $cred['credential_id'],
-                'resolved_via' => $cred['resolved_via'],
-                'checkout_request_id' => $checkoutRequestId,
-                'merchant_request_id' => $merchantRequestId,
-                'customer_message' => $data['CustomerMessage'] ?? $data['errorMessage'] ?? ($initiated ? 'STK Push sent to customer phone.' : 'STK Push request failed.'),
-            ];
+            $accessToken = $this->accessToken($cred);
         } catch (\Throwable $exception) {
-            $transaction->forceFill(['status' => 'failed'])->save();
-            Log::warning('M-Pesa STK initiation failed before provider acceptance.', [
+            // OAuth fails before a payment request is sent, so no charge can be in flight.
+            $transaction->forceFill(['status' => MpesaTransaction::STATUS_FAILED, 'result_description' => substr($exception->getMessage(), 0, 500)])->save();
+            Log::warning('M-Pesa OAuth token request failed before STK submission.', [
                 'credential_id' => $cred['credential_id'],
                 'resolved_via' => $cred['resolved_via'],
                 'environment' => $cred['environment'],
@@ -159,6 +95,203 @@ class MpesaStkPushService
             ]);
             throw $exception;
         }
+
+        $timestamp = now()->format('YmdHis');
+        $password = base64_encode($cred['shortcode'].$cred['passkey'].$timestamp);
+        $callbackPath = route('mpesa.callback', ['token' => $cred['callback_token']], false);
+        $callbackBaseUrl = trim((string) config('services.mpesa.callback_base_url', ''));
+        $callbackUrl = $callbackBaseUrl === ''
+            ? route('mpesa.callback', ['token' => $cred['callback_token']])
+            : rtrim($callbackBaseUrl, '/').'/'.ltrim($callbackPath, '/');
+        $payload = [
+            'BusinessShortCode' => $cred['shortcode'],
+            'Password' => $password,
+            'Timestamp' => $timestamp,
+            'TransactionType' => 'CustomerPayBillOnline',
+            'Amount' => (int) ceil($amount),
+            'PartyA' => $formattedPhone,
+            'PartyB' => $cred['shortcode'],
+            'PhoneNumber' => $formattedPhone,
+            'CallBackURL' => $callbackUrl,
+            'AccountReference' => substr($accountReference, 0, 12),
+            'TransactionDesc' => substr($description, 0, 13),
+        ];
+
+        try {
+            $stkResponse = $this->postWithTokenRefresh(
+                $cred,
+                "{$baseUrl}/mpesa/stkpush/v1/processrequest",
+                $payload,
+                (int) config('services.mpesa.stk_timeout', 20),
+            );
+        } catch (\Throwable $exception) {
+            return $this->markUnknownAfterAmbiguousRequest($transaction, $cred, $exception);
+        }
+
+        $data = $stkResponse->json() ?? [];
+        $accepted = $stkResponse->successful() && (string) ($data['ResponseCode'] ?? '') === '0';
+        $checkoutRequestId = isset($data['CheckoutRequestID']) ? (string) $data['CheckoutRequestID'] : null;
+        $merchantRequestId = isset($data['MerchantRequestID']) ? (string) $data['MerchantRequestID'] : null;
+        $hasProviderIds = $checkoutRequestId !== null && $checkoutRequestId !== '' && $merchantRequestId !== null && $merchantRequestId !== '';
+
+        if ($accepted && $hasProviderIds) {
+            $transaction->forceFill([
+                'checkout_request_id' => $checkoutRequestId,
+                'merchant_request_id' => $merchantRequestId,
+                'status' => MpesaTransaction::STATUS_PENDING,
+                'result_code' => (string) $data['ResponseCode'],
+                'result_description' => $this->safeProviderMessage($data),
+            ])->save();
+        } elseif ($accepted) {
+            $transaction->forceFill([
+                'status' => MpesaTransaction::STATUS_UNKNOWN,
+                'result_code' => (string) $data['ResponseCode'],
+                'result_description' => 'Daraja accepted STK submission but returned no complete request identifiers.',
+            ])->save();
+            ReconcileMpesaTransactionJob::dispatch($transaction->id)->afterCommit();
+        } else {
+            $transaction->forceFill([
+                'status' => MpesaTransaction::STATUS_FAILED,
+                'checkout_request_id' => $checkoutRequestId,
+                'merchant_request_id' => $merchantRequestId,
+                'result_code' => isset($data['ResponseCode']) ? (string) $data['ResponseCode'] : (isset($data['errorCode']) ? (string) $data['errorCode'] : null),
+                'result_description' => $this->safeProviderMessage($data),
+            ])->save();
+        }
+
+        Log::log($transaction->status === MpesaTransaction::STATUS_PENDING ? 'info' : 'warning', 'M-Pesa STK Push request processed', [
+            'credential_id' => $cred['credential_id'],
+            'resolved_via' => $cred['resolved_via'],
+            'environment' => $cred['environment'],
+            'amount' => (int) ceil($amount),
+            'status' => $transaction->status,
+            'transaction_id' => $transaction->id,
+            'http_status' => $stkResponse->status(),
+            'response_code' => $data['ResponseCode'] ?? $data['errorCode'] ?? null,
+            'provider_message' => $this->safeProviderMessage($data),
+        ]);
+
+        return [
+            'status' => match ($transaction->status) {
+                MpesaTransaction::STATUS_PENDING => 'initiated',
+                MpesaTransaction::STATUS_UNKNOWN => 'unknown',
+                default => 'failed',
+            },
+            'transaction_id' => $transaction->id,
+            'credential_id' => $cred['credential_id'],
+            'resolved_via' => $cred['resolved_via'],
+            'checkout_request_id' => $checkoutRequestId,
+            'merchant_request_id' => $merchantRequestId,
+            'customer_message' => $data['CustomerMessage'] ?? $data['errorMessage'] ?? ($accepted ? 'STK request status is being checked. Do not retry yet.' : 'STK Push request failed.'),
+        ];
+    }
+
+    /** Query a transaction using the exact credential which initiated it. */
+    public function queryTransaction(MpesaTransaction $transaction): array
+    {
+        if (! $transaction->checkout_request_id) {
+            throw new RuntimeException('M-Pesa transaction has no CheckoutRequestID for reconciliation.');
+        }
+
+        $credential = MpesaCredential::withoutGlobalScopes()->findOrFail($transaction->mpesa_credential_id);
+        $cred = $this->resolver->resolveCredential($credential);
+        $baseUrl = $cred['environment'] === 'sandbox'
+            ? config('services.mpesa.sandbox_base_url')
+            : config('services.mpesa.production_base_url');
+        $timestamp = now()->format('YmdHis');
+        $password = base64_encode($cred['shortcode'].$cred['passkey'].$timestamp);
+        $response = $this->postWithTokenRefresh($cred, "{$baseUrl}/mpesa/stkpushquery/v1/query", [
+            'BusinessShortCode' => $cred['shortcode'],
+            'Password' => $password,
+            'Timestamp' => $timestamp,
+            'CheckoutRequestID' => $transaction->checkout_request_id,
+        ], (int) config('services.mpesa.stk_timeout', 20));
+
+        if (! $response->successful()) {
+            throw new RuntimeException('M-Pesa STK Query returned HTTP '.$response->status().'.');
+        }
+
+        return $response->json() ?? [];
+    }
+
+    private function markUnknownAfterAmbiguousRequest(MpesaTransaction $transaction, array $cred, \Throwable $exception): array
+    {
+        $transaction->forceFill([
+            'status' => MpesaTransaction::STATUS_UNKNOWN,
+            'result_description' => 'STK submission response was ambiguous; reconciliation is required.',
+        ])->save();
+        ReconcileMpesaTransactionJob::dispatch($transaction->id)->afterCommit();
+        Log::warning('M-Pesa STK request outcome is unknown.', [
+            'credential_id' => $cred['credential_id'],
+            'transaction_id' => $transaction->id,
+            'error_class' => $exception::class,
+            'error_message' => substr($exception->getMessage(), 0, 180),
+        ]);
+
+        return [
+            'status' => 'unknown',
+            'transaction_id' => $transaction->id,
+            'credential_id' => $cred['credential_id'],
+            'resolved_via' => $cred['resolved_via'],
+            'checkout_request_id' => null,
+            'merchant_request_id' => null,
+            'customer_message' => 'Safaricom has not confirmed the request result. Check status before retrying.',
+        ];
+    }
+
+    private function accessToken(array $cred, bool $refresh = false): string
+    {
+        $cacheKey = $this->tokenCacheKey($cred);
+        if ($refresh) {
+            Cache::forget($cacheKey);
+        }
+
+        $token = Cache::remember($cacheKey, now()->addSeconds(3300), function () use ($cred): string {
+            $baseUrl = $cred['environment'] === 'sandbox'
+                ? config('services.mpesa.sandbox_base_url')
+                : config('services.mpesa.production_base_url');
+            $response = Http::withBasicAuth($cred['consumer_key'], $cred['consumer_secret'])
+                ->connectTimeout((int) config('services.mpesa.connect_timeout', 5))
+                ->timeout((int) config('services.mpesa.oauth_timeout', 15))
+                ->get("{$baseUrl}/oauth/v1/generate", ['grant_type' => 'client_credentials']);
+            $accessToken = $response->json('access_token');
+            if (! $response->successful() || ! is_string($accessToken) || $accessToken === '') {
+                throw new RuntimeException('Unable to obtain M-Pesa OAuth access token.');
+            }
+
+            return $accessToken;
+        });
+
+        if (! is_string($token) || $token === '') {
+            throw new RuntimeException('Unable to obtain M-Pesa OAuth access token.');
+        }
+
+        return $token;
+    }
+
+    private function postWithTokenRefresh(array $cred, string $url, array $payload, int $timeout): Response
+    {
+        $send = fn (string $token): Response => Http::withToken($token)
+            ->connectTimeout((int) config('services.mpesa.connect_timeout', 5))
+            ->timeout($timeout)
+            ->post($url, $payload);
+        $response = $send($this->accessToken($cred));
+        if ($response->status() !== 401) {
+            return $response;
+        }
+
+        return $send($this->accessToken($cred, refresh: true));
+    }
+
+    private function tokenCacheKey(array $cred): string
+    {
+        $fingerprint = hash('sha256', implode("\0", [
+            (string) $cred['environment'],
+            (string) $cred['consumer_key'],
+            (string) $cred['shortcode'],
+        ]));
+
+        return 'mpesa:oauth-token:'.$fingerprint;
     }
 
     private function normalizePhone(string $phone): string

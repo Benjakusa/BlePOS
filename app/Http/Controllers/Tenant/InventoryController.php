@@ -25,7 +25,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class InventoryController extends Controller
@@ -144,6 +146,7 @@ class InventoryController extends Controller
             'itemTypes' => ProductItemType::cases(),
             'consumptionPolicies' => ConsumptionPolicy::cases(),
             'tenantCapabilities' => $this->capabilities->all($tenant),
+            'generatedBatchNumber' => $tenant->industry === 'pharmacy' ? null : $this->generateInventoryBatchNumber(),
         ]);
     }
 
@@ -195,6 +198,14 @@ class InventoryController extends Controller
                 'batch_number' => ['required', 'string', 'max:64'],
                 'expiry_date' => ['required', 'date', 'after:today'],
             ]);
+        }
+
+        if ($tenant->industry !== 'pharmacy') {
+            if ((float) ($validated['initial_stock'] ?? 0) > 0 && $request->boolean('track_stock', true)) {
+                $validated['batch_number'] = $validated['batch_number'] ?: $this->generateInventoryBatchNumber();
+            } else {
+                $validated['batch_number'] = null;
+            }
         }
 
         $imagePath = $request->hasFile('image')
@@ -427,6 +438,13 @@ class InventoryController extends Controller
 
         $selectedProductId = $request->integer('product_id');
         $selectedShopId = $request->integer('shop_id');
+        $stockQuantities = InventoryStock::query()
+            ->whereIn('product_id', $products->pluck('id'))
+            ->whereIn('shop_id', $shops->pluck('id'))
+            ->get(['product_id', 'shop_id', 'quantity'])
+            ->mapWithKeys(fn (InventoryStock $stock): array => [
+                $stock->product_id . ':' . $stock->shop_id => (string) $stock->quantity,
+            ]);
 
         return view('tenant.inventory.adjust', [
             'tenant' => $tenant,
@@ -434,6 +452,7 @@ class InventoryController extends Controller
             'shops' => $shops,
             'selectedProductId' => $selectedProductId,
             'selectedShopId' => $selectedShopId,
+            'stockQuantities' => $stockQuantities,
         ]);
     }
 
@@ -443,10 +462,15 @@ class InventoryController extends Controller
         abort_if($tenant === null, 403, 'Tenant context not established.');
         abort_unless($request->user()?->hasPermission('inventory.adjust'), 403, 'Insufficient permission.');
 
+        // Keep older clients working while the adjustment form uses the clearer quantity field.
+        if (! $request->exists('quantity') && $request->exists('delta')) {
+            $request->merge(['quantity' => $request->input('delta')]);
+        }
+
         $validated = $request->validate([
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'shop_id' => ['required', 'integer', 'exists:shops,id'],
-            'delta' => ['required', 'numeric', 'not_in:0'],
+            'quantity' => ['required', 'numeric', 'regex:/^-?\d{1,11}(?:\.\d{1,4})?$/'],
             'type' => ['required', 'string', Rule::in([
                 StockMovementType::ADJUSTMENT->value,
                 StockMovementType::WASTE->value,
@@ -463,20 +487,42 @@ class InventoryController extends Controller
         $shop = Shop::query()->findOrFail($validated['shop_id']);
         abort_if((int) $shop->tenant_id !== (int) $tenant->id, 403);
 
+        if ($validated['type'] === StockMovementType::ADJUSTMENT->value && (float) $validated['quantity'] < 0) {
+            throw ValidationException::withMessages(['quantity' => 'Actual stock count cannot be below zero.']);
+        }
+        if ($validated['type'] !== StockMovementType::ADJUSTMENT->value && (float) $validated['quantity'] === 0.0) {
+            throw ValidationException::withMessages(['quantity' => 'Enter a non-zero quantity change.']);
+        }
+
         $idempotencyKey = trim((string) ($request->header('Idempotency-Key') ?: $request->input('idempotency_key', '')));
 
-        $this->inventoryService->adjustStock(
-            product: $product,
-            shop: $shop,
-            quantityDelta: (float) $validated['delta'],
-            type: $validated['type'],
-            user: $request->user(),
-            reason: $validated['reason'],
-            idempotencyKey: $idempotencyKey !== '' ? $idempotencyKey : null,
-        );
+        if ($validated['type'] === StockMovementType::ADJUSTMENT->value) {
+            $movement = $this->inventoryService->setStockToActual(
+                product: $product,
+                shop: $shop,
+                actualQuantity: (string) $validated['quantity'],
+                user: $request->user(),
+                reason: $validated['reason'],
+                idempotencyKey: $idempotencyKey !== '' ? $idempotencyKey : null,
+            );
+            $message = $movement
+                ? "Stock count updated to {$movement->balance_after} for {$product->name}."
+                : "The actual count for {$product->name} already matches the recorded stock.";
+        } else {
+            $this->inventoryService->adjustStock(
+                product: $product,
+                shop: $shop,
+                quantityDelta: (string) $validated['quantity'],
+                type: $validated['type'],
+                user: $request->user(),
+                reason: $validated['reason'],
+                idempotencyKey: $idempotencyKey !== '' ? $idempotencyKey : null,
+            );
+            $message = "Stock adjusted by {$validated['quantity']} for {$product->name}.";
+        }
 
         return redirect()->route('tenant.inventory.index', ['shop_id' => $shop->id])
-            ->with('success', "Stock adjusted by {$validated['delta']} for {$product->name}.");
+            ->with('success', $message);
     }
 
     public function receiveForm(Request $request): View
@@ -494,6 +540,7 @@ class InventoryController extends Controller
             'units' => $this->unitConverter->unitsForTenant((int) $tenant->id),
             'selectedProductId' => $request->integer('product_id'),
             'selectedShopId' => $request->integer('shop_id'),
+            'generatedBatchNumber' => $tenant->industry === 'pharmacy' ? null : $this->generateInventoryBatchNumber(),
         ]);
     }
 
@@ -521,6 +568,8 @@ class InventoryController extends Controller
                 'batch_number' => ['required', 'string', 'max:64'],
                 'expiry_date' => ['required', 'date', 'after:today'],
             ]));
+        } else {
+            $validated['batch_number'] = ($validated['batch_number'] ?? null) ?: $this->generateInventoryBatchNumber();
         }
 
         $product = Product::query()->findOrFail($validated['product_id']);
@@ -607,5 +656,10 @@ class InventoryController extends Controller
             'shops' => $shops,
             'movementTypes' => StockMovementType::cases(),
         ]);
+    }
+
+    private function generateInventoryBatchNumber(): string
+    {
+        return 'LOT-'.(string) Str::ulid();
     }
 }

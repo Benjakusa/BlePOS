@@ -52,8 +52,14 @@ class ProductionConfiguration
         if (config('queue.default') === 'sync') {
             $problems[] = 'QUEUE_CONNECTION must not be sync';
         }
+        if (config('queue.default') === 'null') {
+            $problems[] = 'QUEUE_CONNECTION must not be null';
+        }
         if (config('cache.default') === 'array') {
             $problems[] = 'CACHE_STORE must not be array';
+        }
+        if (config('session.driver') === 'array') {
+            $problems[] = 'SESSION_DRIVER must not be array';
         }
         if (! config('trustedproxy.proxies')) {
             $problems[] = 'TRUSTED_PROXIES must list the reverse proxy addresses';

@@ -31,6 +31,8 @@ class Sale extends Model
             'change_due' => 'decimal:2',
             'pending_checkout_data' => 'array',
             'etims_tax_summary' => 'array',
+            'etims_replay_at' => 'datetime',
+            'etims_replay_alerted_at' => 'datetime',
         ];
     }
 

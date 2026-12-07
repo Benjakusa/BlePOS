@@ -18,13 +18,17 @@ class SubmitEtimsInvoiceJob implements ShouldBeUnique, ShouldQueue
 
     public int $tries = 3;
 
-    public array $backoff = [30, 120];
-
     public bool $afterCommit = true;
 
     public function __construct(public readonly int $tenantId, public readonly int $saleId)
     {
-        $this->onQueue('default');
+        $this->onQueue('etims');
+    }
+
+    /** Exponential delay with jitter for retryable failures without Retry-After. */
+    public function backoff(): array
+    {
+        return [30 + random_int(0, 15), 120 + random_int(0, 60)];
     }
 
     public function uniqueId(): string
@@ -44,6 +48,12 @@ class SubmitEtimsInvoiceJob implements ShouldBeUnique, ShouldQueue
 
         $result = $etims->issueInvoice($this->tenantId, $sale);
         if ($result?->retryable) {
+            if ($result->retryAfterSeconds !== null) {
+                $this->release(max(1, $result->retryAfterSeconds));
+
+                return;
+            }
+
             throw new RuntimeException($result->error ?: 'Temporary DigiTax failure.');
         }
     }

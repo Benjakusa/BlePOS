@@ -14,6 +14,7 @@ use App\Models\TenantRole;
 use App\Models\User;
 use Exception;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -247,11 +248,15 @@ class ProvisioningEngine
 
             case 17: // Create owner account and invitation token
                 $ownerRole = TenantRole::query()->where('tenant_id', $tenant->id)->where('slug', 'owner')->first();
+                $ownerPassword = isset($payload['owner_password_ciphertext'])
+                    ? Crypt::decryptString($payload['owner_password_ciphertext'])
+                    : Hash::make(Str::random(32));
                 $owner = User::query()->firstOrCreate(
                     ['tenant_id' => $tenant->id, 'email' => $tenant->owner_email],
                     [
                         'name' => $tenant->owner_name,
-                        'password' => Hash::make(Str::random(32)),
+                        'password' => $ownerPassword,
+                        'must_reset_password' => isset($payload['owner_password_ciphertext']),
                         'status' => 'active',
                         'phone' => $tenant->owner_phone,
                     ],
@@ -259,32 +264,45 @@ class ProvisioningEngine
                 if ($ownerRole) {
                     $owner->roles()->syncWithoutDetaching([$ownerRole->id]);
                 }
+                if (isset($payload['owner_password_ciphertext'])) {
+                    $storedPayload = $run->payload ?? [];
+                    unset($storedPayload['owner_password_ciphertext']);
+                    $run->update(['payload' => $storedPayload]);
+                }
                 break;
 
             case 18: // Create initial shops and registers
-                $shopName = $payload['initial_shop_name'] ?? ($tenant->name.' Main Branch');
-                $shopCode = $payload['initial_shop_code'] ?? 'MAIN';
-                $shop = Shop::query()->firstOrCreate(
-                    ['tenant_id' => $tenant->id, 'code' => $shopCode],
-                    [
-                        'name' => $shopName,
-                        'phone' => $tenant->owner_phone,
-                        'email' => $tenant->owner_email,
-                        'currency' => $tenant->currency,
-                        'timezone' => $tenant->timezone,
-                        'is_active' => true,
-                    ],
-                );
-                // Assign owner to primary shop
                 $owner = User::query()->where('tenant_id', $tenant->id)->where('email', $tenant->owner_email)->first();
-                if ($owner) {
-                    $owner->shops()->syncWithoutDetaching([$shop->id => ['is_primary' => true]]);
+                $additionalShops = array_map(fn (array $shop): array => [
+                    'name' => $shop['name'],
+                    'code' => $shop['code'],
+                    'primary' => false,
+                ], $payload['additional_shops'] ?? []);
+                $shops = [[
+                    'name' => $payload['initial_shop_name'] ?? ($tenant->name.' Main Branch'),
+                    'code' => $payload['initial_shop_code'] ?? 'MAIN',
+                    'primary' => true,
+                ], ...$additionalShops];
+                foreach ($shops as $shopData) {
+                    $shop = Shop::query()->firstOrCreate(
+                        ['tenant_id' => $tenant->id, 'code' => $shopData['code']],
+                        [
+                            'name' => $shopData['name'],
+                            'phone' => $tenant->owner_phone,
+                            'email' => $tenant->owner_email,
+                            'currency' => $tenant->currency,
+                            'timezone' => $tenant->timezone,
+                            'is_active' => true,
+                        ],
+                    );
+                    if ($owner) {
+                        $owner->shops()->syncWithoutDetaching([$shop->id => ['is_primary' => $shopData['primary']]]);
+                    }
+                    Register::query()->firstOrCreate(
+                        ['tenant_id' => $tenant->id, 'shop_id' => $shop->id, 'code' => 'REG-01'],
+                        ['name' => 'Register 1', 'is_active' => true],
+                    );
                 }
-                // Initial Register
-                Register::query()->firstOrCreate(
-                    ['tenant_id' => $tenant->id, 'shop_id' => $shop->id, 'code' => 'REG-01'],
-                    ['name' => 'Register 1', 'is_active' => true],
-                );
                 break;
 
             case 19: // Apply industry blueprint configuration
@@ -304,9 +322,13 @@ class ProvisioningEngine
                 break;
 
             case 20: // Configure initial module activation
-                $template = IndustryTemplate::query()->where('slug', $tenant->industry)->first();
-                if ($template) {
-                    app(ModuleService::class)->applyIndustryTemplate($tenant, $template);
+                if (isset($payload['module_slugs']) && is_array($payload['module_slugs'])) {
+                    app(ModuleService::class)->applyModuleSelection($tenant, $payload['module_slugs']);
+                } else {
+                    $template = IndustryTemplate::query()->where('slug', $tenant->industry)->first();
+                    if ($template) {
+                        app(ModuleService::class)->applyIndustryTemplate($tenant, $template);
+                    }
                 }
                 break;
             case 21: // Provision payment gateway placeholders

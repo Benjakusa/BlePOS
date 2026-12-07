@@ -299,9 +299,10 @@ function pollJobStkStatus(txId) {
             const data = await res.json();
             if (data.transaction_status === 'confirmed') {
                 clearInterval(pjPollTimer);
-                statusEl.textContent = 'Payment confirmed (' + (data.provider_receipt || 'OK') + ')! Reloading...';
+                statusEl.textContent = 'Payment confirmed (' + (data.provider_receipt || 'OK') + ').';
                 statusEl.style.color = 'var(--clr-green)';
-                setTimeout(() => location.reload(), 600);
+                btn.disabled = true;
+                btn.textContent = 'Payment confirmed';
             } else if (data.transaction_status === 'failed' || data.transaction_status === 'timed_out') {
                 clearInterval(pjPollTimer);
                 statusEl.textContent = 'M-Pesa payment cancelled or failed.';

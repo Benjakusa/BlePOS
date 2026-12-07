@@ -282,7 +282,8 @@ class MpesaCredentialController extends Controller
                 : config('services.mpesa.production_base_url');
 
             $response = Http::withBasicAuth($ck, $cs)
-                ->timeout(10)
+                ->connectTimeout((int) config('services.mpesa.connect_timeout', 5))
+                ->timeout((int) config('services.mpesa.credential_timeout', 10))
                 ->get("{$baseUrl}/oauth/v1/generate", ['grant_type' => 'client_credentials']);
 
             $httpCode = $response->status();

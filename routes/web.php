@@ -60,6 +60,7 @@ use App\Http\Controllers\Tenant\Printing\PrintingController;
 use App\Http\Controllers\Tenant\ProductLookupController;
 use App\Http\Controllers\Tenant\RecipeController;
 use App\Http\Controllers\Tenant\TableController;
+use App\Http\Controllers\Tenant\TenantAuditIssueController;
 use App\Http\Controllers\Tenant\TenantActivityController;
 use App\Http\Controllers\Tenant\TenantAnalyticsController;
 use App\Http\Controllers\Tenant\TenantAnnouncementController;
@@ -151,6 +152,10 @@ Route::prefix('platform-console')->name('platform.')->middleware(['platform.head
                 ->middleware('platform.permission:platform.tenants.create')->name('tenants.create');
             Route::post('/tenants', [PlatformTenantController::class, 'store'])
                 ->middleware(['platform.permission:platform.tenants.create', 'platform.step-up'])->name('tenants.store');
+            Route::get('/tenants/{tenant}/edit', [PlatformTenantController::class, 'edit'])
+                ->middleware('platform.permission:platform.tenants.update')->name('tenants.edit');
+            Route::put('/tenants/{tenant}', [PlatformTenantController::class, 'update'])
+                ->middleware(['platform.permission:platform.tenants.update', 'platform.step-up'])->name('tenants.update');
             Route::get('/tenants/{tenant}', [PlatformTenantController::class, 'show'])
                 ->middleware('platform.permission:platform.tenants.view')->name('tenants.show');
             Route::post('/tenants/{tenant}/suspend', [PlatformTenantController::class, 'suspend'])
@@ -472,6 +477,11 @@ Route::middleware('web')->group(function (): void {
     Route::post('/tenant/logout', [TenantAuthController::class, 'destroy'])->name('tenant.logout');
 });
 
+Route::middleware(['web', 'auth', 'tenant.password-change'])->prefix('tenant/password')->name('tenant.password.')->group(function (): void {
+    Route::get('/change-required', [\App\Http\Controllers\Tenant\Auth\TenantPasswordChangeController::class, 'show'])->name('change');
+    Route::post('/change-required', [\App\Http\Controllers\Tenant\Auth\TenantPasswordChangeController::class, 'update'])->middleware('throttle:10,1')->name('change.store');
+});
+
 Route::middleware(['web', 'auth'])->prefix('tenant/mfa')->name('tenant.mfa.')->group(function (): void {
     Route::get('/setup', [TenantMfaController::class, 'setup'])->name('setup');
     Route::post('/setup', [TenantMfaController::class, 'confirmSetup'])->middleware('throttle:10,1')->name('setup.confirm');
@@ -479,7 +489,7 @@ Route::middleware(['web', 'auth'])->prefix('tenant/mfa')->name('tenant.mfa.')->g
     Route::post('/challenge', [TenantMfaController::class, 'verify'])->middleware('throttle:10,1')->name('verify');
 });
 
-Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.resolve', 'tenant.context-required', 'tenant.mfa', 'tenant.isolate', 'shop.isolate', 'tenant.activity'])->group(function (): void {
+Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.password-change', 'tenant.resolve', 'tenant.context-required', 'tenant.mfa', 'tenant.isolate', 'shop.isolate', 'tenant.activity'])->group(function (): void {
     Route::get('/', TenantDashboardController::class)->name('dashboard');
     Route::middleware('tenant.permission:users.manage')->prefix('settings/etims')->name('settings.etims.')->group(function (): void {
         Route::get('/', [EtimsSettingsController::class, 'edit'])->name('edit');
@@ -607,6 +617,14 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
     Route::get('/inventory/receive', [InventoryController::class, 'receiveForm'])->middleware('tenant.permission:inventory.receive')->name('inventory.receive');
     Route::post('/inventory/receive', [InventoryController::class, 'receive'])->middleware('tenant.permission:inventory.receive')->name('inventory.receive.store');
     Route::get('/inventory/movements', [InventoryController::class, 'movements'])->middleware('tenant.permission:inventory.view')->name('inventory.movements');
+    Route::prefix('audit-issues')->name('audit-issues.')->middleware('tenant.permission:users.manage')->group(function (): void {
+        Route::get('/', [TenantAuditIssueController::class, 'index'])->name('index');
+        Route::get('/{auditIssue}', [TenantAuditIssueController::class, 'show'])->whereNumber('auditIssue')->name('show');
+        Route::post('/{auditIssue}/investigate', [TenantAuditIssueController::class, 'investigate'])->whereNumber('auditIssue')->name('investigate');
+        Route::post('/{auditIssue}/resolve', [TenantAuditIssueController::class, 'resolve'])->whereNumber('auditIssue')->name('resolve');
+        Route::post('/{auditIssue}/correction', [TenantAuditIssueController::class, 'applyCorrection'])->middleware('tenant.permission:inventory.adjust')->whereNumber('auditIssue')->name('correction.apply');
+        Route::post('/{auditIssue}/correction/approve', [TenantAuditIssueController::class, 'approveCorrection'])->middleware('tenant.permission:inventory.adjust')->whereNumber('auditIssue')->name('correction.approve');
+    });
 
     // Recipes & Bills of Materials
     Route::prefix('inventory/recipes')->name('inventory.recipes.')->group(function (): void {
@@ -632,7 +650,7 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.res
     });
 
     // Restaurant and hotel/lodging floor tables
-    Route::middleware('tenant.industry:restaurant,hotel')->group(function (): void {
+    Route::middleware('tenant.industry:restaurant,hotel,bar')->group(function (): void {
         Route::get('/tables', [TableController::class, 'index'])->middleware('tenant.permission:pos.sale.create')->name('tables.index');
         Route::post('/tables', [TableController::class, 'store'])->middleware('tenant.permission:users.manage')->name('tables.store');
         Route::patch('/tables/{table}/status', [TableController::class, 'updateStatus'])->middleware('tenant.permission:pos.sale.create')->name('tables.status');

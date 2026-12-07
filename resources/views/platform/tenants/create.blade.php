@@ -5,7 +5,7 @@
 @section('content')
 <section class="panel" style="max-width: 720px;">
     <h2>Tenant Onboarding Wizard</h2>
-    <p class="muted" style="margin-bottom: 20px;">Provision a new multi-shop business entity with automated database setup and industry template installation.</p>
+    <p class="muted" style="margin-bottom: 20px;">Set up the owner’s one-time password, choose enabled modules, and create the branches and registers before provisioning.</p>
 
     <form method="post" action="{{ route('platform.tenants.store') }}" class="form" style="max-width: 100%;">
         @csrf
@@ -18,18 +18,16 @@
             :required="true"
         />
 
+        <p class="muted" style="margin-top:0;">Tenant number is generated automatically when the tenant is created.</p>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
-            <x-input
-                type="text"
-                name="code"
-                label="Tenant Code (Leave empty to autogenerate 6-digit code)"
-                :required="false"
-            />
+            <x-input type="text" name="code" id="tenant-code" label="Generated Tenant Number" :value="$tenantCode" readonly />
             <x-input
                 type="text"
                 name="slug"
-                label="URL Slug"
-                :required="true"
+                id="tenant-slug"
+                label="Generated Tenant Slug"
+                :value="old('slug')"
+                :readonly="true"
             />
         </div>
 
@@ -43,7 +41,7 @@
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
             <x-input type="select" name="industry" label="Industry Blueprint">
                 @forelse($industries as $ind)
-                    <option value="{{ $ind->slug }}" @selected(old('industry') === $ind->slug)>{{ $ind->name }}</option>
+                    <option value="{{ $ind->slug }}" data-modules='@json($ind->default_modules ?? [])' @selected(old('industry', $industries->first()?->slug) === $ind->slug)>{{ $ind->name }}</option>
                 @empty
                     <option value="retail">Retail Supermarket &amp; General Store</option>
                 @endforelse
@@ -58,14 +56,36 @@
             </x-input>
         </div>
 
+        <div style="margin-top: 14px;">
+            <strong>Modules for this tenant</strong>
+            <p class="muted" style="margin: 4px 0 10px;">Core modules are always included. Prerequisite modules are added automatically.</p>
+            <div id="onboarding-modules" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;">
+                @foreach($modules as $module)
+                    <label style="display:flex;align-items:flex-start;gap:8px;padding:10px;border:1px solid #dbe3df;border-radius:8px;">
+                        @if($module->is_core)
+                            <input type="checkbox" checked disabled aria-label="{{ $module->name }} is a core module">
+                            <input type="hidden" name="module_slugs[]" value="{{ $module->slug }}">
+                        @else
+                            <input class="onboarding-module-choice" type="checkbox" name="module_slugs[]" value="{{ $module->slug }}" @checked(in_array($module->slug, $defaultModules, true))>
+                        @endif
+                        <span><strong>{{ $module->name }}</strong><small style="display:block;color:#64748b">{{ $module->description }}</small></span>
+                    </label>
+                @endforeach
+            </div>
+            @error('module_slugs')<div class="field-error">{{ $message }}</div>@enderror
+        </div>
+
         <x-input
             type="text"
             name="domain"
-            label="Dedicated Custom Subdomain or Domain"
-            :required="true"
+            id="tenant-domain"
+            label="Generated Tenant Domain"
+            :value="old('domain')"
+            :readonly="true"
         />
+        <p class="muted" style="margin-top:-8px;">The domain is generated from the legal business name using the SangoPOS tenant domain.</p>
 
-        <h3 style="margin: 18px 0 12px;">3. Initial Branch &amp; Owner</h3>
+        <h3 style="margin: 18px 0 12px;">3. Branches &amp; owner access</h3>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
             <x-input
                 type="text"
@@ -83,6 +103,19 @@
             />
         </div>
 
+        <div id="additional-branches" style="display:grid;gap:10px;margin-top:12px;">
+            @foreach(old('additional_shops', []) as $index => $branch)
+                <div class="onboarding-branch-row" style="display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;">
+                    <x-input type="text" name="additional_shops[{{ $index }}][name]" label="Additional Branch Name" :value="is_array($branch) ? ($branch['name'] ?? '') : ''" :required="true" />
+                    <x-input type="text" name="additional_shops[{{ $index }}][code]" label="Branch Code" :value="is_array($branch) ? ($branch['code'] ?? '') : ''" :required="true" />
+                    <button type="button" class="btn btn-secondary remove-onboarding-branch" aria-label="Remove branch">Remove</button>
+                </div>
+            @endforeach
+        </div>
+        <button type="button" id="add-onboarding-branch" class="btn btn-secondary" style="margin-top:8px;"><i class="bi bi-plus-lg"></i> Add branch</button>
+
+        <h3 style="margin: 18px 0 12px;">4. Owner sign-in</h3>
+
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
             <x-input
                 type="text"
@@ -93,18 +126,67 @@
             <x-input
                 type="email"
                 name="owner_email"
-                label="Owner Email (Invitation Recipient)"
+                label="Owner Email (Sign-in)"
                 :required="true"
             />
         </div>
 
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+            <x-input type="password" name="password" label="One-time owner password" autocomplete="new-password" :required="true" />
+            <x-input type="password" name="password_confirmation" label="Confirm one-time password" autocomplete="new-password" :required="true" />
+        </div>
+        <p class="muted" style="margin-top:0;">The owner must replace this password at their first sign-in. Use at least 12 characters with uppercase, lowercase, a number, and a symbol.</p>
+
         <div style="margin-top: 16px; display: flex; align-items: center; gap: 12px;">
             <button type="submit" class="btn btn-primary">
                 <i class="bi bi-rocket-takeoff"></i>
-                <span>Start 30-Step Provisioning</span>
+                <span>Provision Tenant</span>
             </button>
             <a href="{{ route('platform.tenants.index') }}" class="btn btn-secondary">Cancel</a>
         </div>
     </form>
 </section>
+
+@push('scripts')
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
+    (() => {
+        const industry = document.querySelector('[name="industry"]');
+        const legalName = document.querySelector('[name="legal_name"]');
+        const slugField = document.getElementById('tenant-slug');
+        const domainField = document.getElementById('tenant-domain');
+        const updateTenantAddress = () => {
+            const slug = (legalName?.value || '')
+                .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase().replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-+|-+$/g, '').slice(0, 64).replace(/-+$/g, '') || 'tenant';
+            if (slugField) slugField.value = slug;
+            if (domainField) domainField.value = `${slug}.sangopos.co.ke`;
+        };
+        legalName?.addEventListener('input', updateTenantAddress);
+        if (!legalName?.value) updateTenantAddress();
+
+        const moduleChoices = Array.from(document.querySelectorAll('.onboarding-module-choice'));
+        industry?.addEventListener('change', () => {
+            const option = industry.selectedOptions[0];
+            let defaults = [];
+            try { defaults = JSON.parse(option.dataset.modules || '[]'); } catch (_) {}
+            moduleChoices.forEach(input => { input.checked = defaults.includes(input.value); });
+        });
+
+        const branches = document.getElementById('additional-branches');
+        let branchIndex = {{ count(old('additional_shops', [])) }};
+        document.getElementById('add-onboarding-branch')?.addEventListener('click', () => {
+            const row = document.createElement('div');
+            row.className = 'onboarding-branch-row';
+            row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end';
+            row.innerHTML = `<label class="input-group"><span>Additional Branch Name</span><input class="form-control" name="additional_shops[${branchIndex}][name]" required maxlength="255"></label><label class="input-group"><span>Branch Code</span><input class="form-control" name="additional_shops[${branchIndex}][code]" required maxlength="32"></label><button type="button" class="btn btn-secondary remove-onboarding-branch">Remove</button>`;
+            branches.appendChild(row);
+            branchIndex++;
+        });
+        branches?.addEventListener('click', event => {
+            if (event.target.closest('.remove-onboarding-branch')) event.target.closest('.onboarding-branch-row')?.remove();
+        });
+    })();
+</script>
+@endpush
 @endsection

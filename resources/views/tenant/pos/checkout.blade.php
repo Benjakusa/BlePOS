@@ -509,9 +509,34 @@
     let activeCategoryId = '';
     let searchQuery = '';
     const catalogProducts = new Map();
-    let mpesaIdempotencyKey = null;
+    // sessionStorage survives refresh in this tab only; closing the tab or opening a new tab loses/duplicates the client key. A server-side held-order checkout token is the follow-up for cross-tab recovery.
+    const checkoutIdempotencyStorageKey = `blepos:checkout-idempotency:${shopId}:${shiftId}`;
+    const checkoutAttemptStateStorageKey = `${checkoutIdempotencyStorageKey}:unresolved`;
+    let mpesaIdempotencyKey = sessionStorage.getItem(checkoutIdempotencyStorageKey);
     let mpesaPolling = false;
     const mpesaPollingTransactions = new Set();
+
+    function getCheckoutIdempotencyKey() {
+        if (!mpesaIdempotencyKey) {
+            mpesaIdempotencyKey = crypto.randomUUID();
+            sessionStorage.setItem(checkoutIdempotencyStorageKey, mpesaIdempotencyKey);
+        }
+        return mpesaIdempotencyKey;
+    }
+
+    function resetCheckoutIdempotencyKey(force = false) {
+        if (!force && sessionStorage.getItem(checkoutAttemptStateStorageKey) === '1') return;
+        mpesaIdempotencyKey = null;
+        sessionStorage.removeItem(checkoutIdempotencyStorageKey);
+    }
+
+    function markMpesaAttemptUnresolved() {
+        sessionStorage.setItem(checkoutAttemptStateStorageKey, '1');
+    }
+
+    function clearMpesaAttemptUnresolved() {
+        sessionStorage.removeItem(checkoutAttemptStateStorageKey);
+    }
 
     const barcodeInput = document.getElementById('barcode-scan-input');
     const searchInput = barcodeInput;
@@ -628,6 +653,8 @@
             }
             showHeldOrderFeedback(`Order #${data.order_number} saved. Stock will be checked when it is completed.`);
             if (startNew) {
+                clearMpesaAttemptUnresolved();
+                resetCheckoutIdempotencyKey(true);
                 cart = [];
                 activeHeldOrderId = null;
                 renderCart();
@@ -664,6 +691,8 @@
             const data = await response.json();
             if (!response.ok || !data.order) throw new Error(data.message || 'Could not resume this order.');
             const order = data.order;
+            clearMpesaAttemptUnresolved();
+            resetCheckoutIdempotencyKey(true);
             cart = order.items.map(item => ({
                 id: Number(item.id), name: item.name, sku: item.sku,
                 price: parseFloat(item.selling_price), tax_rate: String(item.tax_rate || '0'), tax_type: item.tax_type || 'none',
@@ -743,7 +772,11 @@
         heldOrdersPanel.hidden = true;
         openHeldOrdersBtn.setAttribute('aria-expanded', 'false');
     });
-    tableSelect?.addEventListener('change', updateOrderTableLabel);
+    tableSelect?.addEventListener('change', function () {
+        resetCheckoutIdempotencyKey();
+        updateOrderTableLabel();
+    });
+    document.getElementById('register-select')?.addEventListener('change', resetCheckoutIdempotencyKey);
     refreshHeldOrders().catch(() => { heldOrderCount.textContent = '0'; });
 
     function escapeHtml(str) {
@@ -861,11 +894,11 @@
             fetchCatalog();
             return;
         }
-        mpesaIdempotencyKey = null;
         const prescriptionId = product.requires_prescription ? prompt('Enter the active prescription ID for ' + product.name + ':') : null;
         if (product.requires_prescription && !prescriptionId) return;
         const pharmacistUserId = product.is_controlled_substance ? prompt('Enter the verifying pharmacist user ID:') : null;
         if (product.is_controlled_substance && !pharmacistUserId) return;
+        resetCheckoutIdempotencyKey();
         const existing = cart.find(i => i.id === product.id);
         if (existing) {
             if (existing.track_stock && existing.qty + 1 > existing.available_quantity) {
@@ -895,7 +928,7 @@
     window.addToCart = addToCart;
 
     window.updateQty = function(id, delta) {
-        mpesaIdempotencyKey = null;
+        resetCheckoutIdempotencyKey();
         const item = cart.find(i => i.id === id);
         if (!item) return;
         if (delta > 0 && item.track_stock && item.qty + delta > item.available_quantity) {
@@ -921,13 +954,13 @@
             renderCart();
             return;
         }
-        mpesaIdempotencyKey = null;
+        resetCheckoutIdempotencyKey();
         item.qty = Math.round(quantity * 10000) / 10000;
         renderCart();
     };
 
     window.removeItem = function(id) {
-        mpesaIdempotencyKey = null;
+        resetCheckoutIdempotencyKey();
         cart = cart.filter(i => i.id !== id);
         renderCart();
     };
@@ -1068,6 +1101,8 @@
                 if (!response.ok) continue;
                 const result = await response.json();
                 if (result.sale_status === 'completed' && result.receipt_url) {
+                    clearMpesaAttemptUnresolved();
+                    resetCheckoutIdempotencyKey(true);
                     if (Number(activeHeldOrderId) === Number(heldOrderId)) {
                         window.location.href = result.receipt_url;
                     } else {
@@ -1076,20 +1111,35 @@
                     }
                     return;
                 }
+                if (result.transaction_status === 'succeeded_pending_receipt') {
+                    stkStatus.style.background = '#fef3c7';
+                    stkStatus.style.color = '#92400e';
+                    stkStatus.textContent = 'Safaricom reports success. Waiting for the receipt callback; retry is blocked.';
+                    sendStkBtn.disabled = true;
+                    continue;
+                }
+                if (result.transaction_status === 'manual_review') {
+                    stkStatus.style.background = '#fef3c7';
+                    stkStatus.style.color = '#92400e';
+                    stkStatus.textContent = 'This payment needs manual review. Stock remains reserved; do not retry.';
+                    sendStkBtn.disabled = true;
+                    continue;
+                }
                 if (['failed', 'timed_out'].includes(result.transaction_status)) {
+                    clearMpesaAttemptUnresolved();
                     stkStatus.style.background = '#92400e';
                     stkStatus.style.color = '#ffffff';
                     stkStatus.textContent = result.transaction_status === 'timed_out'
                         ? 'No confirmation arrived. Check M-Pesa before retrying; this checkout remains open.'
                         : 'M-Pesa did not complete this payment. You can retry this checkout.';
-                    sendStkBtn.disabled = false;
+                    sendStkBtn.disabled = result.retry_allowed === false;
                     if (result.transaction_status === 'failed') continueNextOrderBtn.style.display = 'none';
                     refreshHeldOrders().catch(() => {});
                     return;
                 }
             }
             stkStatus.textContent = 'Still waiting for Safaricom confirmation. Check M-Pesa status before retrying.';
-            sendStkBtn.disabled = false;
+            sendStkBtn.disabled = true;
         } finally {
             mpesaPollingTransactions.delete(pollingId);
             mpesaPolling = mpesaPollingTransactions.size > 0;
@@ -1119,7 +1169,7 @@
                 cart = [];
                 activeHeldOrderId = null;
                 orderNumberLabel.textContent = 'New Sale';
-                mpesaIdempotencyKey = null;
+                resetCheckoutIdempotencyKey();
                 renderCart();
             }
         });
@@ -1151,6 +1201,8 @@
         orderNumberLabel.dataset.pendingOrderNumber = pendingOrderNumber;
         cart = [];
         activeHeldOrderId = null;
+        clearMpesaAttemptUnresolved();
+        resetCheckoutIdempotencyKey(true);
         orderNumberLabel.textContent = 'New Sale';
         if (tableSelect) {
             tableSelect.value = '';
@@ -1166,18 +1218,26 @@
     });
 
     tenderAmount.addEventListener('input', function () {
+        resetCheckoutIdempotencyKey();
         const totals = calculateTotals();
         const tendered = parseFloat(tenderAmount.value) || 0;
         modalChange.textContent = `KES ${Math.max(0, tendered - totals.grand).toFixed(2)}`;
     });
 
     paymentMethod.addEventListener('change', function () {
+        resetCheckoutIdempotencyKey();
         const isMpesa = this.value === 'mpesa';
         const isCard = this.value === 'card';
         refField.style.display = (isMpesa || isCard) ? 'block' : 'none';
         mpesaStkBox.style.display = isMpesa ? 'flex' : 'none';
         submitSaleBtn.disabled = isMpesa;
     });
+    document.getElementById('payment-ref')?.addEventListener('input', resetCheckoutIdempotencyKey);
+    @if($mode === 'salon')
+    ['salon-client-name', 'salon-client-phone', 'salon-stylist-name'].forEach(id => {
+        document.getElementById(id)?.addEventListener('input', resetCheckoutIdempotencyKey);
+    });
+    @endif
 
     sendStkBtn.addEventListener('click', async function () {
         const phone = mpesaPhone.value.trim();
@@ -1187,7 +1247,7 @@
             return;
         }
         sendStkBtn.disabled = true;
-        if (!mpesaIdempotencyKey) mpesaIdempotencyKey = crypto.randomUUID();
+        const checkoutKey = getCheckoutIdempotencyKey();
         stkStatus.style.display = 'block';
         stkStatus.style.background = '#f4f4f5';
         stkStatus.style.color = '#334155';
@@ -1197,13 +1257,14 @@
             await saveCurrentHeldOrder(false);
             const pendingOrderId = activeHeldOrderId;
             orderNumberLabel.dataset.pendingOrderNumber = orderNumberLabel.textContent.replace(/^#/, '');
+            markMpesaAttemptUnresolved();
             const res = await fetch("{{ route('tenant.pos.mpesa.stk-push') }}", {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
                     'Accept': 'application/json',
-                    'Idempotency-Key': mpesaIdempotencyKey
+                    'Idempotency-Key': checkoutKey
                 },
                 body: JSON.stringify(buildMpesaCheckoutPayload(phone))
             });
@@ -1212,24 +1273,26 @@
             stkStatus.style.boxShadow = 'var(--shadow-sm)';
             stkStatus.style.color = data.success ? '#166534' : '#991b1b';
             stkStatus.textContent = data.customer_message || (data.success ? 'STK Push sent!' : 'STK Push failed.');
-            if (data.success && data.transaction_id) {
+            if (data.transaction_id && ['initiated', 'unknown'].includes(data.status)) {
                 stkStatus.textContent = 'STK Push sent. Waiting for the customer to complete payment...';
                 continueNextOrderBtn.style.display = 'inline-flex';
                 sendStkBtn.disabled = true;
                 watchMpesaSale(data.transaction_id, pendingOrderId, orderNumberLabel.dataset.pendingOrderNumber);
             } else {
+                if (data.status === 'failed') clearMpesaAttemptUnresolved();
                 continueNextOrderBtn.style.display = 'none';
                 refreshHeldOrders().catch(() => {});
                 sendStkBtn.disabled = false;
             }
         } catch (e) {
             continueNextOrderBtn.style.display = 'none';
+            sendStkBtn.disabled = false;
             stkStatus.style.background = 'transparent';
             stkStatus.style.boxShadow = '0 4px 14px rgba(220, 38, 38, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06)';
             stkStatus.style.color = '#991b1b';
             stkStatus.textContent = e.message || 'Network error sending STK Push.';
         } finally {
-            if (!mpesaPolling) sendStkBtn.disabled = false;
+            if (!mpesaPolling && !mpesaIdempotencyKey) sendStkBtn.disabled = false;
         }
     });
 
@@ -1277,13 +1340,15 @@
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
                     'Accept': 'application/json',
-                    'Idempotency-Key': crypto.randomUUID()
+                    'Idempotency-Key': getCheckoutIdempotencyKey()
                 },
                 body: JSON.stringify(payload)
             });
 
             const data = await res.json();
             if (data.success) {
+                clearMpesaAttemptUnresolved();
+                resetCheckoutIdempotencyKey(true);
                 window.location.href = `/tenant/pos/receipt/${data.sale_id}`;
             } else {
                 alert('Sale failed: ' + (data.message || 'Unknown error'));

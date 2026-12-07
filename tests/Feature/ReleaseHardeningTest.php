@@ -55,6 +55,42 @@ class ReleaseHardeningTest extends TestCase
         );
     }
 
+    public function test_production_check_rejects_array_sessions(): void
+    {
+        config(['session.driver' => 'array']);
+
+        $this->assertContains(
+            'SESSION_DRIVER must not be array',
+            app(ProductionConfiguration::class)->violations()
+        );
+    }
+
+    public function test_production_check_rejects_null_queue(): void
+    {
+        config(['queue.default' => 'null']);
+
+        $this->assertContains(
+            'QUEUE_CONNECTION must not be null',
+            app(ProductionConfiguration::class)->violations()
+        );
+    }
+
+    public function test_postgres_connector_puts_connection_timeout_in_libpq_dsn(): void
+    {
+        $connector = app('db.connector.pgsql');
+        $getDsn = new \ReflectionMethod($connector, 'getDsn');
+        $dsn = $getDsn->invoke($connector, [
+            'host' => 'db.example.test',
+            'database' => 'blepos',
+            'port' => 5432,
+            'charset' => 'utf8',
+            'sslmode' => 'prefer',
+            'connect_timeout' => 7,
+        ]);
+
+        $this->assertStringEndsWith(';connect_timeout=7', $dsn);
+    }
+
     public function test_tenant_financial_audit_chain_verifies_and_detects_tampering(): void
     {
         $tenant = Tenant::factory()->create();

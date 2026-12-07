@@ -19,7 +19,10 @@ use Uzapoint\Digitax\Support\SaleResult;
 
 class EtimsService
 {
-    public function __construct(private readonly DigitaxManager $digitax) {}
+    public function __construct(
+        private readonly DigitaxManager $digitax,
+        private readonly DigitaxRetryAfterState $retryAfterState,
+    ) {}
 
     public function isEnabled(int $tenantId): bool
     {
@@ -72,6 +75,7 @@ class EtimsService
             return $this->failure($tenantId, $sale, 'A valid tenant KRA PIN is required before eTIMS fiscalization.', false);
         }
 
+        $this->retryAfterState->reset();
         try {
             $sale->loadMissing(['items.product', 'payments']);
             $client = $this->digitax->forBusiness($tenantId, Module::SALES);
@@ -138,7 +142,13 @@ class EtimsService
             return $this->storeResult($tenantId, $sale, $result);
         } catch (DigitaxApiException|DigitaxConnectionException $exception) {
             $retryable = $exception->isRetryable();
-            return $this->failure($tenantId, $sale, $exception instanceof DigitaxApiException ? $exception->userMessage() : $exception->getMessage(), $retryable);
+            return $this->failure(
+                $tenantId,
+                $sale,
+                $exception instanceof DigitaxApiException ? $exception->userMessage() : $exception->getMessage(),
+                $retryable,
+                $this->retryAfterState->consume(),
+            );
         } catch (EtimsDisabledException $exception) {
             return $this->failure($tenantId, $sale, $exception->getMessage(), false);
         } catch (Throwable $exception) {
@@ -148,6 +158,51 @@ class EtimsService
                 'error' => $exception->getMessage(),
             ]);
             return $this->failure($tenantId, $sale, $exception->getMessage(), false);
+        }
+    }
+
+    /** Reconcile by GET only; callers may enqueue the normal GET-before-POST job when absent. */
+    public function reconcileExistingInvoice(int $tenantId, Sale $sale): string
+    {
+        if (! $this->isEnabled($tenantId) || (int) $sale->tenant_id !== $tenantId || $sale->status !== 'completed') {
+            return 'disabled';
+        }
+
+        $settings = $this->getSettings($tenantId);
+        if (! $settings?->etims_digitax_business_id) {
+            return 'disabled';
+        }
+
+        try {
+            $existing = $this->digitax->forBusiness($tenantId, Module::SALES)
+                ->sales()->findByTraderInvoiceNumber($sale->sale_number, $settings->etims_digitax_business_id);
+            $this->storeResult($tenantId, $sale, SaleResult::from($existing));
+
+            return 'found';
+        } catch (DigitaxApiException $exception) {
+            if ($exception->isNotFound()) {
+                return 'not_found';
+            }
+
+            Log::warning('eTIMS replay lookup failed', [
+                'tenant_id' => $tenantId,
+                'sale_id' => $sale->id,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return $exception->isRetryable() ? 'retryable_error' : 'error';
+        } catch (DigitaxConnectionException $exception) {
+            Log::warning('eTIMS replay lookup failed', [
+                'tenant_id' => $tenantId,
+                'sale_id' => $sale->id,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return 'retryable_error';
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return 'error';
         }
     }
 
@@ -189,7 +244,7 @@ class EtimsService
         );
     }
 
-    private function failure(int $tenantId, Sale $sale, string $message, bool $retryable): EtimsInvoiceResult
+    private function failure(int $tenantId, Sale $sale, string $message, bool $retryable, ?int $retryAfterSeconds = null): EtimsInvoiceResult
     {
         Log::warning('eTIMS invoice submission failed', [
             'tenant_id' => $tenantId,
@@ -199,7 +254,7 @@ class EtimsService
         $status = $retryable ? 'pending' : 'failed';
         $sale->forceFill(['etims_status' => $status, 'etims_sync_status' => $status, 'etims_error' => mb_substr($message, 0, 4000)])->save();
 
-        return new EtimsInvoiceResult(false, $status, error: $message, retryable: $retryable);
+        return new EtimsInvoiceResult(false, $status, error: $message, retryable: $retryable, retryAfterSeconds: $retryAfterSeconds);
     }
 
     private function taxCodeMatchesRate(string $code, float $rate): bool

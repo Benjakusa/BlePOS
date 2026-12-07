@@ -47,7 +47,11 @@
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">
             <x-input name="supplier_name" label="Supplier" />
-            <x-input name="batch_number" label="{{ $tenant->industry === 'pharmacy' ? 'Medicine batch number' : 'Batch / lot number' }}" :required="$tenant->industry === 'pharmacy'" />
+            @if($tenant->industry === 'pharmacy')
+                <x-input name="batch_number" label="Medicine batch number" :value="old('batch_number')" required />
+            @else
+                <x-input name="batch_number" label="Batch / lot number" :value="old('batch_number', $generatedBatchNumber)" helper="Automatically generated for this stock receipt." readonly />
+            @endif
             <x-input type="date" name="expiry_date" label="Expiry date" :required="$tenant->industry === 'pharmacy'" />
         </div>
         @if($tenant->industry === 'pharmacy')

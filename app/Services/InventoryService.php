@@ -88,6 +88,250 @@ class InventoryService
         });
     }
 
+    /** Set counted stock to the physical on-hand quantity and record only the variance. */
+    public function setStockToActual(
+        Product $product,
+        Shop $shop,
+        float|string $actualQuantity,
+        ?User $user = null,
+        ?string $reason = null,
+        ?string $idempotencyKey = null,
+    ): ?StockMovement {
+        if ((int) $product->tenant_id !== (int) $shop->tenant_id) {
+            throw ValidationException::withMessages(['product' => 'Product does not belong to this business.']);
+        }
+
+        $actual = $this->normalizeDecimal($actualQuantity, 4);
+        if (bccomp($actual, '0.0000', 4) < 0) {
+            throw ValidationException::withMessages(['quantity' => 'Actual stock cannot be below zero.']);
+        }
+        $normalizedKey = $idempotencyKey !== null && trim($idempotencyKey) !== '' ? trim($idempotencyKey) : null;
+
+        return $this->runWithDeadlockRetry(function () use ($product, $shop, $actual, $user, $reason, $normalizedKey): ?StockMovement {
+            $stock = $this->lockOrCreateStockRow((int) $shop->tenant_id, (int) $shop->id, (int) $product->id);
+
+            if ($normalizedKey !== null) {
+                $existing = StockMovement::withoutGlobalScopes()
+                    ->where('tenant_id', $shop->tenant_id)
+                    ->where('idempotency_key', $normalizedKey)
+                    ->first();
+                if ($existing) {
+                    return $existing;
+                }
+            }
+
+            $delta = bcsub($actual, $this->normalizeDecimal((string) $stock->quantity, 4), 4);
+            if (bccomp($delta, '0.0000', 4) === 0) {
+                return null;
+            }
+
+            return $this->applyAdjustmentInTransaction(
+                product: $product,
+                shop: $shop,
+                quantityDelta: $delta,
+                movementType: StockMovementType::ADJUSTMENT,
+                user: $user,
+                reason: $reason,
+                idempotencyKey: $normalizedKey,
+            );
+        });
+    }
+
+    /** Reconcile a verified physical count by appending movements; never rewrite the stored balance. */
+    public function reconcileToVerifiedCount(
+        Product $product,
+        Shop $shop,
+        float|string $actualQuantity,
+        User $user,
+        string $expectedStock,
+        string $expectedLedger,
+        string $idempotencyKey,
+        string $referenceId,
+        string $reason,
+    ): ?StockMovement {
+        if ((int) $product->tenant_id !== (int) $shop->tenant_id || (int) $user->tenant_id !== (int) $shop->tenant_id) {
+            throw ValidationException::withMessages(['product' => 'The product, branch, and approving user must belong to this business.']);
+        }
+
+        $actual = $this->normalizeDecimal($actualQuantity, 4);
+        $expectedBalance = $this->normalizeDecimal($expectedStock, 4);
+        $expectedLedgerBalance = $this->normalizeDecimal($expectedLedger, 4);
+        if (bccomp($actual, '0.0000', 4) < 0) {
+            throw ValidationException::withMessages(['actual_quantity' => 'A physical count cannot be below zero.']);
+        }
+
+        return $this->runWithDeadlockRetry(function () use ($product, $shop, $user, $actual, $expectedBalance, $expectedLedgerBalance, $idempotencyKey, $referenceId, $reason): ?StockMovement {
+            $stock = $this->lockOrCreateStockRow((int) $shop->tenant_id, (int) $shop->id, (int) $product->id);
+            $current = $this->normalizeDecimal((string) $stock->quantity, 4);
+            $ledger = $this->normalizeDecimal((string) DB::table('stock_movements')
+                ->where('tenant_id', $shop->tenant_id)
+                ->where('shop_id', $shop->id)
+                ->where('product_id', $product->id)
+                ->whereNotIn('type', [StockMovementType::RESERVE->value, StockMovementType::RESERVE_CONSUME->value, StockMovementType::RESERVE_RELEASE->value])
+                ->sum('quantity'), 4);
+
+            if (bccomp($current, $expectedBalance, 4) !== 0 || bccomp($ledger, $expectedLedgerBalance, 4) !== 0) {
+                throw ValidationException::withMessages(['issue' => 'Inventory changed after this correction was proposed. Run the audit again and review the latest count.']);
+            }
+
+            $difference = bcsub($current, $ledger, 4);
+            if (bccomp($difference, '0.0000', 4) !== 0) {
+                $firstMovement = StockMovement::withoutGlobalScopes()
+                    ->where('tenant_id', $shop->tenant_id)
+                    ->where('shop_id', $shop->id)
+                    ->where('product_id', $product->id)
+                    ->whereNotIn('type', [StockMovementType::RESERVE->value, StockMovementType::RESERVE_CONSUME->value, StockMovementType::RESERVE_RELEASE->value])
+                    ->orderBy('created_at')
+                    ->orderBy('id')
+                    ->first();
+                $openingQuantity = $firstMovement
+                    ? $this->normalizeDecimal((string) $firstMovement->balance_before, 4)
+                    : '0.0000';
+
+                // A nonzero first balance_before is reliable evidence of a missing opening movement
+                // only when it explains the entire discrepancy. Never guess at other ledger gaps.
+                $isMissingOpeningBalance = $firstMovement
+                    && bccomp($openingQuantity, '0.0000', 4) > 0
+                    && bccomp($difference, $openingQuantity, 4) === 0;
+
+                if ($isMissingOpeningBalance) {
+                    $openingKey = $idempotencyKey.'-opening';
+                    $openingMovement = StockMovement::withoutGlobalScopes()
+                        ->where('tenant_id', $shop->tenant_id)
+                        ->where('idempotency_key', $openingKey)
+                        ->first();
+                    if (! $openingMovement) {
+                        $openingAt = $firstMovement->created_at?->copy()->subSecond() ?? now();
+                        $openingMovement = StockMovement::withoutGlobalScopes()->create([
+                            'tenant_id' => $shop->tenant_id,
+                            'shop_id' => $shop->id,
+                            'product_id' => $product->id,
+                            'user_id' => $user->id,
+                            'type' => StockMovementType::ADJUSTMENT->value,
+                            'idempotency_key' => $openingKey,
+                            'quantity' => $openingQuantity,
+                            'balance_before' => '0.0000',
+                            'balance_after' => $openingQuantity,
+                            'unit_cost' => $product->cost_price,
+                            'reference_type' => 'TenantAuditIssue',
+                            'reference_id' => $referenceId,
+                            'reason' => 'Verified opening balance reconstructed from the first movement and physical count: '.$reason,
+                            'created_at' => $openingAt,
+                            'updated_at' => $openingAt,
+                        ]);
+                        app(TenantFinancialAuditRecorder::class)->record(
+                            (int) $shop->tenant_id,
+                            (int) $shop->id,
+                            $user->id,
+                            StockMovement::class,
+                            $openingMovement->id,
+                            'inventory.opening_balance.reconstructed',
+                            ['ledger_quantity' => $ledger, 'stock_quantity' => $current],
+                            ['opening_quantity' => $openingQuantity, 'issue_id' => $referenceId],
+                        );
+                    }
+                } elseif ($this->hasContinuousLedgerFromZero($product, $shop, $ledger)) {
+                    // Append a count correction from the ledger balance to the verified count,
+                    // updating the stock row in the same transaction as its movement.
+                    $auditMovement = StockMovement::withoutGlobalScopes()
+                        ->where('tenant_id', $shop->tenant_id)
+                        ->where('idempotency_key', $idempotencyKey)
+                        ->first();
+                    if (! $auditMovement) {
+                        $countDelta = bcsub($actual, $ledger, 4);
+                        $auditMovement = StockMovement::withoutGlobalScopes()->create([
+                            'tenant_id' => $shop->tenant_id,
+                            'shop_id' => $shop->id,
+                            'product_id' => $product->id,
+                            'user_id' => $user->id,
+                            'type' => StockMovementType::ADJUSTMENT->value,
+                            'idempotency_key' => $idempotencyKey,
+                            'quantity' => $countDelta,
+                            'balance_before' => $ledger,
+                            'balance_after' => $actual,
+                            'unit_cost' => $product->cost_price,
+                            'cost_total' => $this->roundDecimal(bcmul($countDelta, (string) $product->cost_price, 8), 4),
+                            'reference_type' => 'TenantAuditIssue',
+                            'reference_id' => $referenceId,
+                            'reason' => 'Verified physical count correction from ledger balance '.$ledger.' to counted quantity '.$actual.': '.$reason,
+                        ]);
+                        $stock->forceFill(['quantity' => $actual])->save();
+                        app(TenantFinancialAuditRecorder::class)->record(
+                            (int) $shop->tenant_id,
+                            (int) $shop->id,
+                            $user->id,
+                            StockMovement::class,
+                            $auditMovement->id,
+                            'inventory.count.reconciled',
+                            ['ledger_quantity' => $ledger, 'stock_quantity' => $current],
+                            ['verified_quantity' => $actual, 'issue_id' => $referenceId, 'movement_id' => $auditMovement->id],
+                        );
+                    }
+                } else {
+                    throw ValidationException::withMessages(['actual_quantity' => 'The movement history has a gap or invalid balance calculation. Keep the finding open and investigate the history before correcting stock.']);
+                }
+
+                $ledger = $this->normalizeDecimal((string) DB::table('stock_movements')
+                    ->where('tenant_id', $shop->tenant_id)
+                    ->where('shop_id', $shop->id)
+                    ->where('product_id', $product->id)
+                    ->whereNotIn('type', [StockMovementType::RESERVE->value, StockMovementType::RESERVE_CONSUME->value, StockMovementType::RESERVE_RELEASE->value])
+                    ->sum('quantity'), 4);
+                if (bccomp($current, $ledger, 4) !== 0 && ! isset($auditMovement)) {
+                    throw new \RuntimeException('The opening balance movement did not reconcile with the stored stock balance.');
+                }
+                if (isset($auditMovement) && ! $isMissingOpeningBalance) {
+                    $current = $actual;
+                }
+            }
+
+            $delta = bcsub($actual, $current, 4);
+            if (bccomp($delta, '0.0000', 4) === 0) {
+                return $openingMovement ?? $auditMovement ?? null;
+            }
+
+            return $this->applyAdjustmentInTransaction(
+                product: $product,
+                shop: $shop,
+                quantityDelta: $delta,
+                movementType: StockMovementType::ADJUSTMENT,
+                user: $user,
+                reason: $reason,
+                referenceType: 'TenantAuditIssue',
+                referenceId: $referenceId,
+                allowNegativeStock: false,
+                idempotencyKey: $idempotencyKey,
+            );
+        });
+    }
+
+    private function hasContinuousLedgerFromZero(Product $product, Shop $shop, string $ledger): bool
+    {
+        $movements = DB::table('stock_movements')
+            ->where('tenant_id', $shop->tenant_id)
+            ->where('shop_id', $shop->id)
+            ->where('product_id', $product->id)
+            ->whereNotIn('type', [StockMovementType::RESERVE->value, StockMovementType::RESERVE_CONSUME->value, StockMovementType::RESERVE_RELEASE->value])
+            ->orderBy('created_at')->orderBy('id')
+            ->get(['balance_before', 'quantity', 'balance_after']);
+        if ($movements->isEmpty()) {
+            return false;
+        }
+
+        $expected = '0.0000';
+        foreach ($movements as $movement) {
+            $before = $this->normalizeDecimal((string) $movement->balance_before, 4);
+            $quantity = $this->normalizeDecimal((string) $movement->quantity, 4);
+            $after = $this->normalizeDecimal((string) $movement->balance_after, 4);
+            if (bccomp($before, $expected, 4) !== 0 || bccomp(bcadd($before, $quantity, 4), $after, 4) !== 0) {
+                return false;
+            }
+            $expected = $after;
+        }
+
+        return bccomp($expected, $ledger, 4) === 0;
+    }
+
     /**
      * Execute multiple stock adjustments atomically, locking affected products in deterministic ascending ID order.
      *
@@ -375,6 +619,35 @@ class InventoryService
                 'cost_total' => $movementCostTotal,
             ]
         );
+
+        $ledgerQuantity = $this->normalizeDecimal((string) DB::table('stock_movements')
+            ->where('tenant_id', $shop->tenant_id)
+            ->where('shop_id', $shop->id)
+            ->where('product_id', $product->id)
+            ->whereNotIn('type', [StockMovementType::RESERVE->value, StockMovementType::RESERVE_CONSUME->value, StockMovementType::RESERVE_RELEASE->value])
+            ->sum('quantity'), 4);
+        if (bccomp($balanceAfter, $ledgerQuantity, 4) !== 0) {
+            app(TenantAuditIssueService::class)->reportInventoryDiscrepancy(
+                evidence: [
+                    'kind' => 'quantity_mismatch',
+                    'tenant_id' => (int) $shop->tenant_id,
+                    'shop_id' => (int) $shop->id,
+                    'product_id' => (int) $product->id,
+                    'stock_quantity' => $balanceAfter,
+                    'ledger_quantity' => $ledgerQuantity,
+                    'difference' => bcsub($balanceAfter, $ledgerQuantity, 4),
+                    'triggering_movement_id' => (int) $movement->id,
+                    'latest_movement_id' => (int) $movement->id,
+                    'last_actor_user_id' => $user?->id,
+                    'last_movement_at' => $movement->created_at?->toIso8601String(),
+                    'last_movement_type' => $movement->type,
+                ],
+                ruleKey: 'inventory.quantity_mismatch',
+                title: 'Stock mismatch · Product #'.$product->id,
+                summary: 'Stock '.$balanceAfter.' · Ledger '.$ledgerQuantity.' · Difference '.(bccomp($balanceAfter, $ledgerQuantity, 4) > 0 ? '+' : '').bcsub($balanceAfter, $ledgerQuantity, 4).'. Count physically; submit correction.',
+                severity: 'high',
+            );
+        }
 
         return $movement;
     }

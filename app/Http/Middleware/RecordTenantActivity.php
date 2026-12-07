@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Sale;
+use App\Models\TenantAuditEvent;
 use App\Models\TenantActivityLog;
 use App\Services\ShopContext;
 use App\Services\TenantContext;
@@ -19,9 +20,7 @@ class RecordTenantActivity
     {
         $response = $next($request);
 
-        if (! in_array($request->method(), ['POST', 'PUT', 'PATCH', 'DELETE'], true)
-            || $response->getStatusCode() >= 400
-            || ! $request->user()) {
+        if (! in_array($request->method(), ['POST', 'PUT', 'PATCH', 'DELETE'], true) || ! $request->user()) {
             return $response;
         }
 
@@ -32,6 +31,38 @@ class RecordTenantActivity
 
         $routeName = $request->route()?->getName();
         [$action, $subjectType, $subjectId, $subjectLabel] = $this->describe($request, $response, $routeName);
+        $status = $response->getStatusCode();
+        $validationRejected = $status === 302 && $request->hasSession() && $request->session()->has('errors');
+        $correlationId = $request->attributes->get('audit_correlation_id');
+        if (! is_string($correlationId)) {
+            $headerId = $request->header('X-Correlation-ID');
+            $correlationId = is_string($headerId) && Str::isUuid($headerId) ? $headerId : (string) Str::uuid();
+            $request->attributes->set('audit_correlation_id', $correlationId);
+        }
+
+        try {
+            TenantAuditEvent::query()->create([
+                'tenant_id' => $tenant->id,
+                'shop_id' => ShopContext::getShopId(),
+                'actor_user_id' => $request->user()->id,
+                'event_name' => $action,
+                'outcome' => $status >= 500 ? 'failed' : (($status >= 400 || $validationRejected) ? 'rejected' : 'succeeded'),
+                'route_name' => $routeName,
+                'method' => $request->method(),
+                'http_status' => $status,
+                'subject_type' => $subjectType,
+                'subject_id' => $subjectId,
+                'correlation_id' => $correlationId,
+                'details' => ['subject_label' => $subjectLabel],
+                'occurred_at' => now(),
+            ]);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+
+        if ($status >= 400 || $validationRejected) {
+            return $response;
+        }
 
         try {
             TenantActivityLog::query()->create([

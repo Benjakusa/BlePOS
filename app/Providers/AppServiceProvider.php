@@ -7,6 +7,11 @@ use App\Policies\PrintJobPolicy;
 use App\Services\MpesaCredentialResolver;
 use App\Services\MpesaEncryptionService;
 use App\Services\ProductionConfiguration;
+use App\Services\Etims\DigitaxRetryAfterState;
+use App\Services\Etims\PacedDigitaxManager;
+use Illuminate\Http\Client\Factory as HttpFactory;
+use Uzapoint\Digitax\Contracts\CredentialResolver;
+use Uzapoint\Digitax\DigitaxManager;
 use App\Support\ResilientVite;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Vite;
@@ -23,8 +28,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind('db.connector.pgsql', \App\Database\Connectors\PostgresConnector::class);
         $this->app->singleton(MpesaEncryptionService::class);
         $this->app->singleton(MpesaCredentialResolver::class);
+        $this->app->singleton(DigitaxRetryAfterState::class);
+        $this->app->bind(DigitaxManager::class, fn ($app) => new PacedDigitaxManager(
+            $app->make(CredentialResolver::class),
+            $app->make(HttpFactory::class),
+            $app['config']->get('digitax', []),
+            $app->make(DigitaxRetryAfterState::class),
+        ));
         $this->app->singleton(Vite::class, ResilientVite::class);
     }
 

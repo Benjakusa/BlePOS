@@ -10,6 +10,9 @@
             <p class="muted">Industry: {{ ucfirst(str_replace('_', ' ', $tenant->industry)) }} · Registered: {{ $tenant->created_at->format('M d, Y H:i') }}</p>
         </div>
         <div>
+            @if(auth('platform')->user()->hasPermission('platform.tenants.update'))
+                <a href="{{ route('platform.tenants.edit', $tenant) }}" class="btn btn-secondary" style="margin-right:10px;">Edit Tenant</a>
+            @endif
             <span style="padding: 6px 12px; border-radius: 4px; font-weight: 600; background: transparent; {{ $tenant->status === 'active' ? 'color: var(--clr-green);' : ($tenant->status === 'suspended' ? 'color: var(--clr-red);' : 'color: var(--clr-muted);') }}; box-shadow: var(--shadow-sm);">
                 Status: {{ ucfirst($tenant->status) }}
             </span>

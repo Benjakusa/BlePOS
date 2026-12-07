@@ -8,6 +8,7 @@ use App\Models\TenantPermission;
 use App\Models\TenantRole;
 use App\Models\User;
 use App\Services\TenantRoleTemplateService;
+use App\Services\TenantContext;
 use Database\Seeders\ModuleCatalogueSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -88,6 +89,63 @@ class TenantRoleManagementTest extends TestCase
 
         $this->actingAs($staff)->get(route('tenant.roles.index'))->assertForbidden();
         $this->actingAs($staff)->post(route('tenant.roles.store'), ['name' => 'Admin'])->assertForbidden();
+    }
+
+    public function test_builtin_industry_roles_can_be_edited_but_not_deleted(): void
+    {
+        [$tenant, $owner] = $this->createOwner();
+        $templates = app(TenantRoleTemplateService::class);
+        $templates->ensurePermissionCatalog();
+        $role = TenantRole::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Inventory Officer',
+            'slug' => 'inventory-officer',
+            'description' => 'Default inventory responsibility.',
+            'is_system' => true,
+        ]);
+        $inventory = TenantPermission::where('name', 'inventory.view')->firstOrFail();
+        $finance = TenantPermission::where('name', 'accounting.view')->firstOrFail();
+        $role->permissions()->attach($inventory->id);
+
+        $this->actingAs($owner)->get(route('tenant.roles.edit', $role))->assertOk()
+            ->assertSee('Edit Inventory Officer')->assertSee('Responsibilities');
+        $this->actingAs($owner)->put(route('tenant.roles.update', $role), [
+            'name' => 'Branch Stock Controller',
+            'description' => 'Owns stock counts and reviews stock value.',
+            'permission_ids' => [$inventory->id, $finance->id],
+        ])->assertRedirect(route('tenant.roles.index'));
+
+        $role->refresh();
+        $this->assertTrue($role->is_system);
+        $this->assertSame('branch-stock-controller', $role->slug);
+        $this->assertSame('Owns stock counts and reviews stock value.', $role->description);
+        $this->assertTrue($role->hasPermission('inventory.view'));
+        $this->assertTrue($role->hasPermission('accounting.view'));
+        $this->actingAs($owner)->delete(route('tenant.roles.destroy', $role))->assertForbidden();
+    }
+
+    public function test_owner_role_responsibility_can_change_without_changing_owner_identity_or_grants(): void
+    {
+        [$tenant, $owner] = $this->createOwner();
+        $role = TenantRole::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('slug', 'owner')->firstOrFail();
+        $permission = TenantPermission::firstOrCreate(['name' => 'inventory.view'], ['group' => 'Inventory', 'description' => 'View inventory.']);
+        $role->permissions()->sync([$permission->id]);
+
+        $this->actingAs($owner)->get(route('tenant.roles.edit', $role))->assertOk()
+            ->assertSee('Protected owner access');
+        $this->actingAs($owner)->put(route('tenant.roles.update', $role), [
+            'name' => 'Business Principal',
+            'description' => 'Oversees the business and assigns tenant responsibilities.',
+        ])->assertRedirect(route('tenant.roles.index'));
+
+        $role->refresh();
+        $this->assertSame('owner', $role->slug);
+        $this->assertSame('Business Principal', $role->name);
+        $this->assertSame('Oversees the business and assigns tenant responsibilities.', $role->description);
+        $this->assertSame([$permission->id], $role->permissions()->pluck('tenant_permissions.id')->all());
+        TenantContext::setTenant($tenant);
+        $this->assertTrue($owner->fresh()->hasPermission('users.manage'));
+        TenantContext::clear();
     }
 
     public function test_unrecognized_operational_role_receives_staff_dashboard_without_owner_metrics(): void

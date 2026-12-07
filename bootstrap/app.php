@@ -10,6 +10,7 @@ use App\Http\Middleware\EnsurePlatformPermission;
 use App\Http\Middleware\EnsurePlatformStepUp;
 use App\Http\Middleware\EnsureTenantIndustry;
 use App\Http\Middleware\EnsureTenantMfa;
+use App\Http\Middleware\EnsureTenantPasswordChange;
 use App\Http\Middleware\EnsureTenantPermission;
 use App\Http\Middleware\EnsureTenantStepUp;
 use App\Http\Middleware\PlatformSecurityHeaders;
@@ -81,6 +82,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.step-up' => EnsureTenantStepUp::class,
             'tenant.industry' => EnsureTenantIndustry::class,
             'tenant.mfa' => EnsureTenantMfa::class,
+            'tenant.password-change' => EnsureTenantPasswordChange::class,
             'module.enabled' => EnsureModuleEnabled::class,
         ]);
     })

@@ -13,9 +13,13 @@ class NotificationCenterController extends Controller
     public function index(Request $request): View
     {
         $user = $this->user($request);
+        $notifications = $user->notifications()->latest();
+        if (! $this->canManageAuditIssues($user)) {
+            $notifications->where(fn ($query) => $query->whereNull('data->kind')->orWhere('data->kind', '!=', 'audit_issue'));
+        }
 
         return view('notifications.index', [
-            'notifications' => $user->notifications()->latest()->paginate(30),
+            'notifications' => $notifications->paginate(30),
             'platform' => $request->routeIs('platform.*'),
         ]);
     }
@@ -23,13 +27,17 @@ class NotificationCenterController extends Controller
     public function poll(Request $request): JsonResponse
     {
         $user = $this->user($request);
-        $unreadCount = $user->unreadNotifications()->count();
+        $unread = $user->unreadNotifications();
+        if (! $this->canManageAuditIssues($user)) {
+            $unread->where(fn ($query) => $query->whereNull('data->kind')->orWhere('data->kind', '!=', 'audit_issue'));
+        }
+        $unreadCount = (clone $unread)->count();
 
-        $popups = $user->unreadNotifications()
+        $popups = $unread
             ->latest()
             ->limit(15)
             ->get()
-            ->filter(fn (DatabaseNotification $item): bool => in_array($item->data['kind'] ?? null, ['support', 'announcement'], true))
+            ->filter(fn (DatabaseNotification $item): bool => in_array($item->data['kind'] ?? null, ['support', 'announcement', 'audit_issue'], true))
             ->take(5)
             ->map(function (DatabaseNotification $item) use ($request): array {
                 $prefix = $request->routeIs('platform.*') ? 'platform' : 'tenant';
@@ -40,6 +48,11 @@ class NotificationCenterController extends Controller
                     'title' => $item->data['title'] ?? 'Notification',
                     'message' => $item->data['message'] ?? '',
                     'time' => $item->created_at?->diffForHumans() ?? 'Just now',
+                    'action_label' => $item->data['action_label'] ?? null,
+                    'severity' => $item->data['severity'] ?? null,
+                    'status' => $item->data['status'] ?? null,
+                    'shop_id' => $item->data['shop_id'] ?? null,
+                    'detected_at' => $item->data['detected_at'] ?? null,
                     'read_url' => route("{$prefix}.notifications.read", $item->id),
                     'dismiss_url' => route("{$prefix}.notifications.dismiss", $item->id),
                 ];
@@ -54,7 +67,9 @@ class NotificationCenterController extends Controller
 
     public function read(Request $request, string $notification): RedirectResponse
     {
-        $item = $this->user($request)->notifications()->whereKey($notification)->firstOrFail();
+        $user = $this->user($request);
+        $item = $user->notifications()->whereKey($notification)->firstOrFail();
+        abort_if(($item->data['kind'] ?? null) === 'audit_issue' && ! $this->canManageAuditIssues($user), 403);
         $item->markAsRead();
 
         return $this->destination($request, $item);
@@ -64,6 +79,7 @@ class NotificationCenterController extends Controller
     {
         $user = $this->user($request);
         $item = $user->notifications()->whereKey($notification)->firstOrFail();
+        abort_if(($item->data['kind'] ?? null) === 'audit_issue' && ! $this->canManageAuditIssues($user), 403);
         $item->markAsRead();
 
         return response()->json([
@@ -87,6 +103,12 @@ class NotificationCenterController extends Controller
         return $user;
     }
 
+    private function canManageAuditIssues(object $user): bool
+    {
+        return $user instanceof \App\Models\User
+            && ($user->isTenantOwner() || $user->hasRole('owner') || $user->hasPermission('users.manage'));
+    }
+
     private function destination(Request $request, DatabaseNotification $notification): RedirectResponse
     {
         $url = $notification->data['url'] ?? null;
@@ -96,7 +118,10 @@ class NotificationCenterController extends Controller
             $host = parse_url($url, PHP_URL_HOST);
             $path = parse_url($url, PHP_URL_PATH);
             if (is_string($path) && ($host === null || $host === $request->getHost())) {
-                return redirect($path.(parse_url($url, PHP_URL_QUERY) ? '?'.parse_url($url, PHP_URL_QUERY) : ''));
+                $query = parse_url($url, PHP_URL_QUERY);
+                $fragment = parse_url($url, PHP_URL_FRAGMENT);
+
+                return redirect($path.($query ? '?'.$query : '').($fragment ? '#'.$fragment : ''));
             }
         }
 

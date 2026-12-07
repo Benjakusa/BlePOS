@@ -19,7 +19,7 @@
                     <h2 style="font-size:17px;margin:0 0 4px;">{{ $role->name }}</h2>
                     <p class="muted" style="font-size:13px;margin:0;">{{ $role->description ?: 'No responsibility summary provided.' }}</p>
                 </div>
-                @if($role->is_system)<span class="badge badge-info">Built in</span>@endif
+                @if($role->is_system)<span class="badge badge-info">Built in · Editable</span>@endif
             </div>
             <p style="font-size:12px;margin:14px 0 6px;"><strong>{{ $role->users_count }}</strong> assigned staff · {{ $role->permissions->count() }} permissions</p>
             <details>
@@ -34,17 +34,15 @@
                     </ul>
                 @endif
             </details>
-            @unless($role->is_system)
-                <div style="display:flex;gap:8px;margin-top:16px;">
-                    <a href="{{ route('tenant.roles.edit', $role) }}" class="btn btn-secondary btn-sm">Edit role</a>
-                    @if($role->users_count === 0)
-                        <form method="post" action="{{ route('tenant.roles.destroy', $role) }}" onsubmit="return confirm('Delete this unused role?')">
-                            @csrf @method('DELETE')
-                            <button class="btn btn-danger btn-sm" type="submit">Delete</button>
-                        </form>
-                    @endif
-                </div>
-            @endunless
+            <div style="display:flex;gap:8px;margin-top:16px;">
+                <a href="{{ route('tenant.roles.edit', $role) }}" class="btn btn-secondary btn-sm">Edit role</a>
+                @if(!$role->is_system && $role->users_count === 0)
+                    <form method="post" action="{{ route('tenant.roles.destroy', $role) }}" onsubmit="return confirm('Delete this unused role?')">
+                        @csrf @method('DELETE')
+                        <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                    </form>
+                @endif
+            </div>
         </section>
     @empty
         <div class="card" style="padding:24px;">No roles configured for this business.</div>

@@ -809,6 +809,9 @@ a:hover {
 .ble-popup-card.kind-support {
   border-top: 4px solid #3b82f6;
 }
+.ble-popup-card.kind-audit {
+  border-top: 4px solid #dc2626;
+}
 .ble-popup-header {
   display: flex;
   align-items: flex-start;
@@ -837,6 +840,11 @@ a:hover {
   background: transparent;
   box-shadow: var(--shadow-sm);
   color: #2563eb;
+}
+.ble-popup-badge.audit {
+  background: transparent;
+  box-shadow: var(--shadow-sm);
+  color: #b91c1c;
 }
 [data-theme="dark"] .ble-popup-badge.announcement {
   color: #d97706;
@@ -2211,7 +2219,6 @@ select option {
   width: 14px;
   border-radius: 4px 4px 0 0;
   transform-origin: bottom;
-  animation: barGrow var(--dur-chart) var(--ease-spring) backwards;
   transition: opacity var(--dur-fast) var(--ease-smooth);
 }
 .bar:hover { opacity: 0.85; }
@@ -2247,14 +2254,6 @@ select option {
   }
 }
 
-@keyframes barGrow {
-  from {
-    transform: scaleY(0);
-  }
-  to {
-    transform: scaleY(1);
-  }
-}
 
 @keyframes pulseDot {
   0%, 100% {
@@ -2948,10 +2947,6 @@ html, body {
 
 
 /* ─── Motion system ─────────────────────────────────────────── */
-@keyframes motionSpringIn {
-  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(.9); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-}
 @keyframes motionPop {
   from { opacity: 0; transform: translate3d(0, 12px, 0) scale(.9); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
@@ -2972,11 +2967,6 @@ html, body {
   0%, 100% { box-shadow: 0 0 0 0 rgba(22,163,74,0); }
   50% { box-shadow: 0 0 0 5px rgba(22,163,74,.12); }
 }
-.motion-enter, .page-body > .motion-enter, .page-body .motion-enter {
-  animation: motionSpringIn var(--dur-spring) var(--ease-spring) backwards;
-  animation-delay: calc(min(var(--motion-index, 0), 12) * var(--stagger));
-}
-.page-body > .stat-card { animation-delay: calc(min(var(--motion-index, 0), 12) * var(--stagger)); }
 .motion-dropdown { animation: motionDropIn var(--dur-fast) var(--ease-smooth) both; }
 .motion-drawer-panel { animation: motionSlideIn var(--dur-spring) var(--ease-spring) backwards; }
 .motion-modal-panel { animation: motionPop var(--dur-spring) var(--ease-spring) backwards; }
@@ -3016,32 +3006,22 @@ tbody tr { transition: background-color var(--dur-fast) var(--ease-smooth), opac
 tbody tr:hover { background-color: var(--clr-grey-tint); }
 .ui-field.ui-shake { animation: motionShake var(--dur-base) var(--ease-smooth) 1; }
 .status-dot.pulse { animation: motionPulse var(--dur-pulse) var(--ease-smooth) infinite; }
-.bar { animation-duration: var(--dur-chart); animation-timing-function: var(--ease-spring); }
-.bar-group:nth-child(1) .bar { animation-delay: var(--delay-chart); }
-.bar-group:nth-child(2) .bar { animation-delay: calc(var(--delay-chart) + 1 * var(--stagger-chart)); }
-.bar-group:nth-child(3) .bar { animation-delay: calc(var(--delay-chart) + 2 * var(--stagger-chart)); }
-.bar-group:nth-child(4) .bar { animation-delay: calc(var(--delay-chart) + 3 * var(--stagger-chart)); }
-.bar-group:nth-child(5) .bar { animation-delay: calc(var(--delay-chart) + 4 * var(--stagger-chart)); }
-.bar-group:nth-child(6) .bar { animation-delay: calc(var(--delay-chart) + 5 * var(--stagger-chart)); }
-.bar-group:nth-child(7) .bar { animation-delay: calc(var(--delay-chart) + 6 * var(--stagger-chart)); }
 [data-count-up] { font-variant-numeric: tabular-nums; }
 .motion-dropdown, .dropdown.is-open > .dropdown-menu, .dropdown.show > .dropdown-menu, [role="menu"].is-open { animation: motionDropIn var(--dur-fast) var(--ease-smooth) both; }
 [data-tooltip]::after { transition: opacity var(--dur-fast) var(--ease-smooth), transform var(--dur-fast) var(--ease-smooth); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
-  .motion-enter, .page-body > .motion-enter, .page-body .motion-enter, .modal-overlay .modal-box, #add-table-modal > .card, .motion-drawer-panel { animation: none !important; }
+  .modal-overlay .modal-box, #add-table-modal > .card, .motion-drawer-panel { animation: none !important; }
   .modal-overlay, [data-motion-overlay] { -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); }
   .status-dot.pulse { animation: none !important; }
 }
 
-.page-body.motion-exit { animation: motionExit var(--dur-exit) var(--ease-smooth) both; pointer-events: none; }
-@keyframes motionExit { to { opacity: 0; } }
 
 body.motion-modal-open { overflow: hidden; }
 body.motion-modal-open #app { filter: blur(4px); }
 .motion-closing { opacity: 0; transform: translateY(-8px); transition: opacity var(--dur-base) var(--ease-smooth), transform var(--dur-base) var(--ease-smooth); }
 
-.motion-progress-fill { width: 100%; transform: scaleX(0); transform-origin: left center; transition: transform var(--dur-progress) var(--ease-spring); }
+.motion-progress-fill { width: 100%; transform: scaleX(var(--motion-progress, 0)); transform-origin: left center; }
 .motion-progress-fill.is-ready { transform: scaleX(var(--motion-progress, 0)); }
 
 /* MFA one-time-code entry */

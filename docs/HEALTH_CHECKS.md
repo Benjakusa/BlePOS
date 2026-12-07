@@ -27,6 +27,8 @@ The Laravel scheduler runs `health:heartbeat` and `health:check` each minute.
 
 Run the scheduler continuously with `php artisan schedule:work`, or configure the host cron to call `php artisan schedule:run` every minute. For an asynchronous queue connection, run and supervise `php artisan queue:work`. The heartbeat reports the worker inactive if it stops processing the heartbeat job.
 
+The health queue probe includes the dedicated `etims` queue's pending count and oldest pending age. It reports degraded when either passes `HEALTH_ETIMS_QUEUE_MAX_PENDING` (500) or `HEALTH_ETIMS_QUEUE_MAX_AGE_SECONDS` (300). External probes also include DigiTax endpoint reachability; disable it with `HEALTH_PROBE_DIGITAX=false` when needed. Configure a separate Supervisor pool for the `etims` queue as shown in `DEPLOYMENT.md`.
+
 ## Configuration
 
 The defaults are listed in `.env.example`:

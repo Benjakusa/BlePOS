@@ -17,7 +17,7 @@ php artisan migrate
 php artisan queue:work
 ```
 
-Set `APP_URL` to the public HTTPS address of the application in production so DigiTax can reach the tenant callback URL. Optional `DIGITAX_*` variables control SDK endpoints and timeouts; the default endpoints target DigiTax Kenya. The application database encryption key protects tenant API keys and callback secrets.
+Set `APP_URL` to the public HTTPS address of the application in production so DigiTax can reach the tenant callback URL. Optional `DIGITAX_*` variables control SDK endpoints, timeouts, replay caps, and request pacing; the default endpoints target DigiTax Kenya. `DIGITAX_MAX_PER_MIN=60` is a starting limit only. Confirm the actual quota on the DigiTax account before launch. The application database encryption key protects tenant API keys and callback secrets.
 
 ## KRA certification boundary
 

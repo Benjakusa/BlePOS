@@ -15,6 +15,7 @@ use App\Models\TenantDomain;
 use App\Models\TenantPermission;
 use App\Models\TenantRole;
 use App\Models\User;
+use App\Services\InventoryService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -389,18 +390,25 @@ class HotelTenantSeeder extends Seeder
                 ['category_id' => $cat->id, 'selling_price' => $prod['selling_price'], 'tax_rate' => $prod['tax_rate'], 'tax_type' => $prod['tax_type'], 'is_active' => true],
             );
 
-            // Record initial stock level in Main Shop
-            InventoryStock::updateOrCreate(
-                [
-                    'tenant_id' => $tenant->id,
-                    'shop_id' => $mainShop->id,
-                    'product_id' => $product->id,
-                ],
-                [
-                    'quantity' => $prod['stock'],
-                    'reserved_quantity' => 0,
-                ]
-            );
+            // Seed opening stock through the same ledger-backed service as live inventory.
+            // Do not reset an existing balance when this seeder is run again.
+            $hasOpeningBalance = InventoryStock::withoutGlobalScopes()
+                ->where('tenant_id', $tenant->id)
+                ->where('shop_id', $mainShop->id)
+                ->where('product_id', $product->id)
+                ->exists();
+            if (! $hasOpeningBalance) {
+                app(InventoryService::class)->adjustStock(
+                    product: $product,
+                    shop: $mainShop,
+                    quantityDelta: (string) $prod['stock'],
+                    type: 'adjustment',
+                    reason: 'Hotel demo opening stock',
+                    referenceType: 'SeederOpeningStock',
+                    referenceId: (string) $product->id,
+                    idempotencyKey: 'hotel-seeder-opening-'.$tenant->id.'-'.$mainShop->id.'-'.$product->id,
+                );
+            }
         }
     }
 }

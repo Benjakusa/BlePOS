@@ -182,6 +182,15 @@
                 <i class="bi bi-layers"></i>
                 <span class="nav-label">Stock Levels</span>
             </a>
+            @if(auth()->user()->hasPermission('users.manage'))
+            <a href="{{ route('tenant.audit-issues.index') }}"
+               class="nav-link {{ request()->routeIs('tenant.audit-issues.*') ? 'active' : '' }}"
+               data-tooltip="Audit & Issues"
+               aria-label="Audit & Issues">
+                <i class="bi bi-shield-check"></i>
+                <span class="nav-label">Audit &amp; Issues</span>
+            </a>
+            @endif
             @if(auth()->user()->hasPermission('inventory.adjust'))
             <a href="{{ route('tenant.inventory.adjust') }}"
                class="nav-link {{ request()->routeIs('tenant.inventory.adjust') ? 'active' : '' }}"

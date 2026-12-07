@@ -862,70 +862,13 @@
     'use strict';
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const motionSelector = '.page-title, h1, .page-subtitle, .page-header > *, .stat-card, .chart-card, .form-card, .table-container, .table-wrap, .table-scroll, .card, .panel';
     let modalTrigger = null;
     let openModalNode = null;
-    let countFrame = null;
-
-    function animate(el, index = 0) {
-        if (!(el instanceof Element) || el.dataset.motionDone === '1') return;
-        el.dataset.motionDone = '1';
-        el.style.setProperty('--motion-index', String(Math.min(index, 12)));
-        el.classList.add('motion-enter');
-    }
-
-    function animatePage(root = document) {
-        const main = root.querySelector?.('.page-body') || (root.matches?.('.page-body') ? root : null);
-        if (!main) {
-            const auth = document.querySelector('.auth-page');
-            if (auth) { auth.querySelectorAll('.ath-auth-card, .ath-heading, .ath-subhead').forEach((el, i) => animate(el, i)); return; }
-            document.querySelectorAll('.hero-nav, .hero-body, .feature-grid, .hero-footer').forEach((el, i) => animate(el, i));
-            return;
-        }
-        let i = 0;
-        main.querySelectorAll(motionSelector).forEach(el => {
-            // Animate only outer blocks to avoid nested transforms fighting hover effects.
-            if (el.closest('.page-body') !== main || el.parentElement.closest(motionSelector)) return;
-            animate(el, i++);
-        });
-        main.querySelectorAll('tbody tr').forEach((row, index) => {
-            if (index < 12) animate(row, Math.min(i + index, 12));
-        });
-    }
 
     function tokenMs(name) {
         const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
         if (!value) return 0;
         return value.endsWith('ms') ? parseFloat(value) : parseFloat(value) * 1000;
-    }
-
-    function countUp(el) {
-        if (el.children.length && !el.hasAttribute('data-count-up')) return;
-        const original = el.textContent.trim();
-        const match = original.match(/^([^\d-]*)(-?[\d,.]+)(.*)$/);
-        if (original.includes('/') || (!el.hasAttribute('data-count-up') && !match)) return;
-        const target = el.hasAttribute('data-count-up') ? Number(el.getAttribute('data-count-up')) : Number(match[2].replace(/,/g, ''));
-        if (!Number.isFinite(target)) return;
-        const prefix = match?.[1] || '';
-        const suffix = match?.[3] || '';
-        const decimals = (match?.[2].match(/\.(\d+)/)?.[1] || '').length;
-        const startValue = 0;
-        if (reducedMotion.matches) {
-            const formatted = decimals ? target.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) : Math.round(target).toLocaleString();
-            el.textContent = prefix + formatted + suffix;
-            return;
-        }
-        window.setTimeout(() => {
-            const start = performance.now();
-            const step = now => {
-                const t = Math.min(1, (now - start) / tokenMs('--dur-count'));
-                const value = startValue + (target - startValue) * (1 - Math.pow(1 - t, 3));
-                const formatted = decimals ? value.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) : Math.round(value).toLocaleString();
-                el.textContent = prefix + formatted + suffix;
-                if (t < 1) countFrame = requestAnimationFrame(step);
-            };
-            requestAnimationFrame(step);
-        }, reducedMotion.matches ? 0 : tokenMs('--dur-base'));
     }
 
     function modalDuration(el) {
@@ -1012,7 +955,7 @@
         return new Promise(resolve => { modal._motionResolve = resolve; openModal(modal); });
     }
 
-    window.BleMotion = { openModal, closeModal, animatePage, confirm, duration: tokenMs };
+    window.BleMotion = { openModal, closeModal, confirm, duration: tokenMs };
 
     function initOtpForm(form) {
         if (form.dataset.otpInitialized === '1') return;
@@ -1103,14 +1046,12 @@
     }
 
     function init() {
-        animatePage();
         initActivityPeriodFilter();
         document.querySelectorAll('[data-otp-form]').forEach(initOtpForm);
-        document.querySelectorAll('[data-count-up], .stat-value').forEach(countUp);
         document.querySelectorAll('[data-progress]').forEach(el => {
             const progress = Math.max(0, Math.min(100, Number(el.dataset.progress) || 0)) / 100;
             el.style.setProperty('--motion-progress', String(progress));
-            requestAnimationFrame(() => el.classList.add('is-ready'));
+            el.classList.add('is-ready');
         });
         document.querySelectorAll('.modal-overlay').forEach(modal => {
             const panel = modal.querySelector('[role="dialog"]') || modal.firstElementChild;
@@ -1158,39 +1099,20 @@
                 return;
             }
             if (openModalNode && event.target === openModalNode) closeModal(openModalNode);
-            const link = event.target.closest?.('a[href]');
-            if (link && !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && link.target !== '_blank') {
-                const url = new URL(link.href, location.href);
-                const main = document.querySelector('.page-body');
-                if (main && url.origin === location.origin && url.pathname !== location.pathname) {
-                    main.classList.add('motion-exit');
-                    event.preventDefault();
-                    setTimeout(() => { location.href = link.href; }, tokenMs('--dur-exit'));
-                }
-            }
         });
 
-        // Dynamic content gets a short entrance when it arrives; cap row stagger at twelve.
-        let newRows = 0;
+        // Keep dynamically inserted forms working without animating new page content.
         const observer = new MutationObserver(mutations => {
             for (const mutation of mutations) {
-                if (mutation.type === 'attributes' && mutation.target.matches?.('[data-count-up]')) {
-                    countUp(mutation.target);
-                }
                 mutation.addedNodes.forEach(node => {
                     if (!(node instanceof Element) || node.matches('.modal-overlay, [data-motion-overlay]')) return;
                     initActivityPeriodFilter(node.parentElement || document);
                     if (node.matches('[data-otp-form]')) initOtpForm(node);
                     node.querySelectorAll?.('[data-otp-form]').forEach(initOtpForm);
-                    if (node.matches('[data-count-up]')) countUp(node);
-                    if (node.matches(motionSelector)) animate(node, newRows++);
-                    node.querySelectorAll?.(motionSelector).forEach(el => animate(el, newRows++));
-                    if (node.matches('tbody tr')) { if (newRows < 12) animate(node, newRows++); }
-                    node.querySelectorAll?.('tbody tr').forEach(row => { if (newRows < 12) animate(row, newRows++); });
                 });
             }
         });
-        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-count-up'] });
+        observer.observe(document.body, { childList: true, subtree: true });
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });

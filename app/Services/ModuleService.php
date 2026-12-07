@@ -31,6 +31,21 @@ class ModuleService
      */
     public function isModuleAccessible(Tenant $tenant, string $moduleSlug): bool
     {
+        if ($moduleSlug === 'mod-inventory' && data_get($tenant->settings, 'modules.inventory_enabled') === false) {
+            return false;
+        }
+
+        return $this->isModuleAvailableByConfiguration($tenant, $moduleSlug);
+    }
+
+    /** Check module availability without applying the tenant's inventory visibility switch. */
+    public function isInventoryModuleAvailable(Tenant $tenant): bool
+    {
+        return $this->isModuleAvailableByConfiguration($tenant, 'mod-inventory');
+    }
+
+    private function isModuleAvailableByConfiguration(Tenant $tenant, string $moduleSlug): bool
+    {
         // Specialized service verticals must not show generic retail products, inventory, or shifts
         if (in_array($moduleSlug, ['mod-products', 'mod-inventory', 'mod-shifts'], true)
             && in_array($tenant->industry, ['gym-fitness', 'gym', 'car-hire-fleet', 'fleet', 'parcel-delivery', 'courier'], true)) {
@@ -327,5 +342,21 @@ class ModuleService
         }
 
         return $enabled;
+    }
+
+    /** Enable the modules selected during onboarding, including all core modules and prerequisites. */
+    public function applyModuleSelection(Tenant $tenant, array $moduleSlugs): array
+    {
+        $selected = $this->resolveAllDependencies(array_values(array_unique($moduleSlugs)));
+        foreach ($selected as $slug) {
+            $module = Module::query()->where('slug', $slug)->first();
+            if (! $module) {
+                continue;
+            }
+
+            $this->enableModule($tenant, $module, 'Selected during tenant onboarding');
+        }
+
+        return $selected;
     }
 }

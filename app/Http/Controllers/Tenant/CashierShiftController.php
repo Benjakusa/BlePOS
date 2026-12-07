@@ -7,9 +7,11 @@ use App\Models\CashierShift;
 use App\Models\Register;
 use App\Models\Shop;
 use App\Services\ShopContext;
+use App\Services\TenantAuditIssueService;
 use App\Services\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -171,7 +173,7 @@ class CashierShiftController extends Controller
             ->with('success', 'Cash '.strtoupper($validated['type']).' of KES '.$amountStr.' recorded.');
     }
 
-    public function close(Request $request, CashierShift $shift): RedirectResponse
+    public function close(Request $request, CashierShift $shift, TenantAuditIssueService $auditIssues): RedirectResponse
     {
         $tenant = TenantContext::getTenant();
         abort_if($tenant === null, 403, 'Tenant context not established.');
@@ -187,17 +189,24 @@ class CashierShiftController extends Controller
         $expectedCashStr = $shift->calculateExpectedCash();
         $varianceStr = bcsub($actualCashStr, $expectedCashStr, 2);
 
-        $shift->actual_cash = $actualCashStr;
-        $shift->expected_cash = $expectedCashStr;
-        $shift->variance = $varianceStr;
-        $shift->status = 'closed';
-        $shift->closed_at = now();
+        DB::transaction(function () use ($request, $shift, $validated, $actualCashStr, $expectedCashStr, $varianceStr, $auditIssues): void {
+            $closedAt = now();
+            $shift->actual_cash = $actualCashStr;
+            $shift->expected_cash = $expectedCashStr;
+            $shift->variance = $varianceStr;
+            $shift->status = 'closed';
+            $shift->closed_at = $closedAt;
 
-        if (! empty($validated['closing_notes'])) {
-            $shift->closing_notes = trim(($shift->closing_notes ? $shift->closing_notes."\n" : '').'Closing Notes: '.$validated['closing_notes']);
-        }
+            if (! empty($validated['closing_notes'])) {
+                $shift->closing_notes = trim(($shift->closing_notes ? $shift->closing_notes."\n" : '').'Closing Notes: '.$validated['closing_notes']);
+            }
 
-        $shift->save();
+            $shift->save();
+
+            if (bccomp($varianceStr, '0.00', 2) !== 0) {
+                $auditIssues->reportCashShiftVariance($shift, (int) $request->user()->id);
+            }
+        });
 
         return redirect()->route('tenant.shifts.show', $shift)
             ->with('success', "Shift {$shift->shift_number} closed with variance of KES {$varianceStr}.");

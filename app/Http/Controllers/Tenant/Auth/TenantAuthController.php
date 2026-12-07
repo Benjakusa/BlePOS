@@ -77,6 +77,10 @@ class TenantAuthController extends Controller
             $request->session()->put('active_shop_id', $primaryShop->id);
         }
 
+        if ($user->must_reset_password) {
+            return redirect()->route('tenant.password.change');
+        }
+
         return redirect()->intended(route('tenant.dashboard'));
     }
 

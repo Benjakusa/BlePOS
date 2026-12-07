@@ -113,7 +113,7 @@ class TenantActivityController extends Controller
     public function exportEmployee(Request $request, User $employee, string $format): Response
     {
         $report = $this->employeeReport($request, $employee, false);
-        $filename = 'employee-'.$employee->id.'-'.$report['from'].'-to-'.$report['to'];
+        $filename = 'employee-'.$employee->id.'-'.$report['aspect'].'-'.$report['from'].'-to-'.$report['to'];
 
         if ($format === 'csv') {
             return response()->streamDownload(function () use ($report): void {
@@ -121,38 +121,52 @@ class TenantActivityController extends Controller
                 fwrite($output, "\xEF\xBB\xBF");
                 fputcsv($output, ['Record type', 'Date and time', 'Reference', 'Status or action', 'Shop', 'Gross sales (KES)', 'Discount (KES)', 'Tax (KES)', 'Paid (KES)', 'Outstanding (KES)', 'Payment method', 'Details']);
                 $summary = $report['summary'];
+                $show = fn (string $aspect): bool => $report['aspect'] === 'overview' || $report['aspect'] === $aspect;
                 fputcsv($output, $this->safeCsvRow(['Employee', '', $report['employee']->name, '', '', '', '', '', '', '', '', $report['employee']->email.' | '.$report['from'].' to '.$report['to']]));
-                fputcsv($output, ['Summary', '', 'Completed sales', $summary['completed_count'], '', $summary['gross_sales'], $summary['discounts'], $summary['tax'], $summary['collected'], $summary['outstanding'], '', '']);
-                fputcsv($output, ['Summary', '', 'Voided sales', $summary['voided_count'], '', $summary['voided_total'], '', '', '', '', '', '']);
-                fputcsv($output, ['Summary', '', 'Cashier shifts', $summary['shift_count'], '', '', '', '', '', '', '', 'Net recorded variance: '.$summary['shift_variance']]);
-                foreach ($report['paymentMix'] as $payment) {
-                    fputcsv($output, ['Payment summary', '', '', $payment->payment_count, '', '', '', '', $payment->amount, '', $payment->payment_method, '']);
+                if ($show('sales')) {
+                    fputcsv($output, ['Summary', '', 'Completed sales', $summary['completed_count'], '', $summary['gross_sales'], $summary['discounts'], $summary['tax'], $summary['collected'], $summary['outstanding'], '', '']);
+                    fputcsv($output, ['Summary', '', 'Voided sales', $summary['voided_count'], '', $summary['voided_total'], '', '', '', '', '', '']);
                 }
-                foreach ($report['topProducts'] as $product) {
-                    fputcsv($output, $this->safeCsvRow(['Product summary', '', $product->product_name, '', '', $product->sales_total, '', '', '', '', '', 'Quantity '.$product->quantity]));
+                if ($show('shifts')) {
+                    fputcsv($output, ['Summary', '', 'Cashier shifts', $summary['shift_count'], '', '', '', '', '', '', '', 'Net recorded variance: '.$summary['shift_variance']]);
                 }
-
-                foreach ($report['sales'] as $sale) {
-                    fputcsv($output, $this->safeCsvRow([
-                        'Sale', $sale->created_at?->format('Y-m-d H:i:s'), $sale->sale_number, $sale->status,
-                        $sale->shop?->name, $sale->grand_total, $sale->discount_total, $sale->tax_total,
-                        $sale->paid_total, max(0, (float) $sale->grand_total - (float) $sale->paid_total),
-                        $sale->payments->pluck('payment_method')->unique()->join(', '), $sale->notes,
-                    ]));
+                if ($show('payments')) {
+                    foreach ($report['paymentMix'] as $payment) {
+                        fputcsv($output, ['Payment summary', '', '', $payment->payment_count, '', '', '', '', $payment->amount, '', $payment->payment_method, '']);
+                    }
                 }
-                foreach ($report['shifts'] as $shift) {
-                    fputcsv($output, $this->safeCsvRow([
-                        'Cashier shift', $shift->opened_at?->format('Y-m-d H:i:s'), $shift->id, $shift->status,
-                        $shift->shop?->name, '', '', '', '', '', '',
-                        'Opening float '.$shift->opening_float.'; cash sales '.$shift->cash_sales.'; M-Pesa '.$shift->mpesa_sales.'; card '.$shift->card_sales.'; variance '.($shift->variance ?? 'not closed'),
-                    ]));
+                if ($show('products')) {
+                    foreach ($report['topProducts'] as $product) {
+                        fputcsv($output, $this->safeCsvRow(['Product summary', '', $product->product_name, '', '', $product->sales_total, '', '', '', '', '', 'Quantity '.$product->quantity]));
+                    }
                 }
-                foreach ($report['activityRows'] as $entry) {
-                    fputcsv($output, $this->safeCsvRow([
-                        'Activity', $entry->occurred_at?->format('Y-m-d H:i:s'), $entry->subject_id,
-                        $entry->action, $entry->shop?->name, '', '', '', '', '', '',
-                        $entry->subject_label ?? ($entry->route_name ?? ''),
-                    ]));
+                if ($show('sales')) {
+                    foreach ($report['sales'] as $sale) {
+                        fputcsv($output, $this->safeCsvRow([
+                            'Sale', $sale->created_at?->format('Y-m-d H:i:s'), $sale->sale_number, $sale->status,
+                            $sale->shop?->name, $sale->grand_total, $sale->discount_total, $sale->tax_total,
+                            $sale->paid_total, max(0, (float) $sale->grand_total - (float) $sale->paid_total),
+                            $sale->payments->pluck('payment_method')->unique()->join(', '), $sale->notes,
+                        ]));
+                    }
+                }
+                if ($show('shifts')) {
+                    foreach ($report['shifts'] as $shift) {
+                        fputcsv($output, $this->safeCsvRow([
+                            'Cashier shift', $shift->opened_at?->format('Y-m-d H:i:s'), $shift->id, $shift->status,
+                            $shift->shop?->name, '', '', '', '', '', '',
+                            'Opening float '.$shift->opening_float.'; cash sales '.$shift->cash_sales.'; M-Pesa '.$shift->mpesa_sales.'; card '.$shift->card_sales.'; variance '.($shift->variance ?? 'not closed'),
+                        ]));
+                    }
+                }
+                if ($show('activity')) {
+                    foreach ($report['activityRows'] as $entry) {
+                        fputcsv($output, $this->safeCsvRow([
+                            'Activity', $entry->occurred_at?->format('Y-m-d H:i:s'), $entry->subject_id,
+                            $entry->action, $entry->shop?->name, '', '', '', '', '', '',
+                            $entry->subject_label ?? ($entry->route_name ?? ''),
+                        ]));
+                    }
                 }
                 fclose($output);
             }, $filename.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
@@ -176,7 +190,9 @@ class TenantActivityController extends Controller
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d'],
             'shop_id' => ['nullable', 'integer'],
+            'aspect' => ['nullable', 'in:overview,activity,sales,shifts,payments,products'],
         ]);
+        $aspect = $filters['aspect'] ?? 'overview';
         $from = $filters['from'] ?? now()->startOfMonth()->toDateString();
         $to = $filters['to'] ?? now()->toDateString();
         $start = CarbonImmutable::createFromFormat('Y-m-d', $from)->startOfDay();
@@ -269,6 +285,7 @@ class TenantActivityController extends Controller
             'employee' => $employee->loadMissing('roles:id,name'),
             'from' => $from,
             'to' => $to,
+            'aspect' => $aspect,
             'shops' => $shops,
             'selectedShopId' => $filters['shop_id'] ?? '',
             'summary' => $summary,
@@ -300,34 +317,37 @@ class TenantActivityController extends Controller
     {
         $employee = $report['employee'];
         $summary = $report['summary'];
+        $show = fn (string $aspect): bool => $report['aspect'] === 'overview' || $report['aspect'] === $aspect;
         $lines = [
-            'EMPLOYEE PERFORMANCE REPORT',
+            'EMPLOYEE STAFF ANALYSIS REPORT',
             'Business: '.$report['tenant']->name,
             'Employee: '.$employee->name.' | '.$employee->email,
             'Roles: '.$employee->roles->pluck('name')->join(', '),
             'Period: '.$report['from'].' to '.$report['to'],
-            '',
-            'FINANCIAL SUMMARY (KES)',
-            'Completed sales: '.$summary['completed_count'].' | Gross: '.number_format($summary['gross_sales'], 2),
-            'Collected: '.number_format($summary['collected'], 2).' | Outstanding: '.number_format($summary['outstanding'], 2),
-            'Discounts: '.number_format($summary['discounts'], 2).' | Tax: '.number_format($summary['tax'], 2),
-            'Voided sales: '.$summary['voided_count'].' | Voided value: '.number_format($summary['voided_total'], 2),
-            'Shifts: '.$summary['shift_count'].' | Recorded cash variance: '.number_format($summary['shift_variance'], 2),
-            '', 'PAYMENTS BY METHOD',
         ];
-        foreach ($report['paymentMix'] as $payment) $lines[] = $payment->payment_method.': KES '.number_format((float) $payment->amount, 2).' ('.$payment->payment_count.' payments)';
-        $lines[] = '';
-        $lines[] = 'TOP PRODUCTS';
-        foreach ($report['topProducts'] as $product) $lines[] = $product->product_name.' | Qty '.number_format((float) $product->quantity, 2).' | KES '.number_format((float) $product->sales_total, 2);
-        $lines[] = '';
-        $lines[] = 'SALES';
-        foreach ($report['sales'] as $sale) $lines[] = $sale->created_at?->format('Y-m-d H:i').' | '.$sale->sale_number.' | '.$sale->status.' | KES '.number_format((float) $sale->grand_total, 2).' | Paid '.number_format((float) $sale->paid_total, 2);
-        $lines[] = '';
-        $lines[] = 'CASHIER SHIFTS';
-        foreach ($report['shifts'] as $shift) $lines[] = $shift->opened_at?->format('Y-m-d H:i').' | '.$shift->shop?->name.' | '.$shift->status.' | cash '.number_format((float) $shift->cash_sales, 2).' | variance '.($shift->variance === null ? 'open' : number_format((float) $shift->variance, 2));
-        $lines[] = '';
-        $lines[] = 'RECORDED ACTIVITY';
-        foreach ($report['activityRows'] as $entry) $lines[] = $entry->occurred_at?->format('Y-m-d H:i').' | '.$entry->action.' | '.$entry->subject_label;
+        if ($show('sales')) {
+            array_push($lines, '', 'SALES SUMMARY (KES)', 'Completed sales: '.$summary['completed_count'].' | Gross: '.number_format($summary['gross_sales'], 2), 'Collected: '.number_format($summary['collected'], 2).' | Outstanding: '.number_format($summary['outstanding'], 2), 'Discounts: '.number_format($summary['discounts'], 2).' | Tax: '.number_format($summary['tax'], 2), 'Voided sales: '.$summary['voided_count'].' | Voided value: '.number_format($summary['voided_total'], 2), '', 'SALES');
+            foreach ($report['sales'] as $sale) $lines[] = $sale->created_at?->format('Y-m-d H:i').' | '.$sale->sale_number.' | '.$sale->status.' | KES '.number_format((float) $sale->grand_total, 2).' | Paid '.number_format((float) $sale->paid_total, 2);
+        }
+        if ($show('payments')) {
+            $lines[] = '';
+            $lines[] = 'PAYMENTS BY METHOD';
+            foreach ($report['paymentMix'] as $payment) $lines[] = $payment->payment_method.': KES '.number_format((float) $payment->amount, 2).' ('.$payment->payment_count.' payments)';
+        }
+        if ($show('products')) {
+            $lines[] = '';
+            $lines[] = 'TOP PRODUCTS';
+            foreach ($report['topProducts'] as $product) $lines[] = $product->product_name.' | Qty '.number_format((float) $product->quantity, 2).' | KES '.number_format((float) $product->sales_total, 2);
+        }
+        if ($show('shifts')) {
+            array_push($lines, '', 'CASHIER SHIFTS', 'Shift count: '.$summary['shift_count'].' | Recorded cash variance: '.number_format($summary['shift_variance'], 2));
+            foreach ($report['shifts'] as $shift) $lines[] = $shift->opened_at?->format('Y-m-d H:i').' | '.$shift->shop?->name.' | '.$shift->status.' | cash '.number_format((float) $shift->cash_sales, 2).' | variance '.($shift->variance === null ? 'open' : number_format((float) $shift->variance, 2));
+        }
+        if ($show('activity')) {
+            $lines[] = '';
+            $lines[] = 'RECORDED ACTIVITY';
+            foreach ($report['activityRows'] as $entry) $lines[] = $entry->occurred_at?->format('Y-m-d H:i').' | '.$entry->action.' | '.$entry->subject_label;
+        }
 
         return $lines;
     }

@@ -6,7 +6,6 @@ use App\Models\MpesaCredential;
 use App\Models\MpesaTransaction;
 use App\Models\PlatformPayment;
 use App\Models\PlatformUser;
-use App\Models\PosHeldOrder;
 use App\Models\Sale;
 use App\Models\UnmatchedMpesaCallback;
 use App\Models\User;
@@ -17,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Carbon;
 
 class MpesaCallbackController extends Controller
 {
@@ -74,36 +74,18 @@ class MpesaCallbackController extends Controller
             return $this->storeUnmatched($request, $credential, 'tenant_scope_mismatch', (string) $resultCode);
         }
 
-        if (in_array($transaction->status, ['confirmed', 'refund_required'], true)) {
+        if (in_array($transaction->status, [MpesaTransaction::STATUS_CONFIRMED, MpesaTransaction::STATUS_REFUND_REQUIRED], true)) {
             return response()->json(['ResultCode' => 0, 'ResultDesc' => 'Duplicate callback acknowledged.']);
         }
-        if (! in_array($transaction->status, ['pending', 'timed_out'], true)) {
+        if (! in_array($transaction->status, MpesaTransaction::CALLBACK_SETTLEABLE_STATUSES, true)) {
             return response()->json(['ResultCode' => 1, 'ResultDesc' => 'Transaction is not pending.'], 409);
         }
 
         if ((string) $resultCode !== '0') {
-            DB::transaction(function () use ($transaction, $resultCode, $sales): void {
-                $locked = MpesaTransaction::query()->lockForUpdate()->findOrFail($transaction->id);
-                if (! in_array($locked->status, ['pending', 'timed_out'], true)) {
-                    return;
-                }
-                $locked->forceFill(['status' => 'failed', 'result_code' => (string) $resultCode])->save();
-                $otherAttemptPending = $locked->sale_id !== null && MpesaTransaction::query()
-                    ->where('sale_id', $locked->sale_id)
-                    ->where('id', '!=', $locked->id)
-                    ->whereIn('status', ['pending', 'timed_out'])
-                    ->exists();
-                if ($locked->sale_id && ! $otherAttemptPending) {
-                    $sale = Sale::withoutGlobalScopes()->find($locked->sale_id);
-                    if ($sale) {
-                        $sales->releasePendingMpesaStock($sale);
-                        PosHeldOrder::withoutGlobalScopes()
-                            ->where('tenant_id', $locked->tenant_id)
-                            ->where('pending_sale_id', $sale->id)
-                            ->update(['status' => 'held', 'pending_sale_id' => null]);
-                    }
-                }
-            });
+            $callbackDescription = isset($callback['ResultDesc']) && is_scalar($callback['ResultDesc'])
+                ? (string) $callback['ResultDesc']
+                : null;
+            $sales->markMpesaAttemptFailed($transaction->id, (string) $resultCode, $callbackDescription);
 
             return response()->json(['ResultCode' => 0, 'ResultDesc' => 'Failed payment recorded.']);
         }
@@ -112,7 +94,10 @@ class MpesaCallbackController extends Controller
             ->filter(fn ($item) => is_array($item) && isset($item['Name']))
             ->mapWithKeys(fn ($item) => [(string) $item['Name'] => $item['Value'] ?? null]);
         $amount = $metadata->get('Amount');
-        $receipt = $metadata->get('MpesaReceiptNumber');
+        // STK callbacks use MpesaReceiptNumber and TransactionDate. TransID/TransTime
+        // are accepted only as legacy aliases from normalized callback sources.
+        $receipt = $metadata->get('MpesaReceiptNumber', $metadata->get('TransID'));
+        $transactionAt = $this->parseProviderTransactionAt($metadata->get('TransactionDate', $metadata->get('TransTime')));
         $receivedCheckoutId = $metadata->get('CheckoutRequestID', $checkoutId);
         $receivedMerchantId = $metadata->get('MerchantRequestID', $merchantId);
 
@@ -134,20 +119,69 @@ class MpesaCallbackController extends Controller
             return $this->storeUnmatched($request, $credential, 'amount_mismatch', (string) $resultCode);
         }
 
-        try {
-            DB::transaction(function () use ($transaction, $credential, $receipt, $resultCode, $billing, $sales): void {
+        if ($transaction->status === MpesaTransaction::STATUS_FAILED) {
+            $latePaymentState = DB::transaction(function () use ($transaction, $credential, $receipt, $resultCode, $callback, $transactionAt): string {
                 $locked = MpesaTransaction::query()->lockForUpdate()->findOrFail($transaction->id);
-                if ($locked->status === 'confirmed') {
+                if ($locked->status === MpesaTransaction::STATUS_CONFIRMED) {
+                    return 'confirmed';
+                }
+                if ($locked->status === MpesaTransaction::STATUS_REFUND_REQUIRED) {
+                    return 'refund_required';
+                }
+                if ($locked->status !== MpesaTransaction::STATUS_FAILED
+                    || (int) $locked->mpesa_credential_id !== (int) $credential->id) {
+                    return 'ineligible';
+                }
+
+                $locked->forceFill([
+                    'status' => MpesaTransaction::STATUS_REFUND_REQUIRED,
+                    'provider_receipt' => $receipt,
+                    'result_code' => (string) $resultCode,
+                    'result_description' => isset($callback['ResultDesc']) && is_scalar($callback['ResultDesc'])
+                        ? substr((string) $callback['ResultDesc'], 0, 5000)
+                        : 'A receipt arrived after Daraja reconciliation had marked this attempt failed.',
+                    'provider_transaction_at' => $transactionAt,
+                    'confirmed_at' => now(),
+                ])->save();
+
+                return 'new_refund_required';
+            });
+
+            if ($latePaymentState === 'confirmed' || $latePaymentState === 'refund_required') {
+                return response()->json(['ResultCode' => 0, 'ResultDesc' => 'Duplicate callback acknowledged.']);
+            }
+            if ($latePaymentState === 'new_refund_required') {
+                $this->notifyRefundRequired(
+                    $transaction->fresh(),
+                    $transaction->sale_id ? Sale::withoutGlobalScopes()->find($transaction->sale_id) : null,
+                    $receipt,
+                );
+
+                return response()->json(['ResultCode' => 0, 'ResultDesc' => 'Payment arrived after reconciliation failure; refund review is required.']);
+            }
+
+            return response()->json(['ResultCode' => 1, 'ResultDesc' => 'Transaction is no longer eligible for settlement.'], 409);
+        }
+
+        try {
+            DB::transaction(function () use ($transaction, $credential, $receipt, $resultCode, $callback, $transactionAt, $billing, $sales): void {
+                $locked = MpesaTransaction::query()->lockForUpdate()->findOrFail($transaction->id);
+                if ($locked->status === MpesaTransaction::STATUS_CONFIRMED) {
                     return;
                 }
-                if (! in_array($locked->status, ['pending', 'timed_out'], true) || (int) $locked->mpesa_credential_id !== (int) $credential->id) {
+                if (! in_array($locked->status, MpesaTransaction::CALLBACK_SETTLEABLE_STATUSES, true)
+                    || (int) $locked->mpesa_credential_id !== (int) $credential->id) {
                     throw new \DomainException('M-Pesa transaction is no longer eligible for confirmation.');
                 }
 
                 $locked->forceFill([
-                    'status' => 'confirmed',
+                    'status' => MpesaTransaction::STATUS_CONFIRMED,
                     'provider_receipt' => $receipt,
                     'result_code' => (string) $resultCode,
+                    'result_description' => isset($callback['ResultDesc']) && is_scalar($callback['ResultDesc'])
+                        ? substr((string) $callback['ResultDesc'], 0, 5000)
+                        : null,
+                    'provider_transaction_at' => $transactionAt,
                     'confirmed_at' => now(),
                 ])->save();
 
@@ -169,29 +203,31 @@ class MpesaCallbackController extends Controller
 
             try {
                 $sale = $transaction->sale_id ? Sale::withoutGlobalScopes()->find($transaction->sale_id) : null;
-                $flagged = DB::transaction(function () use ($transaction, $receipt, $sales, $sale): string {
+                $flagged = DB::transaction(function () use ($transaction, $receipt, $transactionAt, $sales, $sale): string {
                     $locked = MpesaTransaction::query()->lockForUpdate()->findOrFail($transaction->id);
-                    if ($locked->status === 'confirmed') {
+                    if ($locked->status === MpesaTransaction::STATUS_CONFIRMED) {
                         return 'confirmed';
                     }
-                    if ($locked->status === 'refund_required') {
+                    if ($locked->status === MpesaTransaction::STATUS_REFUND_REQUIRED) {
                         return 'refund_required';
                     }
-                    if (! in_array($locked->status, ['pending', 'timed_out'], true)) {
+                    if (! in_array($locked->status, MpesaTransaction::CALLBACK_SETTLEABLE_STATUSES, true)) {
                         throw new \DomainException('Paid callback cannot be assigned to refund review from the current transaction state.');
                     }
                     $otherAttemptPending = $sale !== null && MpesaTransaction::query()
                         ->where('sale_id', $sale->id)
                         ->where('id', '!=', $locked->id)
-                        ->where('status', 'pending')
+                        ->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)
                         ->exists();
                     if ($sale && $sale->status === 'pending_payment' && ! $otherAttemptPending) {
                         $sales->releasePendingMpesaStock($sale);
                     }
                     $locked->forceFill([
-                        'status' => 'refund_required',
+                        'status' => MpesaTransaction::STATUS_REFUND_REQUIRED,
                         'provider_receipt' => $receipt,
                         'result_code' => 'settlement_failed',
+                        'result_description' => 'Callback confirmed payment, but POS settlement failed.',
+                        'provider_transaction_at' => $transactionAt,
                     ])->save();
 
                     return 'refund_required';
@@ -250,6 +286,24 @@ class MpesaCallbackController extends Controller
                 'url' => route('platform.mpesa.refunds.index'),
                 'kind' => 'payment',
             ])));
+    }
+
+    private function parseProviderTransactionAt(mixed $value): ?Carbon
+    {
+        if (! is_scalar($value)) {
+            return null;
+        }
+
+        $value = (string) $value;
+        if (! preg_match('/^\d{14}$/', $value)) {
+            return null;
+        }
+
+        try {
+            return Carbon::createFromFormat('!YmdHis', $value) ?: null;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /** @param list<string> $allowedIps */

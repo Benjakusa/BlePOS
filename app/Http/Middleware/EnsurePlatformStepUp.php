@@ -29,6 +29,23 @@ class EnsurePlatformStepUp
                 : route('platform.dashboard');
 
             $request->session()->put('url.intended', $returnUrl);
+
+            // Continue sensitive tenant create/edit submissions after step-up.
+            if ($request->routeIs('platform.tenants.store', 'platform.tenants.update')) {
+                $tenantParameter = $request->route('tenant');
+                $request->session()->put('platform_step_up_pending_tenant_action', [
+                    'route' => $request->route()->getName(),
+                    'method' => $request->method(),
+                    'tenant_id' => is_object($tenantParameter) && method_exists($tenantParameter, 'getKey')
+                        ? $tenantParameter->getKey()
+                        : $tenantParameter,
+                    'input' => $request->except(['_token', '_method']),
+                ]);
+                $request->session()->put('url.intended', route('platform.step-up'));
+
+                return redirect()->route('platform.step-up');
+            }
+
             $request->session()->put(
                 'platform_step_up_old_input',
                 $request->except(['_token', '_method', 'password', 'code', 'consumer_secret', 'passkey', 'security_credential']),

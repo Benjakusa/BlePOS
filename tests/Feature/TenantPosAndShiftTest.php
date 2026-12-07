@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\CashierShift;
+use App\Models\TenantAuditIssue;
 use App\Models\CatalogItem;
 use App\Models\InventoryStock;
 use App\Models\Product;
@@ -13,9 +14,12 @@ use App\Models\Tenant;
 use App\Models\TenantPermission;
 use App\Models\TenantRole;
 use App\Models\User;
+use App\Notifications\WorkspaceAlert;
 use App\Services\ShopContext;
 use App\Services\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class TenantPosAndShiftTest extends TestCase
@@ -131,6 +135,80 @@ class TenantPosAndShiftTest extends TestCase
         $this->assertEquals('closed', $shift->status);
         $this->assertEquals('3050.00', $shift->actual_cash);
         $this->assertEquals('50.00', $shift->variance);
+        $this->assertDatabaseHas('tenant_audit_issues', [
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'rule_key' => 'cash.shift_variance',
+            'subject_id' => (string) $shift->id,
+            'status' => 'open',
+        ]);
+    }
+
+    public function test_cash_shortage_creates_admin_only_actionable_audit_finding_without_adjusting_cash(): void
+    {
+        Notification::fake();
+        $tenant = Tenant::factory()->create();
+        TenantContext::setTenant($tenant);
+        $shop = Shop::factory()->create(['tenant_id' => $tenant->id]);
+        $register = Register::create(['tenant_id' => $tenant->id, 'shop_id' => $shop->id, 'name' => 'Cash Review Till', 'code' => 'CRT-1']);
+        $cashier = $this->createCashierUser($tenant, $shop);
+        $adminRole = TenantRole::create(['tenant_id' => $tenant->id, 'name' => 'Tenant Administrator', 'slug' => 'audit-admin']);
+        $adminPermission = TenantPermission::firstOrCreate(['name' => 'users.manage'], ['group' => 'administration', 'description' => 'Manage tenant users']);
+        $shiftPermission = TenantPermission::firstOrCreate(['name' => 'shifts.view'], ['group' => 'cash management', 'description' => 'View cashier shifts']);
+        $adminRole->permissions()->attach([$adminPermission->id, $shiftPermission->id]);
+        $admin = User::factory()->forTenant($tenant)->create();
+        $admin->roles()->attach($adminRole->id);
+        $admin->shops()->attach($shop->id, ['is_primary' => true]);
+        $shift = CashierShift::create([
+            'tenant_id' => $tenant->id, 'shop_id' => $shop->id, 'register_id' => $register->id,
+            'user_id' => $cashier->id, 'shift_number' => 'SH-SHORT-01', 'status' => 'open',
+            'opening_float' => '1000.00', 'expected_cash' => '1000.00', 'opened_at' => now(),
+        ]);
+
+        $this->actingAs($cashier)->post(route('tenant.shifts.close', $shift), [
+            'actual_cash' => '950.00', 'closing_notes' => 'Short by fifty; count reviewed.',
+        ])->assertRedirect(route('tenant.shifts.show', $shift));
+
+        $issue = TenantAuditIssue::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('rule_key', 'cash.shift_variance')->firstOrFail();
+        $this->assertSame('cash', $issue->module);
+        $this->assertSame('high', $issue->severity);
+        $this->assertSame((string) $shift->id, $issue->subject_id);
+        $this->assertSame('-50.00', $issue->evidence['variance']);
+        $this->assertSame('950.00', (string) $shift->fresh()->actual_cash);
+        $this->assertSame('-50.00', (string) $shift->fresh()->variance);
+
+        Notification::assertSentTo($admin, WorkspaceAlert::class);
+        Notification::assertNotSentTo($cashier, WorkspaceAlert::class);
+        $this->actingAs($admin)->withSession(['active_shop_id' => $shop->id])
+            ->get(route('tenant.audit-issues.show', $issue))
+            ->assertOk()->assertSee('id="resolution"', false)
+            ->assertSee('Shift SH-SHORT-01')
+            ->assertSee('Expected cash')->assertSee('KES 950.00')->assertSee('Closing Notes: Short by fifty; count reviewed.')
+            ->assertSee('Open Z report')->assertSee('Start cash review')->assertSee('does not create a journal entry');
+    }
+
+    public function test_cash_shift_audit_reconciler_backfills_existing_variances_without_reopening_resolved_findings(): void
+    {
+        Notification::fake();
+        $tenant = Tenant::factory()->create();
+        TenantContext::setTenant($tenant);
+        $shop = Shop::factory()->create(['tenant_id' => $tenant->id]);
+        $register = Register::create(['tenant_id' => $tenant->id, 'shop_id' => $shop->id, 'name' => 'Legacy Till', 'code' => 'LEG-1']);
+        $cashier = $this->createCashierUser($tenant, $shop);
+        $shift = CashierShift::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->id, 'shop_id' => $shop->id, 'register_id' => $register->id,
+            'user_id' => $cashier->id, 'shift_number' => 'SH-LEGACY-01', 'status' => 'closed',
+            'opening_float' => '1000.00', 'expected_cash' => '1000.00', 'actual_cash' => '900.00',
+            'variance' => '-100.00', 'opened_at' => now()->subHour(), 'closed_at' => now(),
+        ]);
+
+        $this->assertSame(0, Artisan::call('audit:reconcile-cash-shifts', ['--tenant' => $tenant->id]));
+        $issue = TenantAuditIssue::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('subject_id', (string) $shift->id)->firstOrFail();
+        $this->assertSame('open', $issue->status);
+        $issue->forceFill(['status' => 'resolved'])->save();
+
+        $this->assertSame(0, Artisan::call('audit:reconcile-cash-shifts', ['--tenant' => $tenant->id]));
+        $this->assertSame('resolved', $issue->fresh()->status);
     }
 
     public function test_cashier_can_process_sale_and_view_receipt(): void

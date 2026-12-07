@@ -17,7 +17,7 @@ class StepUpController extends Controller
         return view('platform.auth.step-up');
     }
 
-    public function store(Request $request, PlatformTotp $totp, PlatformAuditRecorder $audit): RedirectResponse
+    public function store(Request $request, PlatformTotp $totp, PlatformAuditRecorder $audit): RedirectResponse|View
     {
         $validated = $request->validate(['password' => ['required', 'string'], 'code' => ['required', 'digits:6']]);
         $user = $request->user('platform');
@@ -29,6 +29,17 @@ class StepUpController extends Controller
         $request->session()->put('platform_step_up_at', now()->timestamp);
         $audit->record($user->id, 'platform.step_up.succeeded', get_class($user), (string) $user->id);
 
+        $pendingTenant = $request->session()->pull('platform_step_up_pending_tenant_action');
+        if (is_array($pendingTenant) && is_array($pendingTenant['input'] ?? null)) {
+            return view('platform.auth.continue-tenant-onboarding', [
+                'fields' => $this->flattenFields($pendingTenant['input']),
+                'action' => $pendingTenant['route'] === 'platform.tenants.update'
+                    ? route('platform.tenants.update', $pendingTenant['tenant_id'])
+                    : route('platform.tenants.store'),
+                'method' => $pendingTenant['method'] === 'PUT' ? 'PUT' : 'POST',
+            ]);
+        }
+
         $oldInput = $request->session()->pull('platform_step_up_old_input', []);
         $redirect = redirect()->intended(route('platform.dashboard'));
 
@@ -39,5 +50,21 @@ class StepUpController extends Controller
         }
 
         return $redirect;
+    }
+
+    /** @return list<array{name: string, value: string}> */
+    private function flattenFields(array $input, string $prefix = ''): array
+    {
+        $fields = [];
+        foreach ($input as $key => $value) {
+            $name = $prefix === '' ? (string) $key : $prefix.'['.$key.']';
+            if (is_array($value)) {
+                array_push($fields, ...$this->flattenFields($value, $name));
+            } elseif (is_scalar($value) || $value === null) {
+                $fields[] = ['name' => $name, 'value' => (string) ($value ?? '')];
+            }
+        }
+
+        return $fields;
     }
 }

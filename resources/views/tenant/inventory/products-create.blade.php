@@ -54,7 +54,11 @@
 
         <div id="stock-fields-section" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px">
             <x-input name="supplier_name" label="Supplier" value="{{ old('supplier_name') }}" />
-            <x-input name="batch_number" label="{{ $tenant->industry === 'pharmacy' ? 'Medicine batch number' : 'Batch / lot number' }}" value="{{ old('batch_number') }}" :required="$tenant->industry === 'pharmacy' && (float)old('initial_stock', 0) > 0" />
+            @if($tenant->industry === 'pharmacy')
+                <x-input name="batch_number" label="Medicine batch number" :value="old('batch_number')" :required="(float)old('initial_stock', 0) > 0" />
+            @else
+                <x-input name="batch_number" label="Opening batch / lot number" :value="old('batch_number', (float)old('initial_stock', 0) > 0 ? $generatedBatchNumber : '')" helper="Automatically generated when opening stock is entered." readonly />
+            @endif
             <x-input type="date" name="expiry_date" label="Expiry date" value="{{ old('expiry_date') }}" :required="$tenant->industry === 'pharmacy' && (float)old('initial_stock', 0) > 0" />
             <x-input type="select" name="shop_id" label="Opening stock location"><option value="">Select location if entering opening stock</option>@foreach($shops as $shop)<option value="{{ $shop->id }}">{{ $shop->name }}</option>@endforeach</x-input>
             <x-input type="number" min="0" step="0.0001" name="initial_stock" label="Opening stock (optional)" value="{{ old('initial_stock', 0) }}" />
@@ -84,6 +88,21 @@
         const typeSelect = document.getElementById('item-type-select');
         const trackCheckbox = document.getElementById('track-stock-checkbox');
         const recipeNotice = document.getElementById('recipe-policy-notice');
+        const batchNumberInput = document.getElementById('batch_number');
+        const initialStockInput = document.querySelector('[name="initial_stock"]');
+
+        if (batchNumberInput && initialStockInput && @json($tenant->industry !== 'pharmacy')) {
+            const generatedBatchNumber = @json($generatedBatchNumber);
+            const syncOpeningBatch = () => {
+                if (Number(initialStockInput.value || 0) > 0) {
+                    batchNumberInput.value = batchNumberInput.value || generatedBatchNumber;
+                } else {
+                    batchNumberInput.value = '';
+                }
+            };
+            initialStockInput.addEventListener('input', syncOpeningBatch);
+            syncOpeningBatch();
+        }
 
         if (unitSelect && uomInput) {
             unitSelect.addEventListener('change', () => {

@@ -11,5 +11,6 @@ final readonly class EtimsInvoiceResult
         public ?string $qrUrl = null,
         public ?string $error = null,
         public bool $retryable = false,
+        public ?int $retryAfterSeconds = null,
     ) {}
 }
