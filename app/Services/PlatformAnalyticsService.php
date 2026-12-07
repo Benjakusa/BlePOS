@@ -216,8 +216,8 @@ class PlatformAnalyticsService
         $resolvedCases = SupportCase::whereIn('status', ['resolved', 'closed'])->count();
 
         $slaMetCases = SupportCase::whereIn('status', ['resolved', 'closed'])
-            ->whereNotNull('due_at')
-            ->whereColumn('updated_at', '<=', 'due_at')
+            ->whereNotNull('sla_due_at')
+            ->whereColumn('updated_at', '<=', 'sla_due_at')
             ->count();
 
         $slaRate = $resolvedCases > 0
