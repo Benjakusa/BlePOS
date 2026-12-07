@@ -236,12 +236,12 @@ class SaleService
                     $taxRate = (string) $catalogItem->tax_rate;
                     if ($catalogItem->tax_type === 'inclusive' && (float) $taxRate > 0) {
                         // Tax included: tax = lineSub - (lineSub / (1 + rate/100))
-                        $divisor = bcadd('1', bcdiv($taxRate, '100', 4), 4);
-                        $net = bcdiv($lineSub, $divisor, 2);
+                        $divisor = bcadd('1', bcdiv($taxRate, '100', 8), 8);
+                        $net = $this->inventory->roundDecimal(bcdiv($lineSub, $divisor, 8), 2);
                         $taxAmount = bcsub($lineSub, $net, 2);
                         $lineTotal = $lineSub;
                     } elseif ($catalogItem->tax_type === 'exclusive' && (float) $taxRate > 0) {
-                        $taxAmount = bcmul($lineSub, bcdiv($taxRate, '100', 4), 2);
+                        $taxAmount = $this->inventory->roundDecimal(bcmul($lineSub, bcdiv($taxRate, '100', 8), 8), 2);
                         $lineTotal = bcadd($lineSub, $taxAmount, 2);
                     } else {
                         $taxAmount = '0.00';
@@ -742,11 +742,12 @@ class SaleService
             $lineSubtotal = bcsub(bcmul((string) $catalogItem->selling_price, $qty, 4), $discount, 2);
             $rate = (string) $catalogItem->tax_rate;
             if ($catalogItem->tax_type === 'inclusive' && (float) $rate > 0) {
-                $divisor = bcadd('1', bcdiv($rate, '100', 4), 4);
-                $lineTax = bcsub($lineSubtotal, bcdiv($lineSubtotal, $divisor, 2), 2);
+                $divisor = bcadd('1', bcdiv($rate, '100', 8), 8);
+                $net = $this->inventory->roundDecimal(bcdiv($lineSubtotal, $divisor, 8), 2);
+                $lineTax = bcsub($lineSubtotal, $net, 2);
                 $lineTotal = $lineSubtotal;
             } elseif ($catalogItem->tax_type === 'exclusive' && (float) $rate > 0) {
-                $lineTax = bcmul($lineSubtotal, bcdiv($rate, '100', 4), 2);
+                $lineTax = $this->inventory->roundDecimal(bcmul($lineSubtotal, bcdiv($rate, '100', 8), 8), 2);
                 $lineTotal = bcadd($lineSubtotal, $lineTax, 2);
             } else {
                 $lineTax = '0.00';

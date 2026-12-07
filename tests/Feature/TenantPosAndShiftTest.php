@@ -426,6 +426,47 @@ class TenantPosAndShiftTest extends TestCase
         $this->assertSame('10.00', (string) $shift->fresh()->cash_sales);
     }
 
+    public function test_checkout_calculates_inclusive_and_exclusive_tax_in_the_recorded_totals(): void
+    {
+        $tenant = Tenant::factory()->create();
+        TenantContext::setTenant($tenant);
+        $shop = Shop::factory()->create(['tenant_id' => $tenant->id]);
+        $register = Register::create(['tenant_id' => $tenant->id, 'shop_id' => $shop->id, 'name' => 'Tax Till', 'code' => 'TAX']);
+        $cashier = $this->createCashierUser($tenant, $shop);
+        $inclusive = Product::create(['tenant_id' => $tenant->id, 'name' => 'Inclusive item', 'sku' => 'TAX-IN', 'selling_price' => '100.00', 'track_stock' => false]);
+        $exclusive = Product::create(['tenant_id' => $tenant->id, 'name' => 'Exclusive item', 'sku' => 'TAX-EX', 'selling_price' => '100.05', 'track_stock' => false]);
+        CatalogItem::create(['tenant_id' => $tenant->id, 'product_id' => $inclusive->id, 'selling_price' => 100, 'tax_rate' => 16, 'tax_type' => 'inclusive', 'is_active' => true]);
+        CatalogItem::create(['tenant_id' => $tenant->id, 'product_id' => $exclusive->id, 'selling_price' => '100.05', 'tax_rate' => 16, 'tax_type' => 'exclusive', 'is_active' => true]);
+        $shift = CashierShift::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'register_id' => $register->id,
+            'user_id' => $cashier->id,
+            'status' => 'open',
+            'opening_float' => '100.00',
+            'opened_at' => now(),
+        ]);
+
+        $response = $this->actingAs($cashier)->withHeader('Idempotency-Key', 'tax-modes-checkout-0001')
+            ->postJson(route('tenant.pos.process'), [
+                'shift_id' => $shift->id,
+                'shop_id' => $shop->id,
+                'register_id' => $register->id,
+                'items' => [
+                    ['product_id' => $inclusive->id, 'quantity' => 1],
+                    ['product_id' => $exclusive->id, 'quantity' => 1],
+                ],
+                'payments' => [['method' => 'cash', 'amount' => '216.06']],
+            ])->assertOk();
+
+        TenantContext::setTenant($tenant);
+        $sale = Sale::findOrFail($response->json('sale_id'));
+        $this->assertSame('200.05', (string) $sale->subtotal);
+        $this->assertSame('29.80', (string) $sale->tax_total);
+        $this->assertSame('216.06', (string) $sale->grand_total);
+        $this->assertSame(['13.79', '16.01'], $sale->items()->orderBy('id')->pluck('tax_amount')->map(fn ($amount) => (string) $amount)->all());
+    }
+
     public function test_discount_permission_does_not_allow_discount_above_the_configured_cap(): void
     {
         $tenant = Tenant::factory()->create();
