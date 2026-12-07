@@ -376,6 +376,56 @@ class TenantPosAndShiftTest extends TestCase
         $this->assertDatabaseCount('sales', 1);
     }
 
+    public function test_checkout_splits_cash_and_authorized_credit_and_tracks_the_exact_balance(): void
+    {
+        $tenant = Tenant::factory()->create();
+        TenantContext::setTenant($tenant);
+        $shop = Shop::factory()->create(['tenant_id' => $tenant->id]);
+        $register = Register::create(['tenant_id' => $tenant->id, 'shop_id' => $shop->id, 'name' => 'Split Till', 'code' => 'SPLIT']);
+        $cashier = $this->createCashierUser($tenant, $shop);
+        $creditPermission = TenantPermission::firstOrCreate(['name' => 'pos.sale.credit'], ['group' => 'pos', 'description' => 'Create credit sales']);
+        $cashier->roles()->firstOrFail()->permissions()->syncWithoutDetaching([$creditPermission->id]);
+        $product = Product::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Rice',
+            'sku' => 'RICE-SPLIT',
+            'cost_price' => '10.00',
+            'selling_price' => '25.00',
+            'track_stock' => false,
+        ]);
+        CatalogItem::create(['tenant_id' => $tenant->id, 'product_id' => $product->id, 'selling_price' => 25, 'tax_rate' => 0, 'tax_type' => 'none', 'is_active' => true]);
+        $shift = CashierShift::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'register_id' => $register->id,
+            'user_id' => $cashier->id,
+            'status' => 'open',
+            'opening_float' => '100.00',
+            'opened_at' => now(),
+        ]);
+
+        $response = $this->actingAs($cashier)->withHeader('Idempotency-Key', 'cash-credit-split-0001')
+            ->postJson(route('tenant.pos.process'), [
+                'shift_id' => $shift->id,
+                'shop_id' => $shop->id,
+                'register_id' => $register->id,
+                'items' => [['product_id' => $product->id, 'quantity' => 1]],
+                'payments' => [
+                    ['method' => 'cash', 'amount' => '10.00'],
+                    ['method' => 'credit', 'amount' => '15.00'],
+                ],
+            ])->assertOk();
+
+        TenantContext::setTenant($tenant);
+        $sale = Sale::findOrFail($response->json('sale_id'));
+        $this->assertSame('25.00', (string) $sale->grand_total);
+        $this->assertSame('10.00', (string) $sale->paid_total);
+        $this->assertSame('credit', $sale->payment_status);
+        $this->assertSame(['cash' => '10.00', 'credit' => '15.00'], $sale->payments()
+            ->orderBy('payment_method')->pluck('amount', 'payment_method')->map(fn ($amount) => (string) $amount)->all());
+        $this->assertSame('10.00', (string) $shift->fresh()->cash_sales);
+    }
+
     public function test_discount_permission_does_not_allow_discount_above_the_configured_cap(): void
     {
         $tenant = Tenant::factory()->create();
