@@ -209,7 +209,7 @@ class TenantInventoryAuditIssueTest extends TestCase
         $this->actingAs($proposer)->withSession(['active_shop_id' => $shop->id])
             ->get(route('tenant.audit-issues.show', $issue))
             ->assertOk()->assertSee('id="resolution"', false)
-            ->assertSee('Stock quantity')->assertSee('Ledger quantity')
+            ->assertSee('Stock Quantity')->assertSee('Ledger Quantity')
             ->assertSee('Physical count (');
 
         $this->actingAs($proposer)->withSession(['active_shop_id' => $shop->id])

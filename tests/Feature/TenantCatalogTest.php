@@ -131,6 +131,8 @@ class TenantCatalogTest extends TestCase
             'tax_rate' => 16,
             'tax_type' => 'inclusive',
             'is_active' => 1,
+            'etims_item_class_code' => '99010000',
+            'etims_item_type_code' => '2',
         ]);
 
         $response->assertSessionHasErrors('product_id');
@@ -196,6 +198,8 @@ class TenantCatalogTest extends TestCase
             'tax_rate' => 16,
             'tax_type' => 'inclusive',
             'is_active' => 1,
+            'etims_item_class_code' => '99010000',
+            'etims_item_type_code' => '2',
         ]);
         $catalogueResponse->assertRedirect(route('tenant.products.index'));
         $this->assertDatabaseHas('catalog_items', [

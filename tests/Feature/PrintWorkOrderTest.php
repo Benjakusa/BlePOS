@@ -259,6 +259,7 @@ class PrintWorkOrderTest extends TestCase
         $job = $svc->markCollected($job->fresh(), ['method' => 'cash', 'amount_minor' => 85000], $user);
 
         // Enable eTIMS -> complete() blocked until fiscal_status = issued
+        $tenant->forceFill(['etims_enabled' => true])->save();
         config()->set('services.etims.enabled', true);
         try {
             $svc->complete($job, $user);

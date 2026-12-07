@@ -18,18 +18,21 @@ class PublicWebsiteTest extends TestCase
     {
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee('Run your business smarter with')
-            ->assertSee('CORE SOLUTIONS')
-            ->assertSee('INDUSTRY SOLUTIONS')
-            ->assertSee('Agrovet & Farm Supplies')
-            ->assertSee('LAKENODE TECHNOLOGIES')
-            ->assertSee(route('tenant.login'), false)
-            ->assertSee(route('platform.login'), false)
-            ->assertSee('aria-controls="marketing-nav"', false);
+            ->assertSee('businesses everywhere')
+            ->assertSee('SANGOPOS SOLUTIONS')
+            ->assertSee('TOOLS FOR YOUR DAILY OPERATIONS')
+            ->assertSee('Agrovet: support purchase records, batch tracking and farmer or customer balances.', false)
+            ->assertSee('SangoPOS Business Systems')
+            ->assertSee(route('public.sign-in'), false)
+            ->assertSee('aria-controls="sango-mobile-menu"', false);
     }
 
     public function test_public_sign_in_links_open_existing_authentication_pages(): void
     {
+        $this->get(route('public.sign-in'))
+            ->assertOk()
+            ->assertSee(route('tenant.login', ['intro' => 1]), false)
+            ->assertSee(route('platform.login', ['intro' => 1]), false);
         $this->get(route('tenant.login'))->assertOk()->assertSee('Sign In');
         $this->get(route('platform.login'))->assertOk();
     }

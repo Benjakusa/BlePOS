@@ -56,7 +56,7 @@ class PlatformPlanAndSubscriptionTest extends TestCase
             ->get(route('platform.plans.index'));
 
         $response->assertOk();
-        $response->assertSee('Subscription Plans');
+        $response->assertSee('Plans Catalogue');
 
         // 2. Create new plan
         $createResponse = $this->actingAs($user, 'platform')
@@ -70,6 +70,7 @@ class PlatformPlanAndSubscriptionTest extends TestCase
                 'name' => 'Enterprise Pro',
                 'description' => 'Unlimited shops and registers for growing chains',
                 'currency' => 'KES',
+                'pricing_model' => 'recurring',
                 'monthly_price' => 15000.00,
                 'annual_price' => 150000.00,
                 'trial_days' => 30,
@@ -109,6 +110,8 @@ class PlatformPlanAndSubscriptionTest extends TestCase
             ->put(route('platform.plans.update', $plan), [
                 'name' => 'Enterprise Pro Max',
                 'description' => 'Updated description',
+                'pricing_model' => 'recurring',
+                'currency' => 'KES',
                 'monthly_price' => 18000.00,
                 'annual_price' => 180000.00,
                 'trial_days' => 14,

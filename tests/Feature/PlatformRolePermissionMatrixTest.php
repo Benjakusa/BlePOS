@@ -28,6 +28,8 @@ class PlatformRolePermissionMatrixTest extends TestCase
                 'platform.dashboard.view',
                 'platform.tenants.view',
                 'platform.compliance.view',
+                'platform.etims.manage',
+                'platform.integrations.etims.manage',
             ],
             'platform-auditor' => [
                 'platform.dashboard.view',
@@ -46,6 +48,7 @@ class PlatformRolePermissionMatrixTest extends TestCase
                 'platform.provisioning.retry',
                 'platform.provisioning.abort',
                 'platform.infrastructure.view',
+                'platform.tenants.update',
             ],
             'security-officer' => [
                 'platform.dashboard.view',
