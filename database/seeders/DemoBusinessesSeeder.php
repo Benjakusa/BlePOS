@@ -150,7 +150,7 @@ class DemoBusinessesSeeder extends Seeder
             ],
             [
                 'name' => 'Mwangaza General Traders', 'trading_name' => 'Mwangaza General',
-                'code' => 'GRT-DEMO-01', 'slug' => 'mwangaza-general', 'business_type' => 'general_retail', 'industry' => 'general_retail',
+                'code' => 'GRT-DEMO-01', 'slug' => 'mwangaza-general', 'business_type' => 'general_retail', 'industry' => 'retail',
                 'owner_name' => 'Mwangaza Demo Owner', 'owner_email' => 'owner@mwangaza.test', 'owner_phone' => '+254700808001',
                 'county' => 'Nairobi', 'address' => 'Ngara, Nairobi', 'domain' => 'mwangaza.blepos.local',
                 'shop_name' => 'Mwangaza Ngara Shop', 'shop_code' => 'MW-NGR', 'register_name' => 'Front Counter',
