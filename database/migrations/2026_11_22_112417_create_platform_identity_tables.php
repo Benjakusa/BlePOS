@@ -155,7 +155,7 @@ return new class extends Migration
 
     private function createPostgresAuditTriggers(): void
     {
-        DB::unprepared("CREATE FUNCTION reject_platform_audit_mutation() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'platform audit log is append-only'; END; $$ LANGUAGE plpgsql");
+        DB::unprepared("CREATE OR REPLACE FUNCTION reject_platform_audit_mutation() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'platform audit log is append-only'; END; $$ LANGUAGE plpgsql");
         DB::unprepared('CREATE TRIGGER platform_audit_log_no_update BEFORE UPDATE OR DELETE ON platform_audit_log FOR EACH ROW EXECUTE FUNCTION reject_platform_audit_mutation()');
     }
 
