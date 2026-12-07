@@ -40,10 +40,14 @@ if (! str_contains($log, 'append-only; never edit or delete earlier entries')) {
 if (in_array('--verify-count', $argv, true)) {
     exec('php artisan test --compact 2>&1', $testOutput, $testExit);
     $testOutput = implode("\n", $testOutput);
-    if ($testExit !== 0 || ! preg_match('/"tests":(\d+).*?"assertions":(\d+)/', $testOutput, $countMatch)) {
+    $testOutput = preg_replace('/\x1B\[[0-?]*[ -\/]*[@-~]/', '', $testOutput) ?? $testOutput;
+    $hasJsonCount = preg_match('/"tests":(\d+).*?"assertions":(\d+)/', $testOutput, $countMatch);
+    $hasConsoleCount = $hasJsonCount !== 1 && preg_match('/Tests:\s+(\d+) passed\s+\(([\d,]+) assertions\)/', $testOutput, $countMatch);
+
+    if ($testExit !== 0 || ($hasJsonCount !== 1 && $hasConsoleCount !== 1)) {
         $errors[] = 'Could not obtain a passing authoritative test and assertion count.';
     } else {
-        $authoritative = 'CURRENT SUITE: '.number_format((int) $countMatch[1]).' tests, '.number_format((int) $countMatch[2]).' assertions';
+        $authoritative = 'CURRENT SUITE: '.number_format((int) str_replace(',', '', $countMatch[1])).' tests, '.number_format((int) str_replace(',', '', $countMatch[2])).' assertions';
         foreach ([$root.'/README.md', $progressPath] as $countPath) {
             if (! is_file($countPath) || ! str_contains((string) file_get_contents($countPath), $authoritative)) {
                 $errors[] = 'Current test count is missing or stale in '.basename($countPath)."; expected {$authoritative}.";
