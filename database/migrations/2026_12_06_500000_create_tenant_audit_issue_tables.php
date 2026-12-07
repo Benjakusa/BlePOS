@@ -89,7 +89,7 @@ return new class extends Migration
                 DB::unprepared("CREATE TRIGGER {$table}_no_delete BEFORE DELETE ON {$table} FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'tenant audit history is append-only'");
             } elseif (DB::getDriverName() === 'pgsql') {
                 $function = "reject_{$table}_mutation";
-                DB::unprepared("CREATE FUNCTION {$function}() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'tenant audit history is append-only'; END; $$ LANGUAGE plpgsql");
+                DB::unprepared("CREATE OR REPLACE FUNCTION {$function}() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'tenant audit history is append-only'; END; $$ LANGUAGE plpgsql");
                 DB::unprepared("CREATE TRIGGER {$table}_no_mutation BEFORE UPDATE OR DELETE ON {$table} FOR EACH ROW EXECUTE FUNCTION {$function}()");
             }
         }
