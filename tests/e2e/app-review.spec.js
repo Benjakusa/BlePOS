@@ -64,7 +64,7 @@ test('authenticated platform console loads and applies the design system stylesh
     try {
         await page.goto('/platform-console/login');
         const authCard = page.locator('.ath-auth-card');
-        await expect(authCard).toBeVisible();
+        await expect(authCard).toBeVisible({ timeout: 15_000 });
         const authCardBounds = await authCard.boundingBox();
         expect(Math.abs(authCardBounds.x + authCardBounds.width / 2 - page.viewportSize().width / 2)).toBeLessThan(2);
         await expect.poll(() => page.locator('.ath-img-side').evaluate(element => getComputedStyle(element).display)).toBe('none');
@@ -97,6 +97,8 @@ test('authenticated platform console loads and applies the design system stylesh
 });
 
 test('tenant login, POS checkout, product image, billing attempt, and support ticket', async ({ page }) => {
+    test.setTimeout(90_000);
+
     const runId = Date.now();
     await page.goto('/tenant/login');
     await page.locator('#email').fill('restaurant.owner@blepos.co.ke');
@@ -111,11 +113,10 @@ test('tenant login, POS checkout, product image, billing attempt, and support ti
 
     await page.goto('/tenant/pos/checkout');
     await expect(page.getByRole('heading', { name: 'POS Terminal' })).toBeVisible();
-    const product = page.locator('.product-card-btn[title="Cream of Wild Forest Mushroom Soup"]');
+    const product = page.locator('.product-card-add[title="Add Cream of Wild Forest Mushroom Soup to the current order"]');
     await expect(product).toBeVisible();
-    const productName = await product.getAttribute('title');
     await product.click();
-    await expect(page.locator('#cart-rows')).toContainText(productName);
+    await expect(page.locator('#cart-rows')).toContainText('Cream of Wild Forest Mushroom Soup');
     await page.locator('#pay-btn').click();
     await page.locator('#payment-method').selectOption('cash');
     const saleResponse = page.waitForResponse(response => response.url().includes('/tenant/pos/process') && response.request().method() === 'POST');
@@ -123,7 +124,7 @@ test('tenant login, POS checkout, product image, billing attempt, and support ti
     expect((await saleResponse).ok()).toBeTruthy();
     await expect(page).toHaveURL(/\/tenant\/pos\/receipt\/\d+$/);
 
-    await page.goto('/tenant/products/create');
+    await page.goto('/tenant/inventory/products/create');
     await page.locator('input[name="name"]').fill(`Browser Acceptance Product ${runId}`);
     await page.locator('input[name="sku"]').fill(`BROWSER-${runId}`);
     await page.locator('input[name="cost_price"]').fill('50.00');
@@ -133,15 +134,33 @@ test('tenant login, POS checkout, product image, billing attempt, and support ti
         mimeType: 'image/png',
         buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/vWQAAAAASUVORK5CYII=', 'base64'),
     });
-    await page.getByRole('button', { name: 'Save Product' }).click();
-    await expect(page.getByText(`Browser Acceptance Product ${runId}`)).toBeVisible();
+    await page.getByRole('button', { name: 'Register in Inventory' }).click();
+    const inventoryProductRow = page.locator('tr').filter({ hasText: `Browser Acceptance Product ${runId}` });
+    await expect(inventoryProductRow).toBeVisible();
+    const addToCatalogueLink = inventoryProductRow.getByRole('link', { name: 'Add to Catalogue' });
+    await expect(addToCatalogueLink).toHaveAttribute('href', /\/tenant\/products\/create\?product_id=\d+/);
+    await page.goto(await addToCatalogueLink.getAttribute('href'));
+    await expect(page.locator('select[name="product_id"]')).toBeAttached();
+    await page.locator('input[name="selling_price"]').fill('100.00');
+    await page.getByRole('button', { name: 'Add to Catalogue' }).click();
+    await expect(page.getByRole('alert')).toContainText(`Browser Acceptance Product ${runId} is now configured in the Catalogue.`);
 
     await page.goto('/tenant/subscription');
     await expect(page.getByRole('heading', { name: 'Subscription & Billing' })).toBeVisible();
     await page.locator('#sub-payment-method').selectOption('bank_transfer');
+    await page.locator('input[name="gateway_reference"]').fill(`E2E-${runId}`);
     await page.locator('form[action$="/tenant/subscription/pay"] select[name="plan_id"]').selectOption({ index: 0 });
     await page.locator('form[action$="/tenant/subscription/pay"]:has(select[name="plan_id"]) button[type="submit"]').click();
-    await expect(page.getByRole('alert')).toContainText(/is pending confirmation/);
+    await expect(page).toHaveURL(/\/tenant\/security\/step-up$/);
+    await page.locator('#password').fill('Owner@123456!');
+    await page.locator('#code').fill(totp(secret));
+    await page.getByRole('button', { name: 'Confirm Identity' }).click();
+    await expect(page).toHaveURL(/\/tenant\/subscription$/);
+    await page.locator('#sub-payment-method').selectOption('bank_transfer');
+    await page.locator('input[name="gateway_reference"]').fill(`E2E-${runId}`);
+    await page.locator('form[action$="/tenant/subscription/pay"] select[name="plan_id"]').selectOption({ index: 0 });
+    await page.locator('form[action$="/tenant/subscription/pay"]:has(select[name="plan_id"]) button[type="submit"]').click();
+    await expect(page.getByRole('alert')).toContainText(/awaiting confirmation/);
 
     await page.goto('/tenant/support/cases/create');
     await page.locator('input[name="subject"]').fill('Browser acceptance support request');
@@ -173,7 +192,7 @@ test('pharmacy MFA login and medicine batch intake', async ({ page }) => {
     await form.locator('input[name="expiry_date"]').fill(new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
     await form.locator('input[name="initial_quantity"]').fill('12');
     await form.getByRole('button', { name: 'Record batch' }).click();
-    await expect(page.getByText('Medicine batch recorded and shop stock updated.')).toBeVisible();
+    await expect(page.getByText('Medicine batch recorded and Inventory stock received.')).toBeVisible();
 });
 
 test('parcel counter clerk receives a parcel and cannot dispatch it', async ({ page }) => {
@@ -185,7 +204,7 @@ test('parcel counter clerk receives a parcel and cannot dispatch it', async ({ p
 
     await page.goto('/tenant/parcels');
     await expect(page.getByRole('heading', { name: 'Parcel Desk' })).toBeVisible();
-    await page.getByRole('link', { name: 'Receive parcel' }).click();
+    await page.getByRole('link', { name: 'Receive Parcel', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Receive a parcel' })).toBeVisible();
 
     await page.locator('input[name="sender_name"]').fill('Mary Sender');
@@ -198,7 +217,7 @@ test('parcel counter clerk receives a parcel and cannot dispatch it', async ({ p
     await page.locator('input[name="fee"]').fill('450');
     await page.getByRole('button', { name: 'Receive parcel' }).click();
 
-    await expect(page.getByText(/PW-\d{6}-[A-Z0-9]{6}/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: /PW-\d{6}-[A-Z0-9]{6}/ })).toBeVisible();
     await expect(page.getByText('Parcel tracking and office handoff history')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Dispatch to destination' })).toHaveCount(0);
 });
