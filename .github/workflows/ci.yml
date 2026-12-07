@@ -61,6 +61,7 @@ jobs:
       DB_HOST: 127.0.0.1
       DB_USERNAME: ${{ matrix.db_username }}
       DB_PASSWORD: test-password
+      CACHE_STORE: array
     steps:
       - uses: actions/checkout@v4
       - run: cp .env.example .env
