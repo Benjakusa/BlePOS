@@ -10,6 +10,9 @@ use App\Models\PlatformPayment;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\MpesaCredentialResolver;
+use App\Services\MpesaEncryptionService;
+use App\Services\MpesaStkPushService;
 use App\Services\PlatformBillingService;
 use Database\Seeders\HotelTenantSeeder;
 use Database\Seeders\MpesaSandboxSeeder;
@@ -224,5 +227,37 @@ class TenantSubscriptionPaymentTest extends TestCase
             'payment_method' => 'mpesa_stk',
             'phone_number' => '0712345678',
         ])->assertStatus(409);
+    }
+
+    public function test_bank_transfer_subscription_payment_succeeds_without_mpesa_encryption_key(): void
+    {
+        $owner = User::where('email', 'restaurant.owner@blepos.co.ke')->firstOrFail();
+        $tenant = Tenant::findOrFail($owner->tenant_id);
+        $plan = Plan::where('code', 'growth')->firstOrFail();
+
+        config([
+            'services.mpesa.encryption_key' => null,
+            'services.mpesa.encryption_keys' => [],
+        ]);
+        app()->forgetInstance(MpesaEncryptionService::class);
+        app()->forgetInstance(MpesaCredentialResolver::class);
+        app()->forgetInstance(MpesaStkPushService::class);
+
+        $response = $this->actingAs($owner, 'web')->post(route('tenant.subscription.pay'), [
+            'plan_id' => $plan->id,
+            'billing_cycle' => 'monthly',
+            'payment_method' => 'bank_transfer',
+            'gateway_reference' => 'BANK-REF-001',
+        ]);
+
+        $response->assertRedirect(route('tenant.subscription.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('platform_payments', [
+            'tenant_id' => $tenant->id,
+            'payment_method' => 'bank_transfer',
+            'gateway_reference' => 'BANK-REF-001',
+            'status' => 'pending',
+        ]);
     }
 }

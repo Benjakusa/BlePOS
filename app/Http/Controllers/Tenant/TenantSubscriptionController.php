@@ -111,7 +111,6 @@ class TenantSubscriptionController extends Controller
     public function pay(
         Request $request,
         PlatformBillingService $billing,
-        MpesaStkPushService $stkPush,
         WorkspaceNotificationService $notifications
     ): RedirectResponse {
         $tenant = TenantContext::getTenant();
@@ -232,7 +231,7 @@ class TenantSubscriptionController extends Controller
         if ($validated['payment_method'] === 'mpesa_stk') {
             try {
                 // Platform subscription payments route through the Platform M-Pesa credential (tenantId = null, branchId = null)
-                $stkResult = $stkPush->initiate(
+                $stkResult = app(MpesaStkPushService::class)->initiate(
                     tenantId: null,
                     branchId: null,
                     phoneNumber: $validated['phone_number'],
