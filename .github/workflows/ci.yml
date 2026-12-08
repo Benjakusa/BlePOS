@@ -99,7 +99,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          php artisan test --compact --coverage --min=1 2>&1 | tee /tmp/phpunit-results.log
+          php artisan test --compact --coverage --min=70 2>&1 | tee /tmp/phpunit-results.log
       - name: Re-run historically failing files in isolated processes
         if: matrix.db_connection == 'sqlite' && matrix.php == '8.3'
         shell: bash
