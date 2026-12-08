@@ -13,8 +13,16 @@ permissions:
 jobs:
   static-and-dependency-analysis:
     runs-on: ubuntu-latest
+    env:
+      APP_ENV: local
+      DB_CONNECTION: sqlite
+      DB_DATABASE: database/database.sqlite
+      CACHE_STORE: array
+      SESSION_DRIVER: database
+      QUEUE_CONNECTION: sync
     steps:
       - uses: actions/checkout@v4
+      - run: cp .env.example .env
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
@@ -29,7 +37,6 @@ jobs:
       - run: npm ci
       - run: npm audit --omit=dev
       - run: npm run build
-      - run: cp .env.example .env
       - run: php artisan key:generate
       - run: touch database/database.sqlite
       - run: php artisan migrate:fresh --seed --force
