@@ -127,6 +127,7 @@ jobs:
           done
           exit "${failed}"
       - run: php scripts/progress-check --verify-count
+        if: matrix.db_connection == 'sqlite' && matrix.php == '8.3'
         env:
           PHPUNIT_OUTPUT_FILE: /tmp/phpunit-results.log
       - run: vendor/bin/pint --test
