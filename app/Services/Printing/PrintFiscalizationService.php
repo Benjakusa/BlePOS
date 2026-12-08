@@ -38,7 +38,7 @@ class PrintFiscalizationService
         }
 
         $job->update(['fiscal_status' => 'pending']);
-        SubmitPrintJobFiscalizationJob::dispatch($job->id);
+        SubmitPrintJobFiscalizationJob::dispatch($job->tenant_id, $job->id);
     }
 
     /**

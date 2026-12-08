@@ -181,7 +181,7 @@ class PosMpesaSettlementTest extends TestCase
             ], 200),
         ]);
 
-        (new ReconcileMpesaTransactionJob($transaction->id))->handle(
+        (new ReconcileMpesaTransactionJob($transaction->id, $transaction->tenant_id))->handle(
             app(MpesaStkPushService::class),
             app(SaleService::class),
         );
@@ -207,6 +207,20 @@ class PosMpesaSettlementTest extends TestCase
         $this->assertSame('0.0000', (string) $stock->fresh()->reserved_quantity);
     }
 
+    public function test_reconciliation_job_cannot_load_a_transaction_from_another_tenant(): void
+    {
+        $transaction = $this->startStkSale();
+        $requestCount = Http::recorded()->count();
+
+        (new ReconcileMpesaTransactionJob($transaction->id, $transaction->tenant_id + 1))->handle(
+            app(MpesaStkPushService::class),
+            app(SaleService::class),
+        );
+
+        $this->assertSame('pending', $transaction->fresh()->status);
+        $this->assertSame($requestCount, Http::recorded()->count());
+    }
+
     public function test_query_failure_marks_attempt_failed_and_releases_reserved_stock(): void
     {
         $transaction = $this->startStkSale();
@@ -221,7 +235,7 @@ class PosMpesaSettlementTest extends TestCase
             ], 200),
         ]);
 
-        (new ReconcileMpesaTransactionJob($transaction->id))->handle(
+        (new ReconcileMpesaTransactionJob($transaction->id, $transaction->tenant_id))->handle(
             app(MpesaStkPushService::class),
             app(SaleService::class),
         );
@@ -295,7 +309,7 @@ class PosMpesaSettlementTest extends TestCase
                 ], 200);
             },
         ]);
-        (new ReconcileMpesaTransactionJob($failedAttempt->id))->handle(
+        (new ReconcileMpesaTransactionJob($failedAttempt->id, $failedAttempt->tenant_id))->handle(
             app(MpesaStkPushService::class),
             app(SaleService::class),
         );

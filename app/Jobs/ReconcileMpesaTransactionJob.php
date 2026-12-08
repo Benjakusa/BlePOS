@@ -25,11 +25,14 @@ class ReconcileMpesaTransactionJob implements ShouldQueue
 
     public array $backoff = [30, 60, 120, 300];
 
-    public function __construct(public readonly int $transactionId) {}
+    public function __construct(public readonly int $transactionId, public readonly ?int $tenantId) {}
 
     public function handle(MpesaStkPushService $stkPush, SaleService $sales): void
     {
-        $transaction = MpesaTransaction::query()->find($this->transactionId);
+        $transaction = MpesaTransaction::withoutGlobalScopes()
+            ->whereKey($this->transactionId)
+            ->where('tenant_id', $this->tenantId)
+            ->first();
         if (! $transaction || ! in_array($transaction->status, [
             MpesaTransaction::STATUS_PENDING,
             MpesaTransaction::STATUS_UNKNOWN,
@@ -68,7 +71,10 @@ class ReconcileMpesaTransactionJob implements ShouldQueue
         }
 
         DB::transaction(function () use ($transaction, $resultCode, $description, $checkoutRequestId, $merchantRequestId): void {
-            $locked = MpesaTransaction::query()->lockForUpdate()->findOrFail($transaction->id);
+            $locked = MpesaTransaction::withoutGlobalScopes()
+                ->where('tenant_id', $this->tenantId)
+                ->lockForUpdate()
+                ->findOrFail($transaction->id);
             if ($locked->status === MpesaTransaction::STATUS_CONFIRMED
                 || ! in_array($locked->status, [
                     MpesaTransaction::STATUS_PENDING,
@@ -99,7 +105,10 @@ class ReconcileMpesaTransactionJob implements ShouldQueue
 
     public function failed(\Throwable $exception): void
     {
-        $transaction = MpesaTransaction::query()->find($this->transactionId);
+        $transaction = MpesaTransaction::withoutGlobalScopes()
+            ->whereKey($this->transactionId)
+            ->where('tenant_id', $this->tenantId)
+            ->first();
         if (! $transaction || ! in_array($transaction->status, [
             MpesaTransaction::STATUS_PENDING,
             MpesaTransaction::STATUS_UNKNOWN,

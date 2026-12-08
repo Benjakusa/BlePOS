@@ -42,7 +42,7 @@ class ExpirePendingMpesaTransactionsCommand extends Command
                     if (! $becameUnknown) {
                         continue;
                     }
-                    ReconcileMpesaTransactionJob::dispatch($transaction->id)->afterCommit();
+                    ReconcileMpesaTransactionJob::dispatch($transaction->id, $transaction->tenant_id)->afterCommit();
                     $reconciliationCount++;
 
                     if ($transaction->sale_id) {

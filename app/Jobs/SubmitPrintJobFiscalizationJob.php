@@ -19,11 +19,13 @@ class SubmitPrintJobFiscalizationJob implements ShouldQueue
     /** @var array<int, int> */
     public array $backoff = [30, 120, 300, 900];
 
-    public function __construct(public readonly int $printJobId) {}
+    public function __construct(public readonly int $tenantId, public readonly int $printJobId) {}
 
     public function handle(PrintFiscalizationService $fiscalization): void
     {
-        $job = PrintJob::withoutGlobalScopes()->find($this->printJobId);
+        $job = PrintJob::withoutGlobalScopes()
+            ->where('tenant_id', $this->tenantId)
+            ->find($this->printJobId);
         if (! $job) {
             return;
         }

@@ -148,7 +148,7 @@ class MpesaStkPushService
                 'result_code' => (string) $data['ResponseCode'],
                 'result_description' => 'Daraja accepted STK submission but returned no complete request identifiers.',
             ])->save();
-            ReconcileMpesaTransactionJob::dispatch($transaction->id)->afterCommit();
+            ReconcileMpesaTransactionJob::dispatch($transaction->id, $transaction->tenant_id)->afterCommit();
         } else {
             $transaction->forceFill([
                 'status' => MpesaTransaction::STATUS_FAILED,
@@ -220,7 +220,7 @@ class MpesaStkPushService
             'status' => MpesaTransaction::STATUS_UNKNOWN,
             'result_description' => 'STK submission response was ambiguous; reconciliation is required.',
         ])->save();
-        ReconcileMpesaTransactionJob::dispatch($transaction->id)->afterCommit();
+        ReconcileMpesaTransactionJob::dispatch($transaction->id, $transaction->tenant_id)->afterCommit();
         Log::warning('M-Pesa STK request outcome is unknown.', [
             'credential_id' => $cred['credential_id'],
             'transaction_id' => $transaction->id,

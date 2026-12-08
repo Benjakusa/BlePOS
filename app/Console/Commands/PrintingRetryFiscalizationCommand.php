@@ -20,7 +20,7 @@ class PrintingRetryFiscalizationCommand extends Command
             ->get();
 
         foreach ($jobs as $job) {
-            SubmitPrintJobFiscalizationJob::dispatch($job->id);
+            SubmitPrintJobFiscalizationJob::dispatch($job->tenant_id, $job->id);
         }
 
         $this->info("Dispatched fiscalization retry for {$jobs->count()} job(s).");
