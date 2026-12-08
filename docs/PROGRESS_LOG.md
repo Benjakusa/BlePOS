@@ -1743,3 +1743,12 @@
 - Remote CI: Pending push; this entry will be followed by a separate append-only entry with final commit SHAs and workflow job results.
 - Status: Partial completion; see this entry and the current checkpoint in `PROGRESS.md`.
 ---
+
+## L-0149 | 2026-12-08 18:54 UTC | 2026-12-08 21:54 EAT | agent: Codex | tier/phase: production-readiness remediation — CI root cause and final matrix
+- Activity type: IMPLEMENTATION + CI VERIFICATION
+- Initial remote result: CI run `48131657171` failed in all six jobs at `php scripts/progress-check --verify-count`; the test suites themselves passed. SQLite's summary included `1 skipped, 472 passed`, which the checker did not parse. MySQL/PostgreSQL report 4,248 assertions while SQLite reports 4,238, so comparing their assertion counts to one shared SQLite marker also failed.
+- Root cause fix: `scripts/progress-check` now counts skipped plus passed tests when parsing console output. CI runs the assertion-count consistency check only for the canonical SQLite/PHP 8.3 job; the other five DB/PHP jobs still run their full test suites and coverage gate.
+- Final code verification: pushed implementation SHA `cb0bb927905e1f2b2b911186b382f023860152d6`; CI run `48133941780` completed success and all six jobs succeeded: application (SQLite, PHP 8.3) `147717247536`; application (SQLite, PHP 8.4) `147717247773`; application (MySQL, PHP 8.3) `147717247657`; application (MySQL, PHP 8.4) `147717247588`; application (PostgreSQL, PHP 8.3) `147717247675`; application (PostgreSQL, PHP 8.4) `147717246990`. Security analysis run `48133941890` completed success; `static-and-dependency-analysis` job `147717246918` succeeded. Both runs report the same `cb0bb92` head SHA.
+- Worktree: clean after pushing `cb0bb92`. The follow-up commit for this log entry contains documentation only; its CI and Security analysis runs are checked separately before final reporting.
+- Status: Code validation and CI green on `cb0bb92`; operational items and remaining code work are listed in `PROGRESS.md` and L-0148.
+---

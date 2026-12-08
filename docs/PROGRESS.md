@@ -1,20 +1,20 @@
 # BlePOS Progress Ledger
 
 ## Session header
-- Last updated: 2026-12-08 18:31 UTC / 21:31 EAT
+- Last updated: 2026-12-08 18:54 UTC / 21:54 EAT
 - Last agent / session ID: Codex production-readiness remediation
 - Current tier / phase: Production-readiness remediation and verification.
 - Build status: `npm run build` passed (2026-12-08).
 - Last full test run: 473 tests; SQLite passed 472 and skipped the database-lock concurrency test (2026-12-08).
 - Resume verification: SQLite 4,238 assertions; MySQL/PostgreSQL matrix results are recorded in the latest `PROGRESS_LOG.md` entry; Playwright 7 passed; Pint and dependency audits passed.
-- Git working branch / checkpoint: `main`; source checkpoint `7616267` before this remediation's commits.
+- Git working branch / checkpoint: `main`; implementation checkpoint `cb0bb92` passed local and remote verification. A documentation-only follow-up will trigger the final workflow check.
 
 ### Current production-readiness checkpoint — 2026-12-08
 
 - Repository fixes in this remediation: tenant-scoped case-normalized shop-code checks, industry changes blocked pending managed migration, tenant IDs carried through M-Pesa/print fiscalization jobs, deterministic concurrent pending-sale stock reservation coverage, configurable Playwright server port, and a measured 70% CI coverage floor (local PCOV result: 70.1%).
 - Remaining code work from the review: complete the tenant financial audit chain for shift, refund, price, credit, pharmacy dispense, and subscription mutations; add a general static check restricting all-tenant scope escapes; finish parcel-delivery domain workflows and other industry-specific functionality before marketing those modules as complete.
 - Not addressed — operational: live M-Pesa settlement/provider reconciliation; production-engine restore and uploads/key recovery drill; pharmacist credential verification; eTIMS approval; production deployment/rollback and host configuration checks; external alert delivery and on-call readiness.
-- Final pushed SHA and GitHub Actions job results are recorded in the newest `PROGRESS_LOG.md` entry after CI completes.
+- Implementation SHA and per-job GitHub Actions results are recorded in `PROGRESS_LOG.md` L-0149. The documentation-only follow-up's workflow result is tracked for the final report.
 
 ## POS, tenant operations, and industry-module follow-up — 2026-11-25
 
