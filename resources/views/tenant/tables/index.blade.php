@@ -137,9 +137,11 @@
         <a href="{{ route('tenant.pos.checkout') }}" class="btn btn-secondary" style="text-decoration:none;">
             <i class="bi bi-display"></i> Open POS Terminal
         </a>
-        <button type="button" class="btn" onclick="window.BleMotion.openModal(document.getElementById('add-table-modal'))">
-            <i class="bi bi-plus-lg"></i> Add Dining Tables
-        </button>
+        @if(auth()->user()->hasPermission('users.manage'))
+            <button type="button" class="btn" onclick="window.BleMotion.openModal(document.getElementById('add-table-modal'))">
+                <i class="bi bi-plus-lg"></i> Add Dining Tables
+            </button>
+        @endif
     </div>
 </div>
 
@@ -269,23 +271,29 @@
     @empty
         <div class="card" style="grid-column: 1 / -1; padding: 40px; text-align: center; color: #64748b;">
             <i class="bi bi-grid-3x3" style="font-size: 32px; display: block; margin-bottom: 8px; color: #94a3b8;"></i>
-            No dining tables registered yet. Click <strong>Add Dining Table</strong> to create your floor layout.
+            No dining tables registered yet. Click <strong>Add Dining Tables</strong> to create your floor layout.
         </div>
     @endforelse
 </div>
 
+@if(auth()->user()->hasPermission('users.manage'))
 {{-- Add Table Modal --}}
 <div id="add-table-modal" class="modal-overlay" style="display: none;" aria-hidden="true">
         <div class="card motion-modal-panel" role="dialog" aria-modal="true" aria-label="Add dining tables" tabindex="-1" style="width: 100%; max-width: 680px; padding: 24px; max-height:90vh; overflow:auto;">
         <h2 style="font-size: 18px; font-weight: 600; margin: 0 0 8px 0; color: #0f172a;">Create Numbered Tables</h2>
-        <p class="muted" style="font-size:13px;margin:0 0 16px;">Enter how many tables to add. The first batch starts at Table 1; each later batch continues after the existing table numbers.</p>
+        <p class="muted" style="font-size:13px;margin:0 0 16px;">Enter how many tables to add at once. Each table gets numbered sequentially from 1 to max (or continues after your existing tables).</p>
         <form method="post" action="{{ route('tenant.tables.store') }}">
             @csrf
 
+            @php
+                $selectedShopId = (int) old('shop_id', $shops->first()?->id ?? 0);
+                $initialNextNumber = (int) ($nextTableNumbersByShop[$selectedShopId] ?? 1);
+            @endphp
+
             <div style="margin-bottom: 14px;">
-                <x-input type="select" name="shop_id" label="Restaurant, Hotel or Bar Branch" required>
+                <x-input type="select" id="table-batch-shop-id" name="shop_id" label="Restaurant, Hotel or Bar Branch" required>
                     @foreach($shops as $shop)
-                        <option value="{{ $shop->id }}">{{ $shop->name }}</option>
+                        <option value="{{ $shop->id }}" @selected($selectedShopId === (int) $shop->id)>{{ $shop->name }}</option>
                     @endforeach
                 </x-input>
             </div>
@@ -300,15 +308,16 @@
                     $tableConfigs = old('tables', []);
                 @endphp
                 @for($i = 1; $i <= $tableCount; $i++)
+                    @php $tableNumber = $initialNextNumber + $i - 1; @endphp
                     <div data-table-config-index="{{ $i }}" style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end;padding:10px;border:1px solid var(--clr-border);border-radius:8px;">
                         <div>
-                            <label for="table-{{ $i }}-seats" style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">New table {{ $i }} seat count</label>
+                            <label for="table-{{ $i }}-seats" style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Table {{ $tableNumber }} seat count</label>
                             <input id="table-{{ $i }}-seats" class="form-control" type="number" name="tables[{{ $i }}][seating_capacity]" value="{{ $tableConfigs[$i]['seating_capacity'] ?? 4 }}" min="1" max="50" required>
                             @error("tables.$i.seating_capacity") <small class="ui-error-text">{{ $message }}</small> @enderror
                         </div>
                         <div>
                             <label for="table-{{ $i }}-color" style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Color</label>
-                            <input id="table-{{ $i }}-color" type="color" name="tables[{{ $i }}][color]" value="{{ $tableConfigs[$i]['color'] ?? '#15803d' }}" aria-label="Color for new table {{ $i }}" style="width:54px;height:38px;padding:3px;border:1px solid var(--clr-border);border-radius:6px;background:var(--clr-surface);" required>
+                            <input id="table-{{ $i }}-color" type="color" name="tables[{{ $i }}][color]" value="{{ $tableConfigs[$i]['color'] ?? '#15803d' }}" aria-label="Color for Table {{ $tableNumber }}" style="width:54px;height:38px;padding:3px;border:1px solid var(--clr-border);border-radius:6px;background:var(--clr-surface);" required>
                             @error("tables.$i.color") <small class="ui-error-text">{{ $message }}</small> @enderror
                         </div>
                     </div>
@@ -317,15 +326,15 @@
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
                 <x-input type="select" name="zone" label="Dining Zone" required>
-                    <option value="Main Dining">Main Dining</option>
-                    <option value="Terrace & Garden">Terrace &amp; Garden</option>
-                    <option value="VIP Lounge">VIP Lounge</option>
-                    <option value="Bar Counter">Bar Counter</option>
+                    <option value="Main Dining" @selected(old('zone', 'Main Dining') === 'Main Dining')>Main Dining</option>
+                    <option value="Terrace & Garden" @selected(old('zone') === 'Terrace & Garden')>Terrace &amp; Garden</option>
+                    <option value="VIP Lounge" @selected(old('zone') === 'VIP Lounge')>VIP Lounge</option>
+                    <option value="Bar Counter" @selected(old('zone') === 'Bar Counter')>Bar Counter</option>
                 </x-input>
                 <x-input type="select" name="status" label="Initial Status" required>
-                    <option value="available">Available</option>
-                    <option value="occupied">Occupied</option>
-                    <option value="reserved">Reserved</option>
+                    <option value="available" @selected(old('status', 'available') === 'available')>Available</option>
+                    <option value="occupied" @selected(old('status') === 'occupied')>Occupied</option>
+                    <option value="reserved" @selected(old('status') === 'reserved')>Reserved</option>
                 </x-input>
             </div>
 
@@ -340,8 +349,10 @@
 </div>
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">
     (() => {
+        const shopSelect = document.getElementById('table-batch-shop-id');
         const countInput = document.getElementById('number-of-tables');
         const configurations = document.getElementById('table-configurations');
+        const nextNumbersByShop = @json($nextTableNumbersByShop ?? []);
         if (!countInput || !configurations) return;
 
         const rebuildConfigurations = () => {
@@ -354,9 +365,11 @@
                 });
             });
 
+            const startNumber = Number.parseInt(nextNumbersByShop[shopSelect?.value] || '1', 10) || 1;
             const count = Math.min(200, Math.max(0, Number.parseInt(countInput.value || '0', 10) || 0));
             configurations.replaceChildren();
             for (let index = 1; index <= count; index++) {
+                const tableNumber = startNumber + index - 1;
                 const values = saved.get(String(index)) || { seating_capacity: '4', color: '#15803d' };
                 const row = document.createElement('div');
                 row.dataset.tableConfigIndex = String(index);
@@ -365,7 +378,7 @@
                 const seatsWrap = document.createElement('div');
                 const seatsLabel = document.createElement('label');
                 seatsLabel.htmlFor = `table-${index}-seats`;
-                seatsLabel.textContent = `New table ${index} seat count`;
+                seatsLabel.textContent = `Table ${tableNumber} seat count`;
                 seatsLabel.style.cssText = 'display:block;font-size:12px;font-weight:600;margin-bottom:4px;';
                 const seats = document.createElement('input');
                 seats.id = `table-${index}-seats`;
@@ -388,7 +401,7 @@
                 color.type = 'color';
                 color.name = `tables[${index}][color]`;
                 color.value = values.color;
-                color.setAttribute('aria-label', `Color for new table ${index}`);
+                color.setAttribute('aria-label', `Color for Table ${tableNumber}`);
                 color.style.cssText = 'width:54px;height:38px;padding:3px;border:1px solid var(--clr-border);border-radius:6px;background:var(--clr-surface);';
                 color.required = true;
                 colorWrap.append(colorLabel, color);
@@ -398,6 +411,7 @@
         };
 
         countInput.addEventListener('input', rebuildConfigurations);
+        shopSelect?.addEventListener('change', rebuildConfigurations);
 
         const errors = @json($errors->keys());
         const tableFormFields = ['shop_id', 'number_of_tables', 'zone', 'status', 'notes'];
@@ -406,4 +420,5 @@
         }
     })();
 </script>
+@endif
 @endsection

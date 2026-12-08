@@ -7,6 +7,7 @@ use App\Models\IndustryTemplate;
 use App\Models\Module;
 use App\Models\Plan;
 use App\Models\ProvisioningRun;
+use App\Models\Shop;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\TenantDomain;
@@ -70,7 +71,7 @@ class PlatformTenantController extends Controller
         $industries = IndustryTemplate::query()->where('is_active', true)->orderBy('name')->get();
         $selectedIndustry = old('industry', $industries->first()?->slug);
         $selectedTemplate = $industries->firstWhere('slug', $selectedIndustry);
-        $defaultModules = old('module_slugs', $selectedTemplate?->default_modules ?? []);
+        $defaultModules = old('module_slugs', $selectedTemplate ? ($selectedTemplate->default_modules ?? []) : []);
 
         return view('platform.tenants.create', [
             'plans' => Plan::query()->where('is_active', true)->where('pricing_model', 'recurring')->orderBy('monthly_price')->get(),
@@ -92,7 +93,7 @@ class PlatformTenantController extends Controller
         $validated = $request->validate([
             'legal_name' => ['required', 'string', 'max:255'],
             'trading_name' => ['nullable', 'string', 'max:255'],
-            'code' => ['nullable', 'string', 'max:32', 'unique:tenants,code'],
+            'code' => ['nullable', 'string', 'max:32'],
             'kra_pin' => ['nullable', 'string', 'max:32', 'unique:tenants,kra_pin'],
             'industry' => ['required', 'string', 'exists:industry_templates,slug'],
             'plan_code' => ['required', 'string', 'exists:plans,code'],
@@ -137,7 +138,10 @@ class PlatformTenantController extends Controller
         $validated['owner_password_ciphertext'] = Crypt::encryptString(Hash::make($validated['password']));
         unset($validated['password'], $validated['password_confirmation']);
 
-        $validated['code'] = $validated['code'] ?: Tenant::generateUniqueCode();
+        $submittedCode = trim((string) ($validated['code'] ?? ''));
+        $validated['code'] = ($submittedCode !== '' && ! Tenant::query()->where('code', $submittedCode)->exists())
+            ? $submittedCode
+            : Tenant::generateUniqueCode();
         $baseSlug = Str::slug($validated['legal_name']) ?: 'tenant';
         $slug = rtrim(Str::limit($baseSlug, 64, ''), '-') ?: 'tenant';
         $suffix = 1;
@@ -197,8 +201,9 @@ class PlatformTenantController extends Controller
         $authorizer->ensure($request->user('platform'), 'platform.tenants.update');
 
         return view('platform.tenants.edit', [
-            'tenant' => $tenant->load('domains'),
+            'tenant' => $tenant->load(['domains', 'shops']),
             'owner' => $this->tenantOwner($tenant),
+            'industries' => IndustryTemplate::query()->where('is_active', true)->orderBy('name')->get(),
         ]);
     }
 
@@ -214,6 +219,8 @@ class PlatformTenantController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'trading_name' => ['nullable', 'string', 'max:255'],
+            'code' => ['nullable', 'string', 'max:32', Rule::unique('tenants', 'code')->ignore($tenant->id)],
+            'slug' => ['nullable', 'string', 'max:64', 'alpha_dash', Rule::unique('tenants', 'slug')->ignore($tenant->id)],
             'kra_pin' => ['nullable', 'string', 'max:32', Rule::unique('tenants', 'kra_pin')->ignore($tenant->id)],
             'registration_number' => ['nullable', 'string', 'max:64'],
             'business_type' => ['required', 'string', 'max:64'],
@@ -228,9 +235,48 @@ class PlatformTenantController extends Controller
             'currency' => ['required', 'string', 'size:3'],
             'timezone' => ['required', 'timezone'],
             'domain' => ['required', 'string', 'max:120', Rule::unique('tenant_domains', 'domain')->ignore($tenant->primaryDomain()?->id)],
+            'shops' => ['nullable', 'array'],
+            'shops.*.name' => ['required', 'string', 'max:255'],
+            'shops.*.code' => ['required', 'string', 'max:32'],
             'password' => ['nullable', 'confirmed', 'string', PasswordRule::min(12)->letters()->mixedCase()->numbers()->symbols()],
         ]);
         $validated['owner_email'] = mb_strtolower($validated['owner_email']);
+        if (empty($validated['code'])) {
+            $validated['code'] = $tenant->code;
+        }
+        if (empty($validated['slug'])) {
+            $validated['slug'] = $tenant->slug;
+        } else {
+            $validated['slug'] = Str::slug($validated['slug']) ?: $tenant->slug;
+        }
+
+        if (! empty($validated['shops'])) {
+            $existingShops = Shop::query()
+                ->where('tenant_id', $tenant->id)
+                ->get(['id', 'code'])
+                ->keyBy('id');
+            $shopCodes = [];
+
+            foreach ($validated['shops'] as $shopId => $shopData) {
+                $shopId = (int) $shopId;
+                if (! $existingShops->has($shopId)) {
+                    throw ValidationException::withMessages(['shops' => 'A branch does not belong to this tenant.']);
+                }
+
+                $code = strtoupper(trim((string) $shopData['code']));
+                if (isset($shopCodes[$code])) {
+                    throw ValidationException::withMessages(['shops' => 'Each branch must have a unique shop code.']);
+                }
+                $shopCodes[$code] = true;
+
+                foreach ($existingShops as $existingShop) {
+                    if ((int) $existingShop->id !== $shopId
+                        && strtoupper(trim((string) $existingShop->code)) === $code) {
+                        throw ValidationException::withMessages(['shops' => 'Each branch must have a unique shop code.']);
+                    }
+                }
+            }
+        }
 
         if ($request->filled('password') && ! $owner) {
             throw ValidationException::withMessages(['password' => 'This tenant has no owner account to update.']);
@@ -238,7 +284,19 @@ class PlatformTenantController extends Controller
 
         $oldDomain = $tenant->primaryDomain()?->domain;
         $ownerChanged = DB::transaction(function () use ($tenant, $owner, $validated): bool {
-            $tenant->update(collect($validated)->except(['domain', 'password', 'password_confirmation'])->all());
+            $tenant->update(collect($validated)->except(['domain', 'shops', 'password', 'password_confirmation'])->all());
+
+            if (! empty($validated['shops'])) {
+                foreach ($validated['shops'] as $shopId => $shopData) {
+                    $shop = Shop::query()
+                        ->where('tenant_id', $tenant->id)
+                        ->findOrFail((int) $shopId);
+                    $shop->update([
+                        'name' => trim((string) $shopData['name']),
+                        'code' => strtoupper(trim((string) $shopData['code'])),
+                    ]);
+                }
+            }
 
             if ($owner) {
                 $owner->forceFill([

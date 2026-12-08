@@ -50,6 +50,10 @@ class TableController extends Controller
         })->values();
         $shops = Shop::query()->where('tenant_id', $tenant->id)->orderBy('name')->get();
         $zones = DiningTable::query()->where('tenant_id', $tenant->id)->distinct()->pluck('zone');
+        $nextTableNumbersByShop = [];
+        foreach ($shops as $shop) {
+            $nextTableNumbersByShop[$shop->id] = $this->resolveNextTableNumber((int) $tenant->id, (int) $shop->id);
+        }
 
         // Floor plan stats
         $stats = [
@@ -66,11 +70,12 @@ class TableController extends Controller
             'shops' => $shops,
             'zones' => $zones,
             'stats' => $stats,
+            'nextTableNumbersByShop' => $nextTableNumbersByShop,
         ]);
     }
 
     /**
-     * Store a newly created dining table.
+     * Store newly created numbered dining tables (1 through max, or continuing sequentially).
      */
     public function store(Request $request): RedirectResponse
     {
@@ -80,9 +85,11 @@ class TableController extends Controller
         $validated = $request->validate([
             'shop_id' => ['required', 'integer', Rule::exists('shops', 'id')->where('tenant_id', $tenant->id)],
             'number_of_tables' => ['required', 'integer', 'min:1', 'max:200'],
-            'tables' => ['required', 'array'],
-            'tables.*.seating_capacity' => ['required', 'integer', 'min:1', 'max:50'],
-            'tables.*.color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'tables' => ['nullable', 'array'],
+            'tables.*.seating_capacity' => ['required_with:tables', 'integer', 'min:1', 'max:50'],
+            'tables.*.color' => ['required_with:tables', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'seating_capacity' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'zone' => ['required', 'string', 'max:64'],
             'status' => ['required', 'string', Rule::in(['available', 'occupied', 'reserved', 'cleaning'])],
             'notes' => ['nullable', 'string', 'max:255'],
@@ -90,37 +97,33 @@ class TableController extends Controller
             'number_of_tables.required' => 'Number of tables is required.',
             'number_of_tables.min' => 'Create at least 1 table.',
             'number_of_tables.max' => 'You can create up to 200 tables at a time.',
-            'tables.required' => 'Set the seats and color for each table.',
-            'tables.*.seating_capacity.required' => 'Enter the seat capacity for each table.',
-            'tables.*.color.required' => 'Choose a color for each table.',
+            'tables.*.seating_capacity.required_with' => 'Enter the seat capacity for each table.',
+            'tables.*.color.required_with' => 'Choose a color for each table.',
             'tables.*.color.regex' => 'Each table color must be a valid hex color.',
+            'color.regex' => 'Table color must be a valid hex color.',
         ]);
 
         $numberOfTables = (int) $validated['number_of_tables'];
-        if (count($validated['tables']) !== $numberOfTables) {
+        $submittedTables = $validated['tables'] ?? null;
+        if (is_array($submittedTables) && count($submittedTables) !== $numberOfTables) {
             throw ValidationException::withMessages([
                 'number_of_tables' => 'Set the seats and color for every table in this batch.',
             ]);
         }
 
-        $createdRange = DB::transaction(function () use ($tenant, $validated, $numberOfTables): array {
-            Shop::query()->where('tenant_id', $tenant->id)->lockForUpdate()->findOrFail($validated['shop_id']);
-            $existingTables = DiningTable::query()
-                ->where('tenant_id', $tenant->id)
-                ->where('shop_id', $validated['shop_id'])
-                ->get(['name', 'code']);
-            $existingNumbers = [];
-            foreach ($existingTables as $table) {
-                foreach ([$table->name => '/^Table\\s+0*(\\d+)$/i', $table->code => '/^T-0*(\\d+)$/i'] as $value => $pattern) {
-                    if (preg_match($pattern, $value, $matches)) {
-                        $existingNumbers[(int) $matches[1]] = true;
-                    }
-                }
-            }
+        $defaultSeats = (int) ($validated['seating_capacity'] ?? 4);
+        $defaultColor = strtoupper((string) ($validated['color'] ?? '#15803D'));
+        $tableConfigs = is_array($submittedTables)
+            ? array_values($submittedTables)
+            : array_fill(0, $numberOfTables, [
+                'seating_capacity' => $defaultSeats,
+                'color' => $defaultColor,
+            ]);
 
-            $firstNumber = $existingNumbers === [] ? 1 : max(array_keys($existingNumbers)) + 1;
+        $createdRange = DB::transaction(function () use ($tenant, $validated, $numberOfTables, $tableConfigs): array {
+            Shop::query()->where('tenant_id', $tenant->id)->lockForUpdate()->findOrFail($validated['shop_id']);
+            $firstNumber = $this->resolveNextTableNumber((int) $tenant->id, (int) $validated['shop_id']);
             $lastNumber = $firstNumber + $numberOfTables - 1;
-            $tableConfigs = array_values($validated['tables']);
             $newTables = [];
             for ($offset = 0; $offset < $numberOfTables; $offset++) {
                 $number = $firstNumber + $offset;
@@ -131,8 +134,8 @@ class TableController extends Controller
                     'name' => 'Table '.$number,
                     'code' => 'T-'.str_pad((string) $number, 6, '0', STR_PAD_LEFT),
                     'zone' => $validated['zone'],
-                    'seating_capacity' => $tableOptions['seating_capacity'],
-                    'color' => strtoupper($tableOptions['color']),
+                    'seating_capacity' => (int) $tableOptions['seating_capacity'],
+                    'color' => strtoupper((string) $tableOptions['color']),
                     'status' => $validated['status'],
                     'notes' => $validated['notes'] ?? null,
                     'is_active' => true,
@@ -148,6 +151,26 @@ class TableController extends Controller
 
         return redirect()->route('tenant.tables.index')
             ->with('success', "Added {$numberOfTables} table(s), numbered {$createdRange[0]} through {$createdRange[1]}.");
+    }
+
+    private function resolveNextTableNumber(int $tenantId, int $shopId): int
+    {
+        $existingTables = DiningTable::query()
+            ->where('tenant_id', $tenantId)
+            ->where('shop_id', $shopId)
+            ->get(['name', 'code']);
+
+        $existingNumbers = [];
+        foreach ($existingTables as $table) {
+            if (preg_match('/^Table\s+0*(\d+)$/i', (string) $table->name, $matches)) {
+                $existingNumbers[(int) $matches[1]] = true;
+            }
+            if (preg_match('/^T-0*(\d+)$/i', (string) $table->code, $matches)) {
+                $existingNumbers[(int) $matches[1]] = true;
+            }
+        }
+
+        return $existingNumbers === [] ? 1 : max(array_keys($existingNumbers)) + 1;
     }
 
     /**

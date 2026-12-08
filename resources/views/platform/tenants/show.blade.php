@@ -11,7 +11,7 @@
         </div>
         <div>
             @if(auth('platform')->user()->hasPermission('platform.tenants.update'))
-                <a href="{{ route('platform.tenants.edit', $tenant) }}" class="btn btn-secondary" style="margin-right:10px;">Edit Tenant</a>
+                <a href="{{ route('platform.tenants.edit', $tenant) }}" class="btn btn-secondary" style="margin-right:10px;"><i class="bi bi-pencil-square"></i> Edit Tenant</a>
             @endif
             <span style="padding: 6px 12px; border-radius: 4px; font-weight: 600; background: transparent; {{ $tenant->status === 'active' ? 'color: var(--clr-green);' : ($tenant->status === 'suspended' ? 'color: var(--clr-red);' : 'color: var(--clr-muted);') }}; box-shadow: var(--shadow-sm);">
                 Status: {{ ucfirst($tenant->status) }}

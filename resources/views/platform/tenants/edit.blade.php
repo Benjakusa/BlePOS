@@ -15,11 +15,40 @@
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
             <x-input type="text" name="name" label="Legal Business Name" :value="old('name', $tenant->name)" required />
             <x-input type="text" name="trading_name" label="Trading Name" :value="old('trading_name', $tenant->trading_name)" />
+            <x-input type="text" name="code" label="Tenant Number" :value="old('code', $tenant->code)" maxlength="32" required />
+            <x-input type="text" name="slug" label="Tenant Slug" :value="old('slug', $tenant->slug)" maxlength="64" required />
             <x-input type="text" name="kra_pin" label="KRA PIN" :value="old('kra_pin', $tenant->kra_pin)" />
             <x-input type="text" name="registration_number" label="Registration Number" :value="old('registration_number', $tenant->registration_number)" />
             <x-input type="text" name="business_type" label="Business Type" :value="old('business_type', $tenant->business_type)" required />
-            <x-input type="text" name="industry" label="Industry" :value="old('industry', $tenant->industry)" required />
+            @php
+                $selectedIndustry = old('industry', $tenant->industry);
+                $industrySlugs = isset($industries) ? $industries->pluck('slug')->all() : [];
+            @endphp
+            @if(isset($industries) && $industries->isNotEmpty())
+                <x-input type="select" name="industry" label="Industry" required>
+                    @foreach($industries as $ind)
+                        <option value="{{ $ind->slug }}" @selected($selectedIndustry === $ind->slug)>{{ $ind->name }}</option>
+                    @endforeach
+                    @if($selectedIndustry && ! in_array($selectedIndustry, $industrySlugs, true))
+                        <option value="{{ $selectedIndustry }}" selected>{{ ucfirst(str_replace(['_', '-'], ' ', $selectedIndustry)) }}</option>
+                    @endif
+                </x-input>
+            @else
+                <x-input type="text" name="industry" label="Industry" :value="$selectedIndustry" required />
+            @endif
         </div>
+
+        @if($tenant->shops->isNotEmpty())
+            <h3 style="margin-top:22px;">Branches &amp; Shops</h3>
+            <div style="display:grid;gap:10px;">
+                @foreach($tenant->shops as $shop)
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                        <x-input type="text" name="shops[{{ $shop->id }}][name]" label="Branch Name" :value="old('shops.'.$shop->id.'.name', $shop->name)" required />
+                        <x-input type="text" name="shops[{{ $shop->id }}][code]" label="Shop Code" :value="old('shops.'.$shop->id.'.code', $shop->code)" maxlength="32" required />
+                    </div>
+                @endforeach
+            </div>
+        @endif
 
         <h3 style="margin-top:22px;">Owner account</h3>
         @unless($owner)

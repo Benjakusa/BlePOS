@@ -71,7 +71,7 @@
             </a>
             @endif
 
-            @if(in_array(($tenant->industry ?? null), ['restaurant', 'hotel'], true) && auth()->user()->hasPermission('pos.sale.create'))
+            @if(in_array($industry, ['restaurant', 'hotel', 'bar'], true) && auth()->user()->hasPermission('pos.sale.create'))
             <a href="{{ route('tenant.tables.index') }}"
                class="nav-link {{ request()->routeIs('tenant.tables.*') ? 'active' : '' }}"
                data-tooltip="Floor Plan & Tables"

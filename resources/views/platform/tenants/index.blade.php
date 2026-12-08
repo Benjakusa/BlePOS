@@ -84,7 +84,12 @@
                                 <code>{{ $tenant->primaryDomain()?->domain ?? 'None' }}</code>
                             </td>
                             <td style="text-align: right;">
-                                <div class="table-actions" style="justify-content: flex-end;">
+                                <div class="table-actions" style="justify-content: flex-end; gap: 6px;">
+                                    @if(auth('platform')->user()->hasPermission('platform.tenants.update'))
+                                        <a href="{{ route('platform.tenants.edit', $tenant) }}" class="btn-ghost" data-tooltip="Edit Tenant" aria-label="Edit Tenant">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </a>
+                                    @endif
                                     <a href="{{ route('platform.tenants.show', $tenant) }}" class="btn-ghost" data-tooltip="Manage Tenant" aria-label="Manage Tenant">
                                         <i class="bi bi-sliders"></i>
                                     </a>

@@ -159,11 +159,17 @@
                 .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
                 .toLowerCase().replace(/[^a-z0-9]+/g, '-')
                 .replace(/^-+|-+$/g, '').slice(0, 64).replace(/-+$/g, '') || 'tenant';
-            if (slugField) slugField.value = slug;
-            if (domainField) domainField.value = `${slug}.sangopos.co.ke`;
+            if (slugField) {
+                slugField.value = slug;
+                slugField.closest('.ui-field')?.classList.toggle('has-value', Boolean(slug));
+            }
+            if (domainField) {
+                domainField.value = `${slug}.sangopos.co.ke`;
+                domainField.closest('.ui-field')?.classList.toggle('has-value', true);
+            }
         };
         legalName?.addEventListener('input', updateTenantAddress);
-        if (!legalName?.value) updateTenantAddress();
+        if (!slugField?.value || !domainField?.value) updateTenantAddress();
 
         const moduleChoices = Array.from(document.querySelectorAll('.onboarding-module-choice'));
         industry?.addEventListener('change', () => {
