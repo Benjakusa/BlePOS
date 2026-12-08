@@ -1,13 +1,20 @@
 # BlePOS Progress Ledger
 
 ## Session header
-- Last updated: 2026-12-07 10:00 UTC / 13:00 EAT
-- Last agent / session ID: codex-progress-and-test-follow-up-2026-11-25
-- Current tier / phase: POS and tenant operations follow-up; five industry modules and employee activity reporting are in the worktree.
-- Build status: `npm run build` passed (2026-11-25).
-- Last full test run: `php artisan test --compact`, 462 tests and 4,157 assertions passed on local MySQL and SQLite (2026-12-08).
-- Resume verification: `vendor/bin/pint --dirty` and `vendor/bin/pint --test` passed; browser acceptance passed (4 end-to-end tests) against fresh isolated SQLite; migration and fixture seeding passed.
-- Git working branch / checkpoint: `main`; pushed commit `be0049b` (platform restart fix and centered authentication card).
+- Last updated: 2026-12-08 18:31 UTC / 21:31 EAT
+- Last agent / session ID: Codex production-readiness remediation
+- Current tier / phase: Production-readiness remediation and verification.
+- Build status: `npm run build` passed (2026-12-08).
+- Last full test run: 473 tests; SQLite passed 472 and skipped the database-lock concurrency test (2026-12-08).
+- Resume verification: SQLite 4,238 assertions; MySQL/PostgreSQL matrix results are recorded in the latest `PROGRESS_LOG.md` entry; Playwright 7 passed; Pint and dependency audits passed.
+- Git working branch / checkpoint: `main`; source checkpoint `7616267` before this remediation's commits.
+
+### Current production-readiness checkpoint — 2026-12-08
+
+- Repository fixes in this remediation: tenant-scoped case-normalized shop-code checks, industry changes blocked pending managed migration, tenant IDs carried through M-Pesa/print fiscalization jobs, deterministic concurrent pending-sale stock reservation coverage, configurable Playwright server port, and a measured 70% CI coverage floor (local PCOV result: 70.1%).
+- Remaining code work from the review: complete the tenant financial audit chain for shift, refund, price, credit, pharmacy dispense, and subscription mutations; add a general static check restricting all-tenant scope escapes; finish parcel-delivery domain workflows and other industry-specific functionality before marketing those modules as complete.
+- Not addressed — operational: live M-Pesa settlement/provider reconciliation; production-engine restore and uploads/key recovery drill; pharmacist credential verification; eTIMS approval; production deployment/rollback and host configuration checks; external alert delivery and on-call readiness.
+- Final pushed SHA and GitHub Actions job results are recorded in the newest `PROGRESS_LOG.md` entry after CI completes.
 
 ## POS, tenant operations, and industry-module follow-up — 2026-11-25
 
@@ -35,19 +42,19 @@
 
 ## P0/P1 Remediation — 2026-11-25
 
-- Current suite: **CURRENT SUITE: 462 tests, 4,157 assertions** (`php artisan test --compact`, local MySQL and SQLite). `README.md` and this ledger use the same marker; `scripts/progress-check --verify-count` compares it with a fresh suite run.
-- P0-1 POS: **PARTIAL**. Server DB prices/tax, discount permission/cap, required idempotency key, duplicate fingerprint, transaction stock lock, and payment/credit balance checks are covered. New adversarial tests include `test_sale_requires_an_idempotency_key_and_duplicate_key_returns_the_original_sale` and `test_discount_permission_does_not_allow_discount_above_the_configured_cap`. Initial pre-fix run: both tests failed (missing key accepted; above-cap discount accepted); current full suite passes. No real parallel-request concurrency test yet.
+- Current suite: **CURRENT SUITE: 473 tests, 4,238 assertions** (`php artisan test --compact` on SQLite; the concurrency test is explicitly skipped because SQLite does not model row locks). `README.md` and this ledger use the same marker; `scripts/progress-check --verify-count` compares it with a fresh suite run.
+- P0-1 POS: **PARTIAL**. Server DB prices/tax, discount permission/cap, required idempotency key, duplicate fingerprint, transaction stock lock, and payment/credit balance checks are covered. `PendingSaleReservationConcurrencyTest` exercises two independent workers contending on one pending sale against MySQL and PostgreSQL; SQLite skips it because SQLite does not model row locks.
 - P0-2 billing: **PARTIAL**. STK creates pending payment attempts and activation is only in verified settlement/reconciliation paths; arbitrary service payment recording now requires source, evidence, and a platform reconciler. `test_billing_service_rejects_payment_without_verified_reconciliation_source` and tenant payment tests pass. Subscription `awaiting_payment` lifecycle and the full route-level step-up audit scenario still need coverage.
-- P0-3 callbacks: **PARTIAL**. Callback credential/checkout/merchant/amount/receipt validation, duplicate handling, failed-result recording, pending transaction persistence, unmatched callback retention, and token/IP throttling are implemented and tested in `MpesaCallbackReconciliationTest`. POS sale completion and stock deduction from a confirmed callback are not wired; no live provider callback was exercised.
+- P0-3 callbacks: **CODE PATH WIRED; PROVIDER VALIDATION OPERATIONAL**. A valid callback now calls the POS sale finalizer and reserves/settles stock atomically; callback reconciliation tests cover duplicate and mismatched events. No live provider callback or settlement was exercised.
 - P0-4 pharmacy: **PARTIAL**. Pharmacy route entitlement, batch/prescription validation in checkout, atomic dispensing, and batch/log regression tests pass. Controlled-substance policy and pharmacist MFA step-up coverage are incomplete; generic pharmacy POS entitlement/product-creation matrix remains open.
 - P0-5 backups: **PARTIAL**. Existing service writes encrypted database artifacts and verifies stored-byte SHA-256, prunes real artifacts, and restores only to isolated SQLite. This session did not run MySQL/PostgreSQL dump binaries or add the requested full artifact failure/restore adversarial matrix. Production restore promotion remains deliberately unavailable.
 - P1-1 tenant MFA: **PARTIAL**. Mandatory MFA requirements now include shop managers and pharmacists, sensitive permission holders, and logout clears the session marker. Role login, step-up freshness, and one-time recovery adversarial tests remain incomplete.
-- P1-2 tenant context: **PARTIAL**. Tenant-scoped queries now throw `TenantContextMissingException` without a tenant or explicit all-tenant context; tenant routes require resolved context and context is cleared in `finally`. Job context propagation and the allow-all static analyzer are not complete; test/seeder helpers still explicitly enable all-tenant access.
-- P1-3 CI/counts: **PARTIAL**. CI matrix now covers PHP 8.3/8.4 and SQLite/MySQL/PostgreSQL, runs fresh seeded migrations and coverage, and checks the README/ledger count. Only the local SQLite suite was executed here; CI matrix and remote audit results remain unverified.
-- P1-4 STK linkage: **PARTIAL**. STK requires a server-created `pending_payment` sale, derives amount/reference from it, rejects recent duplicates, and is rate-limited per cashier/shop/hashed phone. No pending-checkout creation/settlement flow currently creates that sale state, so end-to-end checkout remains blocked.
+- P1-2 tenant context: **PARTIAL**. Tenant-scoped queries fail closed without tenant context; jobs that cross tenant scopes must carry and constrain by tenant ID. Test/seeder helpers retain explicit all-tenant context, and a general static checker restricting that escape hatch remains open.
+- P1-3 CI/counts: **PARTIAL**. CI matrix covers PHP 8.3/8.4 and SQLite/MySQL/PostgreSQL, fresh seeded migrations, a 70% coverage floor, and the test-count consistency guard. Local validation passed on SQLite, MySQL 8, and PostgreSQL 16; final remote CI evidence is recorded after push.
+- P1-4 STK linkage: **CODE PATH WIRED; PROVIDER VALIDATION OPERATIONAL**. POS creates a pending sale before STK, derives amount/reference from that sale, reserves stock, and the verified callback finalizes payment and stock once. Sandbox/provider reconciliation and live settlement remain unverified.
 - P1-5 production configuration: **PARTIAL**. Shared production assertions and `platform:production-check` report APP_ENV/debug/key, secure cookies/HTTPS, DB, object storage, queue/cache, and trusted-proxy requirements. The command was discovered and violation reporting tested; production boot against a documented production environment was not run.
-- P1-6 tenant audit: **PARTIAL**. Per-tenant SHA-256 chains now record sale creation/void and stock movements; `platform:audit-verify` verifies those chains, and `test_tenant_financial_audit_chain_verifies_and_detects_tampering` passes. Shift, price, refund, credit-limit, dispense, and subscription mutations are not yet wired.
-- Full PHP test suite, frontend build, and focused hardening tests passed. Local Pint initially identified formatting issues; changed PHP files were formatted, and a final `vendor/bin/pint --test` result is recorded below. MySQL/PostgreSQL CI, live provider reconciliation, and real multi-process oversell tests remain outstanding.
+- P1-6 tenant audit: **PARTIAL**. Per-tenant SHA-256 chains record sale creation/void and inventory movements and can be verified with `platform:audit-verify`. Shift, price, refund, credit-limit, pharmacy dispense, and subscription mutation coverage remains incomplete.
+- Full PHP test suite, frontend build, focused hardening tests, and cross-database reservation concurrency test passed locally. Live provider reconciliation and real deployment checks remain operational.
 
 ## Platform styling restart follow-up — 2026-11-25
 
@@ -66,7 +73,7 @@
 ## Latest session verification
 | Suite | Command | Date | Passed | Failed | Skipped | Notes |
 |---|---|---|---:|---:|---:|---|
-| Current authoritative PHP suite | `php artisan test --compact` | 2026-12-08 | 462 | 0 | 0 | **CURRENT SUITE: 462 tests, 4,157 assertions**; local MySQL and SQLite. |
+| Current authoritative PHP suite | `php artisan test --compact` | 2026-12-08 | 473 | 1 skipped | 0 | **CURRENT SUITE: 473 tests, 4,238 assertions**; SQLite suite, database-lock concurrency test skipped. MySQL/PostgreSQL suite results in latest `PROGRESS_LOG.md` entry. |
 | Current PHP style | `vendor/bin/pint --test` | 2026-11-25 | Passed | — | — | Changed PHP files formatted; final style check recorded after remediation. |
 | Current frontend build | `npm run build` | 2026-11-25 | Passed | — | — | Vite production assets generated. |
 | Focused release hardening | `php artisan test --compact tests/Feature/ReleaseHardeningTest.php tests/Feature/TenantCatalogTest.php tests/Feature/PosProductImageAndStkPushTest.php tests/Feature/TenantPosAndShiftTest.php tests/Feature/PharmacyCheckoutSafetyTest.php` | 2026-11-25 | 18 | 0 | 0 | 96 assertions. |

@@ -368,7 +368,7 @@ php artisan platform:audit-verify
 ./scripts/progress-check
 ```
 
-Current verified PHP suite: **CURRENT SUITE: 462 tests, 4,157 assertions**.
+Current verified PHP suite: **CURRENT SUITE: 473 tests, 4,238 assertions**.
 
 ---
 

@@ -1734,3 +1734,12 @@
 - Limitations: This is local SQLite evidence. MySQL/PostgreSQL CI, production check against real deployment settings, live M-Pesa callbacks, and production-engine backup drills remain unverified.
 - Status: Partial completion; per-finding status remains in L-0136 through L-0146.
 ---
+
+## L-0148 | 2026-12-08 18:31 UTC | 2026-12-08 21:31 EAT | agent: Codex | tier/phase: production-readiness remediation — repository verification
+- Activity type: IMPLEMENTATION + TEST
+- What and why: Enforced case-normalized tenant-wide shop-code uniqueness, blocked unsupported industry transitions pending managed migration, scoped queued M-Pesa and print fiscalization work to the owning tenant, added MySQL/PostgreSQL concurrent stock-reservation coverage, made the Playwright port configurable, and raised CI coverage from 1% to a measured 70% floor.
+- Commands and actual results: `php artisan test --compact` on SQLite — 473 tests, 472 passed, 1 skipped, 4,238 assertions; MySQL 8 — 473 passed, 4,248 assertions; PostgreSQL 16 — 473 passed, 4,248 assertions. PCOV coverage — 70.1%. `PosMpesaSettlementTest` — 12 passed, 196 assertions. `npm run test:e2e` — 7 passed. `vendor/bin/pint --test`, `npm run build`, `composer audit --no-interaction`, `npm audit --omit=dev`, `git diff --check`, `node --check playwright.config.js`, and `php scripts/progress-check --verify-count` passed. No Composer or production npm advisories were reported.
+- Scope limitations: Tenant financial audit coverage remains incomplete for shift, refund, price, credit, pharmacy dispense, and subscription mutations. The all-tenant scope escape hatch still lacks a general static restriction. Parcel workflows and other incomplete industry functions need implementation before those modules are represented as complete. Live M-Pesa/provider settlement, production DB restore and key/assets recovery, pharmacist credential verification, eTIMS approval, deployment/rollback, real host configuration, external alert delivery, and on-call remain operational and unverified.
+- Remote CI: Pending push; this entry will be followed by a separate append-only entry with final commit SHAs and workflow job results.
+- Status: Partial completion; see this entry and the current checkpoint in `PROGRESS.md`.
+---
