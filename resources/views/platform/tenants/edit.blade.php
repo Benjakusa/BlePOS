@@ -20,23 +20,9 @@
             <x-input type="text" name="kra_pin" label="KRA PIN" :value="old('kra_pin', $tenant->kra_pin)" />
             <x-input type="text" name="registration_number" label="Registration Number" :value="old('registration_number', $tenant->registration_number)" />
             <x-input type="text" name="business_type" label="Business Type" :value="old('business_type', $tenant->business_type)" required />
-            @php
-                $selectedIndustry = old('industry', $tenant->industry);
-                $industrySlugs = isset($industries) ? $industries->pluck('slug')->all() : [];
-            @endphp
-            @if(isset($industries) && $industries->isNotEmpty())
-                <x-input type="select" name="industry" label="Industry" required>
-                    @foreach($industries as $ind)
-                        <option value="{{ $ind->slug }}" @selected($selectedIndustry === $ind->slug)>{{ $ind->name }}</option>
-                    @endforeach
-                    @if($selectedIndustry && ! in_array($selectedIndustry, $industrySlugs, true))
-                        <option value="{{ $selectedIndustry }}" selected>{{ ucfirst(str_replace(['_', '-'], ' ', $selectedIndustry)) }}</option>
-                    @endif
-                </x-input>
-            @else
-                <x-input type="text" name="industry" label="Industry" :value="$selectedIndustry" required />
-            @endif
+            <x-input type="text" name="industry" label="Industry" :value="$tenant->industry" readonly required />
         </div>
+        <p class="muted" style="margin-top:-6px;">Industry changes require a managed migration of modules and business data, so this form keeps the current industry fixed.</p>
 
         @if($tenant->shops->isNotEmpty())
             <h3 style="margin-top:22px;">Branches &amp; Shops</h3>

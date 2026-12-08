@@ -203,7 +203,6 @@ class PlatformTenantController extends Controller
         return view('platform.tenants.edit', [
             'tenant' => $tenant->load(['domains', 'shops']),
             'owner' => $this->tenantOwner($tenant),
-            'industries' => IndustryTemplate::query()->where('is_active', true)->orderBy('name')->get(),
         ]);
     }
 
@@ -224,7 +223,7 @@ class PlatformTenantController extends Controller
             'kra_pin' => ['nullable', 'string', 'max:32', Rule::unique('tenants', 'kra_pin')->ignore($tenant->id)],
             'registration_number' => ['nullable', 'string', 'max:64'],
             'business_type' => ['required', 'string', 'max:64'],
-            'industry' => ['required', 'string', 'max:64'],
+            'industry' => ['required', Rule::in([$tenant->industry])],
             'owner_name' => ['required', 'string', 'max:255'],
             'owner_email' => ['required', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($owner?->id)],
             'owner_phone' => ['nullable', 'string', 'max:32'],

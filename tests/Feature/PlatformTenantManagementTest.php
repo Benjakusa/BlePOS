@@ -48,6 +48,38 @@ class PlatformTenantManagementTest extends TestCase
         return [$user, $sessionId];
     }
 
+    private function submitTenantUpdate(Tenant $tenant, PlatformUser $admin, string $sessionId, array $overrides = [])
+    {
+        $payload = array_merge([
+            'name' => $tenant->name,
+            'trading_name' => $tenant->trading_name,
+            'code' => $tenant->code,
+            'slug' => $tenant->slug,
+            'kra_pin' => $tenant->kra_pin,
+            'registration_number' => $tenant->registration_number,
+            'business_type' => $tenant->business_type,
+            'industry' => $tenant->industry,
+            'owner_name' => $tenant->owner_name,
+            'owner_email' => $tenant->owner_email,
+            'owner_phone' => $tenant->owner_phone,
+            'country' => $tenant->country,
+            'county' => $tenant->county,
+            'city' => $tenant->city,
+            'currency' => $tenant->currency,
+            'timezone' => $tenant->timezone,
+            'domain' => $tenant->primaryDomain()?->domain ?? $tenant->slug.'.sangopos.co.ke',
+            'address' => $tenant->address,
+        ], $overrides);
+
+        return $this->actingAs($admin, 'platform')
+            ->withSession([
+                'platform_mfa_verified_at' => now()->timestamp,
+                'platform_step_up_at' => now()->timestamp,
+            ])
+            ->withCookie(config('session.platform.cookie'), $sessionId)
+            ->put(route('platform.tenants.update', $tenant), $payload);
+    }
+
     public function test_platform_operator_can_list_and_filter_tenants(): void
     {
         [$admin, $sessionId] = $this->createPlatformAdmin();
@@ -316,6 +348,8 @@ class PlatformTenantManagementTest extends TestCase
         $editResponse->assertOk();
         $editResponse->assertSee('Save Tenant Changes');
         $editResponse->assertSee('Old Main Branch');
+        $editResponse->assertSee('value="restaurant"', false);
+        $editResponse->assertSee('readonly', false);
 
         $updateResponse = $this->actingAs($admin, 'platform')
             ->withSession([
@@ -331,7 +365,7 @@ class PlatformTenantManagementTest extends TestCase
                 'kra_pin' => 'P059876543Z',
                 'registration_number' => 'PVT-2026-9988',
                 'business_type' => 'hospitality',
-                'industry' => 'hotel',
+                'industry' => 'restaurant',
                 'owner_name' => 'Grace Wambui',
                 'owner_email' => 'grace@newhorizon.co.ke',
                 'owner_phone' => '+254711999888',
@@ -359,11 +393,86 @@ class PlatformTenantManagementTest extends TestCase
         $this->assertSame('New Horizon Hotel Ltd', $tenant->name);
         $this->assertSame('445566', $tenant->code);
         $this->assertSame('new-horizon-hotel', $tenant->slug);
-        $this->assertSame('hotel', $tenant->industry);
+        $this->assertSame('restaurant', $tenant->industry);
         $this->assertSame('new-horizon-hotel.sangopos.co.ke', $tenant->primaryDomain()?->domain);
         $this->assertSame('Grace Wambui', $owner->name);
         $this->assertSame('grace@newhorizon.co.ke', $owner->email);
         $this->assertSame('Nyali Flagship Branch', $shop->name);
         $this->assertSame('NYALI01', $shop->code);
+    }
+
+    public function test_partial_shop_code_update_rejects_a_code_used_by_an_existing_sibling(): void
+    {
+        [$admin, $sessionId] = $this->createPlatformAdmin();
+        $tenant = Tenant::factory()->create(['industry' => 'restaurant']);
+        $first = Shop::factory()->create(['tenant_id' => $tenant->id, 'code' => 'FRONT']);
+        $second = Shop::factory()->create(['tenant_id' => $tenant->id, 'code' => 'BACK']);
+
+        $response = $this->submitTenantUpdate($tenant, $admin, $sessionId, [
+            'shops' => [$first->id => ['name' => $first->name, 'code' => 'BACK']],
+        ]);
+
+        $response->assertSessionHasErrors('shops');
+        $this->assertSame('FRONT', $first->fresh()->code);
+        $this->assertSame('BACK', $second->fresh()->code);
+    }
+
+    public function test_shop_codes_are_unique_case_insensitively_against_sibling_shops(): void
+    {
+        [$admin, $sessionId] = $this->createPlatformAdmin();
+        $tenant = Tenant::factory()->create(['industry' => 'restaurant']);
+        $first = Shop::factory()->create(['tenant_id' => $tenant->id, 'code' => 'FRONT']);
+        Shop::factory()->create(['tenant_id' => $tenant->id, 'code' => 'BACK']);
+
+        $response = $this->submitTenantUpdate($tenant, $admin, $sessionId, [
+            'shops' => [$first->id => ['name' => $first->name, 'code' => 'back']],
+        ]);
+
+        $response->assertSessionHasErrors('shops');
+        $this->assertSame('FRONT', $first->fresh()->code);
+    }
+
+    public function test_shop_codes_must_be_unique_within_a_partial_update_payload(): void
+    {
+        [$admin, $sessionId] = $this->createPlatformAdmin();
+        $tenant = Tenant::factory()->create(['industry' => 'restaurant']);
+        $first = Shop::factory()->create(['tenant_id' => $tenant->id, 'code' => 'FRONT']);
+        $second = Shop::factory()->create(['tenant_id' => $tenant->id, 'code' => 'BACK']);
+
+        $response = $this->submitTenantUpdate($tenant, $admin, $sessionId, [
+            'shops' => [
+                $first->id => ['name' => $first->name, 'code' => 'NEW'],
+                $second->id => ['name' => $second->name, 'code' => 'new'],
+            ],
+        ]);
+
+        $response->assertSessionHasErrors('shops');
+        $this->assertSame('FRONT', $first->fresh()->code);
+        $this->assertSame('BACK', $second->fresh()->code);
+    }
+
+    public function test_shop_code_can_be_unchanged_for_its_own_shop_and_is_normalized(): void
+    {
+        [$admin, $sessionId] = $this->createPlatformAdmin();
+        $tenant = Tenant::factory()->create(['industry' => 'restaurant']);
+        $shop = Shop::factory()->create(['tenant_id' => $tenant->id, 'code' => 'FRONT']);
+
+        $response = $this->submitTenantUpdate($tenant, $admin, $sessionId, [
+            'shops' => [$shop->id => ['name' => $shop->name, 'code' => 'front']],
+        ]);
+
+        $response->assertRedirect(route('platform.tenants.show', $tenant));
+        $this->assertSame('FRONT', $shop->fresh()->code);
+    }
+
+    public function test_platform_tenant_edit_rejects_industry_changes(): void
+    {
+        [$admin, $sessionId] = $this->createPlatformAdmin();
+        $tenant = Tenant::factory()->create(['industry' => 'restaurant']);
+
+        $response = $this->submitTenantUpdate($tenant, $admin, $sessionId, ['industry' => 'hotel']);
+
+        $response->assertSessionHasErrors('industry');
+        $this->assertSame('restaurant', $tenant->fresh()->industry);
     }
 }
