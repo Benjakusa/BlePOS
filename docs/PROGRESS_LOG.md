@@ -1782,3 +1782,22 @@
 - Delivery: implementation, test markers, and integration-guide updates are prepared for the existing `codex/mpesa-integration-hardening` branch; remote CI for these changes is pending.
 - Status: Partial until the cross-database CI run passes and the branch push is verified; operational provider validation remains external.
 ---
+
+## L-0153 | 2026-12-09 07:59 UTC | 2026-12-09 10:59 EAT | agent: Codex | tier/phase: M-Pesa integration hardening — delivery verification
+- Activity type: CI VERIFICATION + DELIVERY
+- Delivery: Commit `6437ec382f62a4715b4dcaa8ea60e4197a6bb844` pushed to `codex/mpesa-integration-hardening`; worktree clean after push. Draft PR #2 remains open: https://github.com/Benjakusa/BlePOS/pull/2.
+- CI: run `48255493067` succeeded on the exact commit SHA. All six jobs passed: SQLite/PHP 8.3 `148136059312`, SQLite/PHP 8.4 `148136059188`, MySQL/PHP 8.3 `148136059248`, MySQL/PHP 8.4 `148136059268`, PostgreSQL/PHP 8.3 `148136059267`, PostgreSQL/PHP 8.4 `148136058921`. This includes the concurrent branch payment / duplicate STK attempt test on MySQL and PostgreSQL.
+- Security: run `48255492985`, job `148136058397`, succeeded on the same SHA; PHPStan, Composer/npm audits, production build, and DAST completed successfully.
+- Local verification from L-0152: full SQLite suite 487 tests / 4,358 assertions (485 passed, 2 concurrency tests skipped); focused M-Pesa/billing 47 tests / 415 assertions; Pint and `progress-check --verify-count` passed.
+- Operational limits: No Safaricom sandbox transaction or production payment was attempted. A deployment operator still needs to configure the sandbox credentials, callback URL/reachability, allowed provider IPs, and trusted proxy settings in deployment secret/configuration management. Do not send secret values through chat or commit them.
+- Status: Code, tests, docs, push, and CI delivery complete. Sandbox verification remains operational and production readiness is not certified until it passes.
+---
+
+## L-0154 | 2026-12-09 08:04 UTC | 2026-12-09 11:04 EAT | agent: Codex | tier/phase: M-Pesa integration hardening — unresolved attempt safeguards
+- Activity type: TEST + DOCUMENTATION
+- Added regressions proving credential material cannot be changed while an attempt is unresolved and exhausted reconciliation retries mark review time while retaining the unknown state and stock reservation.
+- Local verification: full SQLite suite — 489 tests, 487 passed, 2 skipped, 4,371 assertions; focused M-Pesa/billing suite — 49 tests, 428 assertions; Pint passed. The two skipped tests require MySQL/PostgreSQL row locks.
+- Delivery state: These final safeguard tests are not yet pushed; the current branch CI result at `6437ec3` predates them. A follow-up commit and CI run are pending.
+- Operational limit: Safaricom sandbox credentials and callback registration/reachability are unavailable; no live/sandbox payment was attempted.
+- Status: Partial pending progress-count verification, push, and CI on the updated tests; operational provider validation remains external.
+---

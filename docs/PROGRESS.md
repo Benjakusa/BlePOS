@@ -1,20 +1,20 @@
 # BlePOS Progress Ledger
 
 ## Session header
-- Last updated: 2026-12-09 07:47 UTC / 10:47 EAT
+- Last updated: 2026-12-09 08:04 UTC / 11:04 EAT
 - Last agent / session ID: Codex M-Pesa integration hardening
 - Current tier / phase: M-Pesa payment hardening, split tender, and release verification.
 - Build status: `npm run build` passed (2026-12-08).
-- Last full test run: 487 tests; SQLite passed 485 and skipped two database-lock concurrency tests (2026-12-09).
-- Resume verification: SQLite 4,358 assertions; feature branch `codex/mpesa-integration-hardening`; focused M-Pesa/billing set 47 passed / 415 assertions; Pint passed. CI and Security analysis passed on `e39fb9e`; local follow-up changes are awaiting CI.
-- Git working branch / checkpoint: `codex/mpesa-integration-hardening`; branch checkpoint `e39fb9e` is pushed and draft PR #2 is open.
+- Last full test run: 489 tests; SQLite passed 487 and skipped two database-lock concurrency tests (2026-12-09).
+- Resume verification: SQLite 4,371 assertions; feature branch `codex/mpesa-integration-hardening`; focused M-Pesa/billing set 49 passed / 428 assertions; Pint passed. CI and Security analysis passed on `6437ec3`; two latest safeguard tests are awaiting CI.
+- Git working branch / checkpoint: `codex/mpesa-integration-hardening`; checkpoint `6437ec3` is pushed and draft PR #2 is open.
 
 ### Current production-readiness checkpoint — 2026-12-08
 
 - Repository fixes in this remediation: tenant-scoped case-normalized shop-code checks, industry changes blocked pending managed migration, tenant IDs carried through M-Pesa/print fiscalization jobs, deterministic concurrent pending-sale stock reservation coverage, configurable Playwright server port, and a measured 70% CI coverage floor (local PCOV result: 70.1%).
 - Remaining code work from the review: complete the tenant financial audit chain for shift, refund, price, credit, pharmacy dispense, and subscription mutations; add a general static check restricting all-tenant scope escapes; finish parcel-delivery domain workflows and other industry-specific functionality before marketing those modules as complete.
 - Not addressed — operational: live M-Pesa settlement/provider reconciliation; production-engine restore and uploads/key recovery drill; pharmacist credential verification; eTIMS approval; production deployment/rollback and host configuration checks; external alert delivery and on-call readiness.
-- Implementation SHA and per-job GitHub Actions results are recorded in `PROGRESS_LOG.md` L-0149. The documentation-only follow-up's workflow result is tracked for the final report.
+- Implementation SHA and per-job GitHub Actions results are recorded in `PROGRESS_LOG.md` L-0153. Code delivery and CI are complete; sandbox/provider validation remains operational.
 
 ## POS, tenant operations, and industry-module follow-up — 2026-11-25
 
@@ -42,7 +42,7 @@
 
 ## P0/P1 Remediation — 2026-11-25
 
-- Current suite: **CURRENT SUITE: 487 tests, 4,358 assertions** (`php artisan test --compact` on SQLite; both MySQL/PostgreSQL row-lock concurrency tests are skipped because SQLite does not model those locks). `README.md` and this ledger use the same marker; `scripts/progress-check --verify-count` compares it with a fresh suite run.
+- Current suite: **CURRENT SUITE: 489 tests, 4,371 assertions** (`php artisan test --compact` on SQLite; both MySQL/PostgreSQL row-lock concurrency tests are skipped because SQLite does not model those locks). `README.md` and this ledger use the same marker; `scripts/progress-check --verify-count` compares it with a fresh suite run.
 - P0-1 POS: **PARTIAL**. Server DB prices/tax, discount permission/cap, required idempotency key, duplicate fingerprint, transaction stock lock, and payment/credit balance checks are covered. `PendingSaleReservationConcurrencyTest` exercises two independent workers contending on one pending sale against MySQL and PostgreSQL; SQLite skips it because SQLite does not model row locks.
 - P0-2 billing: **PARTIAL**. STK creates pending payment attempts and activation is only in verified settlement/reconciliation paths; arbitrary service payment recording now requires source, evidence, and a platform reconciler. `test_billing_service_rejects_payment_without_verified_reconciliation_source` and tenant payment tests pass. Subscription `awaiting_payment` lifecycle and the full route-level step-up audit scenario still need coverage.
 - P0-3 callbacks: **CODE PATH WIRED; PROVIDER VALIDATION OPERATIONAL**. A valid callback now calls the POS sale finalizer and reserves/settles stock atomically; callback reconciliation tests cover duplicate and mismatched events. No live provider callback or settlement was exercised.
@@ -65,20 +65,20 @@
 - Verification in this follow-up: `php artisan test --compact` — 243 passed, 2,491 assertions; `vendor/bin/pint --test` — passed; `npm run build` — passed; browser acceptance — 4 passed, including centered-card positioning, hidden split panel, stale Vite fallback with HTTP 200 CSS, and computed platform shell/sidebar styles.
 
 ## RESUME POINT
-- Next action (exact): Commit and push the tested M-Pesa concurrency/failure-safety follow-up to the existing feature branch, then verify its CI and Security jobs.
-- Preconditions / what must be true first: Preserve unrelated work and the open draft PR; do not claim live provider validation from mocked tests or CI.
-- Files in flight: STK/reconciliation safety, credential cache isolation, concurrent initiation coverage, and updated test markers/integration documentation on `codex/mpesa-integration-hardening`.
-- First commands to run on resume: `git status --short`; after the push, inspect the newest CI and Security workflow runs for the feature branch.
+- Next action (exact): Commit and push the final unresolved-credential and exhausted-reconciliation regression tests, verify CI, then configure Safaricom sandbox credentials and a public HTTPS callback URL through deployment secret management.
+- Preconditions / what must be true first: Deployment operators must supply the sandbox account, registered callback reachability, and provider IP/proxy configuration through the approved secret/configuration systems. Do not put credentials in source control or chat; do not use production money.
+- Files in flight: Credential edit guard and exhausted-reconciliation regression tests plus updated test markers on `codex/mpesa-integration-hardening`.
+- First commands to run on resume: Verify the focused and full SQLite suite, push the follow-up, inspect its CI; then confirm sandbox configuration and callback reachability.
 
 ## Latest session verification
 | Suite | Command | Date | Passed | Failed | Skipped | Notes |
 |---|---|---|---:|---:|---:|---|
-| Current authoritative PHP suite | `php artisan test --compact` | 2026-12-09 | 485 | 0 | 2 | **CURRENT SUITE: 487 tests, 4,358 assertions**; SQLite skips the pending-sale and M-Pesa initiation row-lock concurrency tests. |
-| Focused M-Pesa and billing regression | `php artisan test --compact tests/Feature/PosMpesaSettlementTest.php tests/Feature/MpesaCredentialVaultTest.php tests/Feature/MpesaCallbackReconciliationTest.php tests/Feature/TenantSubscriptionPaymentTest.php` | 2026-12-09 | 47 | 0 | 0 | 415 assertions; includes split tender, callbacks/replay, branch/tenant credential selection, OAuth rotation and reconciliation. |
+| Current authoritative PHP suite | `php artisan test --compact` | 2026-12-09 | 487 | 0 | 2 | **CURRENT SUITE: 489 tests, 4,371 assertions**; SQLite skips the pending-sale and M-Pesa initiation row-lock concurrency tests. |
+| Focused M-Pesa and billing regression | `php artisan test --compact tests/Feature/PosMpesaSettlementTest.php tests/Feature/MpesaCredentialVaultTest.php tests/Feature/MpesaCallbackReconciliationTest.php tests/Feature/TenantSubscriptionPaymentTest.php` | 2026-12-09 | 49 | 0 | 0 | 428 assertions; includes split tender, callbacks/replay, branch/tenant credential selection, OAuth rotation, credential edit guard and reconciliation. |
 | Current PHP style | `vendor/bin/pint --test` | 2026-12-09 | Passed | — | — | Changed PHP files formatted; final style check recorded after remediation. |
 | Current frontend build | `npm run build` | 2026-12-09 | Passed | — | — | Vite production assets generated. |
-| Current remote CI matrix | GitHub Actions run `48249239244` | 2026-12-09 | 6 jobs passed | 0 | 0 | Committed HEAD `e39fb9e57538bfde517e9956a5c0a20cc76d9705`; SQLite/MySQL/PostgreSQL on PHP 8.3 and 8.4. Follow-up code changes are not covered yet. |
-| Current security analysis | GitHub Actions run `48249239229` | 2026-12-09 | Passed | — | — | `static-and-dependency-analysis` succeeded on committed HEAD `e39fb9e5`; follow-up code changes are not covered yet. |
+| Current remote CI matrix | GitHub Actions run `48255493067` | 2026-12-09 | 6 jobs passed | 0 | 0 | Commit `6437ec382f62a4715b4dcaa8ea60e4197a6bb844`; SQLite/MySQL/PostgreSQL on PHP 8.3 and 8.4, including concurrent M-Pesa initiation. Two later safeguards are awaiting CI. |
+| Current security analysis | GitHub Actions run `48255492985` | 2026-12-09 | Passed | — | — | `static-and-dependency-analysis` succeeded on `6437ec3`, including PHPStan, Composer/npm audits, build, and DAST. Two later test-only safeguards are awaiting CI. |
 | Focused release hardening | `php artisan test --compact tests/Feature/ReleaseHardeningTest.php tests/Feature/TenantCatalogTest.php tests/Feature/PosProductImageAndStkPushTest.php tests/Feature/TenantPosAndShiftTest.php tests/Feature/PharmacyCheckoutSafetyTest.php` | 2026-11-25 | 18 | 0 | 0 | 96 assertions. |
 | Current full PHP regression | php artisan test --compact | 2026-11-25 | 284 | 0 | 0 | 2,686 assertions; includes ParcelWay permissions, demo seeding, and industry-module feature suites. |
 | ParcelWay demo seed | php artisan db:seed --class=ParcelDeliveryDemoSeeder | 2026-11-25 | Passed | — | — | Idempotent seed creates ParcelWay with four offices and seven branch-assigned staff accounts. |

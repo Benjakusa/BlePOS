@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\MpesaCredential;
 use App\Models\MpesaCredentialAudit;
+use App\Models\MpesaTransaction;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\TenantPermission;
@@ -306,6 +307,48 @@ class MpesaCredentialVaultTest extends TestCase
 
         $this->expectException(\RuntimeException::class);
         app(MpesaCredentialResolver::class)->resolve($tenant->id, $branch->id, 'sandbox');
+    }
+
+    public function test_credential_material_cannot_change_while_an_attempt_is_unresolved(): void
+    {
+        $owner = User::where('email', 'restaurant.owner@blepos.co.ke')->firstOrFail();
+        $tenant = Tenant::where('id', $owner->tenant_id)->firstOrFail();
+        $branch = Shop::withoutGlobalScopes()->where('tenant_id', $tenant->id)->firstOrFail();
+        $encryption = app(MpesaEncryptionService::class);
+        $credential = MpesaCredential::create([
+            'owner_type' => 'branch',
+            'owner_id' => $branch->id,
+            'tenant_id' => $tenant->id,
+            'branch_id' => $branch->id,
+            'environment' => 'sandbox',
+            'shortcode' => '788001',
+            'passkey' => $encryption->encrypt('pending-passkey'),
+            'consumer_key' => $encryption->encrypt('pending-consumer-key'),
+            'consumer_secret' => $encryption->encrypt('pending-consumer-secret'),
+            'callback_url' => 'https://example.test/pending-callback',
+            'is_active' => true,
+            'is_default' => true,
+        ]);
+        MpesaTransaction::query()->create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $branch->id,
+            'mpesa_credential_id' => $credential->id,
+            'account_reference' => 'PENDING-CREDENTIAL-EDIT',
+            'phone_hash' => hash('sha256', 'phone'),
+            'amount' => '100.00',
+            'status' => MpesaTransaction::STATUS_PENDING,
+        ]);
+
+        $response = $this->actingAs($owner, 'web')->put(route('tenant.mpesa.update', $credential), [
+            'environment' => 'sandbox',
+            'shortcode' => '788002',
+            'transaction_type' => 'CustomerPayBillOnline',
+            'is_active' => '1',
+            'is_default' => '1',
+        ]);
+
+        $response->assertStatus(409);
+        $this->assertSame('788001', $credential->fresh()->shortcode);
     }
 
     public function test_resolver_never_logs_decrypted_secrets(): void

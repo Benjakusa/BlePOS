@@ -578,6 +578,21 @@ class PosMpesaSettlementTest extends TestCase
         $this->assertSame(10.0, $this->product->fresh()->getStockInShop($this->shop));
     }
 
+    public function test_exhausted_reconciliation_retries_escalate_attempt_without_releasing_stock(): void
+    {
+        $transaction = $this->startStkSale();
+
+        (new ReconcileMpesaTransactionJob($transaction->id, $transaction->tenant_id))->failed(
+            new \RuntimeException('Simulated exhausted provider-query retries.')
+        );
+
+        $this->assertSame(MpesaTransaction::STATUS_UNKNOWN, $transaction->fresh()->status);
+        $this->assertNotNull($transaction->fresh()->manual_review_at);
+        $this->assertSame('pending_payment', Sale::withoutGlobalScopes()->findOrFail($transaction->sale_id)->status);
+        $this->assertSame('1.0000', (string) InventoryStock::withoutGlobalScopes()
+            ->where('shop_id', $this->shop->id)->where('product_id', $this->product->id)->value('reserved_quantity'));
+    }
+
     public function test_server_rejects_a_direct_new_stk_post_for_unknown_or_query_success_checkout(): void
     {
         $transaction = $this->startStkSale();
