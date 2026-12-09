@@ -1801,3 +1801,13 @@
 - Operational limit: Safaricom sandbox credentials and callback registration/reachability are unavailable; no live/sandbox payment was attempted.
 - Status: Partial pending progress-count verification, push, and CI on the updated tests; operational provider validation remains external.
 ---
+
+## L-0155 | 2026-12-09 08:14 UTC | 2026-12-09 11:14 EAT | agent: Codex | tier/phase: M-Pesa integration hardening — final CI on safeguards
+- Activity type: CI VERIFICATION + DELIVERY
+- Delivery: Commit `a487cafaeb4ca2f5594f3418cde407f2d860208e` pushed to `codex/mpesa-integration-hardening`; PR #2 remains open and draft.
+- CI: run `48257907789` succeeded on the exact commit SHA. All jobs passed: SQLite/PHP 8.3 `148144099585`, SQLite/PHP 8.4 `148144099999`, MySQL/PHP 8.3 `148144100068`, MySQL/PHP 8.4 `148144099877`, PostgreSQL/PHP 8.3 `148144099965`, PostgreSQL/PHP 8.4 `148144099947`.
+- Security: run `48257907905`, job `148144099910`, succeeded on the same SHA.
+- Verification: full local SQLite suite 489 tests / 4,371 assertions (487 passed, 2 DB-concurrency tests skipped); focused M-Pesa/billing 49 tests / 428 assertions; Pint and `progress-check --verify-count` passed. CI exercises the skipped row-lock tests on MySQL/PostgreSQL.
+- Limitations: No Safaricom sandbox or production payment was executed. Deployment still needs the external sandbox account, registered public HTTPS callback, allowed Safaricom IPs, and trusted-proxy configuration before sandbox verification. Production readiness is not certified.
+- Status: Code, tests, documentation, branch push, and CI complete; external provider verification remains operational.
+---

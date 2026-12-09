@@ -1,13 +1,13 @@
 # BlePOS Progress Ledger
 
 ## Session header
-- Last updated: 2026-12-09 08:04 UTC / 11:04 EAT
+- Last updated: 2026-12-09 08:14 UTC / 11:14 EAT
 - Last agent / session ID: Codex M-Pesa integration hardening
 - Current tier / phase: M-Pesa payment hardening, split tender, and release verification.
 - Build status: `npm run build` passed (2026-12-08).
 - Last full test run: 489 tests; SQLite passed 487 and skipped two database-lock concurrency tests (2026-12-09).
-- Resume verification: SQLite 4,371 assertions; feature branch `codex/mpesa-integration-hardening`; focused M-Pesa/billing set 49 passed / 428 assertions; Pint passed. CI and Security analysis passed on `6437ec3`; two latest safeguard tests are awaiting CI.
-- Git working branch / checkpoint: `codex/mpesa-integration-hardening`; checkpoint `6437ec3` is pushed and draft PR #2 is open.
+- Resume verification: SQLite 4,371 assertions; feature branch `codex/mpesa-integration-hardening`; focused M-Pesa/billing set 49 passed / 428 assertions; Pint and progress count checks passed. CI and Security analysis passed on `a487caf`; see L-0155 for job IDs.
+- Git working branch / checkpoint: `codex/mpesa-integration-hardening`; checkpoint `a487caf` is pushed and draft PR #2 is open.
 
 ### Current production-readiness checkpoint — 2026-12-08
 
@@ -65,10 +65,10 @@
 - Verification in this follow-up: `php artisan test --compact` — 243 passed, 2,491 assertions; `vendor/bin/pint --test` — passed; `npm run build` — passed; browser acceptance — 4 passed, including centered-card positioning, hidden split panel, stale Vite fallback with HTTP 200 CSS, and computed platform shell/sidebar styles.
 
 ## RESUME POINT
-- Next action (exact): Commit and push the final unresolved-credential and exhausted-reconciliation regression tests, verify CI, then configure Safaricom sandbox credentials and a public HTTPS callback URL through deployment secret management.
+- Next action (exact): Configure Safaricom sandbox credentials and a public HTTPS callback URL through deployment secret management, then exercise one sandbox payment and callback.
 - Preconditions / what must be true first: Deployment operators must supply the sandbox account, registered callback reachability, and provider IP/proxy configuration through the approved secret/configuration systems. Do not put credentials in source control or chat; do not use production money.
-- Files in flight: Credential edit guard and exhausted-reconciliation regression tests plus updated test markers on `codex/mpesa-integration-hardening`.
-- First commands to run on resume: Verify the focused and full SQLite suite, push the follow-up, inspect its CI; then confirm sandbox configuration and callback reachability.
+- Files in flight: None. Code, tests, documentation, push, and CI delivery are complete; operational verification remains external.
+- First commands to run on resume: Confirm the sandbox account and callback are configured and reachable, then follow the safe sandbox procedure in `docs/MPESA_INTEGRATION.md`.
 
 ## Latest session verification
 | Suite | Command | Date | Passed | Failed | Skipped | Notes |
@@ -77,8 +77,8 @@
 | Focused M-Pesa and billing regression | `php artisan test --compact tests/Feature/PosMpesaSettlementTest.php tests/Feature/MpesaCredentialVaultTest.php tests/Feature/MpesaCallbackReconciliationTest.php tests/Feature/TenantSubscriptionPaymentTest.php` | 2026-12-09 | 49 | 0 | 0 | 428 assertions; includes split tender, callbacks/replay, branch/tenant credential selection, OAuth rotation, credential edit guard and reconciliation. |
 | Current PHP style | `vendor/bin/pint --test` | 2026-12-09 | Passed | — | — | Changed PHP files formatted; final style check recorded after remediation. |
 | Current frontend build | `npm run build` | 2026-12-09 | Passed | — | — | Vite production assets generated. |
-| Current remote CI matrix | GitHub Actions run `48255493067` | 2026-12-09 | 6 jobs passed | 0 | 0 | Commit `6437ec382f62a4715b4dcaa8ea60e4197a6bb844`; SQLite/MySQL/PostgreSQL on PHP 8.3 and 8.4, including concurrent M-Pesa initiation. Two later safeguards are awaiting CI. |
-| Current security analysis | GitHub Actions run `48255492985` | 2026-12-09 | Passed | — | — | `static-and-dependency-analysis` succeeded on `6437ec3`, including PHPStan, Composer/npm audits, build, and DAST. Two later test-only safeguards are awaiting CI. |
+| Current remote CI matrix | GitHub Actions run `48257907789` | 2026-12-09 | 6 jobs passed | 0 | 0 | Commit `a487cafaeb4ca2f5594f3418cde407f2d860208e`; SQLite/MySQL/PostgreSQL on PHP 8.3 and 8.4, including concurrent M-Pesa initiation. |
+| Current security analysis | GitHub Actions run `48257907905` | 2026-12-09 | Passed | — | — | `static-and-dependency-analysis` succeeded on `a487caf`, including PHPStan, Composer/npm audits, build, and DAST. |
 | Focused release hardening | `php artisan test --compact tests/Feature/ReleaseHardeningTest.php tests/Feature/TenantCatalogTest.php tests/Feature/PosProductImageAndStkPushTest.php tests/Feature/TenantPosAndShiftTest.php tests/Feature/PharmacyCheckoutSafetyTest.php` | 2026-11-25 | 18 | 0 | 0 | 96 assertions. |
 | Current full PHP regression | php artisan test --compact | 2026-11-25 | 284 | 0 | 0 | 2,686 assertions; includes ParcelWay permissions, demo seeding, and industry-module feature suites. |
 | ParcelWay demo seed | php artisan db:seed --class=ParcelDeliveryDemoSeeder | 2026-11-25 | Passed | — | — | Idempotent seed creates ParcelWay with four offices and seven branch-assigned staff accounts. |
