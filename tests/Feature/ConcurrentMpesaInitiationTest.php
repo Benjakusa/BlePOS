@@ -356,10 +356,28 @@ class ConcurrentMpesaInitiationTest extends TestCase
                 DB::table('products')->whereIn('tenant_id', $tenantIds)->delete();
                 DB::table('mpesa_credentials')->whereIn('tenant_id', $tenantIds)->delete();
                 DB::table('cashier_shifts')->whereIn('tenant_id', $tenantIds)->delete();
-                DB::table('users')->whereIn('tenant_id', $tenantIds)->delete();
+                // Append-only audit triggers on PostgreSQL reject cascading deletes/null-outs
+                // when a test tenant or user is linked to audit history rows.
+                $protectedUserIds = DB::table('tenant_audit_issue_events')
+                    ->whereIn('tenant_id', $tenantIds)
+                    ->whereNotNull('actor_user_id')
+                    ->pluck('actor_user_id')
+                    ->all();
+                $usersDeleteQuery = DB::table('users')->whereIn('tenant_id', $tenantIds);
+                if ($protectedUserIds !== []) {
+                    $usersDeleteQuery->whereNotIn('id', $protectedUserIds);
+                }
+                $usersDeleteQuery->delete();
                 DB::table('registers')->whereIn('tenant_id', $tenantIds)->delete();
                 DB::table('shops')->whereIn('tenant_id', $tenantIds)->delete();
-                DB::table('tenants')->whereIn('id', $tenantIds)->delete();
+                $protectedTenantIds = array_unique(array_merge(
+                    DB::table('tenant_audit_events')->whereIn('tenant_id', $tenantIds)->pluck('tenant_id')->all(),
+                    DB::table('tenant_audit_issue_events')->whereIn('tenant_id', $tenantIds)->pluck('tenant_id')->all(),
+                ));
+                $deletableTenantIds = array_values(array_diff($tenantIds, $protectedTenantIds));
+                if ($deletableTenantIds !== []) {
+                    DB::table('tenants')->whereIn('id', $deletableTenantIds)->delete();
+                }
             }
             foreach (glob($directory.'/*') ?: [] as $file) {
                 @unlink($file);
