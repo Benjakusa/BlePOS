@@ -107,6 +107,7 @@ class PlatformMpesaController extends Controller
         $validated = $request->validate([
             'environment' => ['required', Rule::in(['sandbox', 'production'])],
             'shortcode' => ['required', 'string', 'max:20'],
+            'transaction_type' => ['nullable', Rule::in(['CustomerPayBillOnline', 'CustomerBuyGoodsOnline'])],
             'passkey' => ['required', 'string', 'max:1000'],
             'consumer_key' => ['required', 'string', 'max:500'],
             'consumer_secret' => ['required', 'string', 'max:500'],
@@ -123,6 +124,7 @@ class PlatformMpesaController extends Controller
             'branch_id' => null,
             'environment' => $validated['environment'],
             'shortcode' => $validated['shortcode'],
+            'transaction_type' => $validated['transaction_type'] ?? 'CustomerPayBillOnline',
             'passkey' => $this->encryption->encrypt($validated['passkey']),
             'consumer_key' => $this->encryption->encrypt($validated['consumer_key']),
             'consumer_secret' => $this->encryption->encrypt($validated['consumer_secret']),
@@ -162,14 +164,23 @@ class PlatformMpesaController extends Controller
 
     public function edit(MpesaCredential $credential): View
     {
+        abort_unless($credential->owner_type === 'platform'
+            && $credential->tenant_id === null
+            && $credential->branch_id === null, 404);
+
         return view('platform.mpesa.edit', compact('credential'));
     }
 
     public function update(Request $request, MpesaCredential $credential): RedirectResponse
     {
+        abort_unless($credential->owner_type === 'platform'
+            && $credential->tenant_id === null
+            && $credential->branch_id === null, 404);
+
         $validated = $request->validate([
             'environment' => ['required', Rule::in(['sandbox', 'production'])],
             'shortcode' => ['required', 'string', 'max:20'],
+            'transaction_type' => ['nullable', Rule::in(['CustomerPayBillOnline', 'CustomerBuyGoodsOnline'])],
             'passkey' => ['nullable', 'string', 'max:1000'],
             'consumer_key' => ['nullable', 'string', 'max:500'],
             'consumer_secret' => ['nullable', 'string', 'max:500'],
@@ -182,11 +193,13 @@ class PlatformMpesaController extends Controller
         $updateData = [
             'environment' => $validated['environment'],
             'shortcode' => $validated['shortcode'],
+            'transaction_type' => $validated['transaction_type'] ?? $credential->transaction_type,
             'is_active' => $request->boolean('is_active', true),
             'is_default' => $request->boolean('is_default', false),
             'updated_by' => auth('platform')->id(),
         ];
 
+        $changedFields = ['shortcode', 'transaction_type', 'environment', 'is_active', 'is_default'];
         if (! empty($validated['passkey'])) {
             $updateData['passkey'] = $this->encryption->encrypt($validated['passkey']);
             $changedFields[] = 'passkey';
@@ -206,6 +219,17 @@ class PlatformMpesaController extends Controller
         if (! empty($validated['security_credential'])) {
             $updateData['security_credential'] = $this->encryption->encrypt($validated['security_credential']);
             $changedFields[] = 'security_credential';
+        }
+
+        $credentialMaterialChanged = $validated['shortcode'] !== $credential->shortcode
+            || ($validated['transaction_type'] ?? $credential->transaction_type) !== $credential->transaction_type
+            || $validated['environment'] !== $credential->environment
+            || count(array_intersect($changedFields, ['passkey', 'consumer_key', 'consumer_secret', 'initiator_name', 'security_credential'])) > 0;
+        if ($credentialMaterialChanged && MpesaTransaction::query()
+            ->where('mpesa_credential_id', $credential->id)
+            ->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)
+            ->exists()) {
+            abort(409, 'This credential has an M-Pesa attempt still being reconciled. Deactivate it if needed, then wait for settlement before changing its details.');
         }
 
         $credential->update($updateData);
@@ -237,22 +261,26 @@ class PlatformMpesaController extends Controller
 
     public function destroy(Request $request, MpesaCredential $credential): RedirectResponse
     {
+        abort_unless($credential->owner_type === 'platform'
+            && $credential->tenant_id === null
+            && $credential->branch_id === null, 404);
+
         MpesaCredentialAudit::create([
             'mpesa_credential_id' => $credential->id,
             'actor_type' => 'platform_user',
             'actor_id' => auth('platform')->id(),
-            'action' => 'deleted',
+            'action' => 'deactivated',
             'owner_type' => $credential->owner_type,
             'owner_id' => $credential->owner_id,
             'tenant_id' => $credential->tenant_id,
             'shortcode' => $credential->shortcode,
             'environment' => $credential->environment,
-            'changes' => null,
+            'changes' => ['is_active' => false, 'is_default' => false],
             'ip_address' => $request->ip(),
         ]);
 
-        $credential->delete();
+        $credential->forceFill(['is_active' => false, 'is_default' => false, 'updated_by' => auth('platform')->id()])->save();
 
-        return redirect()->route('platform.mpesa.index')->with('success', 'Credential removed.');
+        return redirect()->route('platform.mpesa.index')->with('success', 'Credential deactivated. Its payment history and callback association were retained.');
     }
 }

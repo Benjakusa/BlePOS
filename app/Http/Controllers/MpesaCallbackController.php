@@ -16,16 +16,17 @@ use App\Services\SaleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class MpesaCallbackController extends Controller
 {
-    public function handle(Request $request, string $token, PlatformBillingService $billing, SaleService $sales): JsonResponse
+    public function handle(Request $request, string $token, PlatformBillingService $billing, SaleService $sales, bool $internalReplay = false): JsonResponse
     {
         $allowedIps = (array) config('services.mpesa.callback_allowed_ips', []);
-        if ($allowedIps !== [] && ! $this->ipAllowed((string) $request->ip(), $allowedIps)) {
+        if (! $internalReplay && $allowedIps !== [] && ! $this->ipAllowed((string) $request->ip(), $allowedIps)) {
             Log::warning('M-Pesa callback rejected: source IP is not allowlisted.', [
                 'ip' => $request->ip(),
                 'token_hash' => hash('sha256', $token),
@@ -40,7 +41,6 @@ class MpesaCallbackController extends Controller
                 $query->where('callback_token_hash', $tokenHash)
                     ->orWhere('legacy_callback_token_hash', $tokenHash);
             })
-            ->where('is_active', true)
             ->first();
 
         if ($credential === null) {
@@ -72,11 +72,24 @@ class MpesaCallbackController extends Controller
         if (! $transaction) {
             return $this->storeUnmatched($request, $credential, 'no_matching_pending_transaction', (string) $resultCode);
         }
-        if ($credential->owner_type !== 'platform' && (int) $transaction->tenant_id !== (int) $credential->tenant_id) {
-            return $this->storeUnmatched($request, $credential, 'tenant_scope_mismatch', (string) $resultCode);
+        $platformPayment = $transaction->platform_payment_id
+            ? PlatformPayment::query()->find($transaction->platform_payment_id)
+            : null;
+        $credentialMatchesTransaction = $credential->owner_type === 'platform'
+            ? $platformPayment !== null
+                && ($transaction->tenant_id === null || (int) $platformPayment->tenant_id === (int) $transaction->tenant_id)
+                && $transaction->shop_id === null
+                && $transaction->sale_id === null
+                && $transaction->operation_type === null
+            : $credential->owner_type !== 'platform'
+                && $transaction->tenant_id !== null
+                && (int) $transaction->tenant_id === (int) $credential->tenant_id
+                && ($credential->owner_type !== 'branch' || (int) $transaction->shop_id === (int) $credential->branch_id);
+        if (! $credentialMatchesTransaction) {
+            return $this->storeUnmatched($request, $credential, 'credential_scope_mismatch', (string) $resultCode);
         }
 
-        if (in_array($transaction->status, [MpesaTransaction::STATUS_CONFIRMED, MpesaTransaction::STATUS_REFUND_REQUIRED], true)) {
+        if (in_array($transaction->status, [MpesaTransaction::STATUS_CONFIRMED, MpesaTransaction::STATUS_REFUND_REQUIRED, 'refunded'], true)) {
             return response()->json(['ResultCode' => 0, 'ResultDesc' => 'Duplicate callback acknowledged.']);
         }
         if (! in_array($transaction->status, MpesaTransaction::CALLBACK_SETTLEABLE_STATUSES, true)) {
@@ -364,6 +377,7 @@ class MpesaCallbackController extends Controller
                 'reason' => $reason,
                 'result_code' => $resultCode,
                 'received_at' => now(),
+                'payload_ciphertext' => Crypt::encryptString($request->getContent()),
             ]
         );
         Log::warning('Unmatched M-Pesa callback stored for operations review.', [

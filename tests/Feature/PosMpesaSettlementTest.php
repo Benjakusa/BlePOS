@@ -12,6 +12,7 @@ use App\Models\Product;
 use App\Models\Register;
 use App\Models\Sale;
 use App\Models\Shop;
+use App\Models\UnmatchedMpesaCallback;
 use App\Models\User;
 use App\Services\InventoryService;
 use App\Services\MpesaStkPushService;
@@ -131,6 +132,74 @@ class PosMpesaSettlementTest extends TestCase
         $this->assertSame(1, $sale->payments()->count());
         $this->assertSame(1, $sale->items()->count());
         $this->assertSame('0.0000', (string) InventoryStock::withoutGlobalScopes()->where('shop_id', $this->shop->id)->where('product_id', $this->product->id)->value('reserved_quantity'));
+    }
+
+    public function test_split_tender_records_cash_and_settles_remaining_balance_by_mpesa(): void
+    {
+        $transaction = $this->startStkSale(cashAmount: '200.00');
+
+        $this->assertSame('300.00', (string) $transaction->amount);
+        $sale = Sale::withoutGlobalScopes()->findOrFail($transaction->sale_id);
+        $this->assertSame([
+            ['method' => 'cash', 'amount' => '200.00', 'reference' => null],
+            ['method' => 'mpesa', 'amount' => '300.00', 'reference' => null],
+        ], $sale->pending_checkout_data['payments']);
+        $this->assertSame('pending_payment', $sale->status);
+        $this->assertSame('0.00', (string) $this->shift->fresh()->cash_sales);
+
+        $this->postJson(route('mpesa.callback', $this->credential->callback_token), $this->callbackPayload(300, $transaction))
+            ->assertOk()->assertJsonPath('ResultCode', 0);
+
+        $sale->refresh();
+        $this->assertSame('completed', $sale->status);
+        $this->assertSame('500.00', (string) $sale->paid_total);
+        $this->assertSame([
+            ['cash', '200.00'],
+            ['mpesa', '300.00'],
+        ], $sale->payments()->orderBy('id')->get(['payment_method', 'amount'])->map(fn ($payment) => [$payment->payment_method, (string) $payment->amount])->all());
+        $this->assertSame('200.00', (string) $this->shift->fresh()->cash_sales);
+        $this->assertSame('300.00', (string) $this->shift->fresh()->mpesa_sales);
+        $this->assertSame(9.0, $this->product->fresh()->getStockInShop($this->shop));
+    }
+
+    public function test_callback_can_settle_a_payment_after_its_credential_is_deactivated(): void
+    {
+        $transaction = $this->startStkSale();
+        $this->credential->forceFill(['is_active' => false])->save();
+
+        $this->postJson(route('mpesa.callback', $this->credential->callback_token), $this->callbackPayload(500, $transaction))
+            ->assertOk()->assertJsonPath('ResultCode', 0);
+
+        $this->assertSame('confirmed', $transaction->fresh()->status);
+        $this->assertSame('completed', Sale::withoutGlobalScopes()->findOrFail($transaction->sale_id)->status);
+    }
+
+    public function test_encrypted_unmatched_callback_can_be_replayed_after_transaction_ids_are_repaired(): void
+    {
+        $transaction = $this->startStkSale();
+        $payload = $this->callbackPayload(500, $transaction);
+        $payload['Body']['stkCallback']['CheckoutRequestID'] = 'checkout-repaired';
+        $payload['Body']['stkCallback']['MerchantRequestID'] = 'merchant-repaired';
+        $rawPayload = json_encode($payload, JSON_THROW_ON_ERROR);
+
+        $this->postJson(route('mpesa.callback', $this->credential->callback_token), $payload)
+            ->assertStatus(202)->assertJsonPath('ResultCode', 1);
+
+        $unmatched = UnmatchedMpesaCallback::query()->firstOrFail();
+        $this->assertSame('no_matching_pending_transaction', $unmatched->reason);
+        $this->assertNotSame($rawPayload, $unmatched->payload_ciphertext);
+        $transaction->forceFill([
+            'checkout_request_id' => 'checkout-repaired',
+            'merchant_request_id' => 'merchant-repaired',
+        ])->save();
+
+        $this->artisan('mpesa:reprocess-unmatched-callbacks', ['--id' => $unmatched->id])
+            ->assertExitCode(0);
+
+        $this->assertSame('processed', $unmatched->fresh()->processing_status);
+        $this->assertNotNull($unmatched->fresh()->processed_at);
+        $this->assertSame('confirmed', $transaction->fresh()->status);
+        $this->assertSame('completed', Sale::withoutGlobalScopes()->findOrFail($transaction->sale_id)->status);
     }
 
     public function test_amount_mismatch_does_not_complete_sale_or_change_stock(): void
@@ -391,17 +460,21 @@ class PosMpesaSettlementTest extends TestCase
         $this->assertSame(1, MpesaTransaction::query()->where('sale_id', $transaction->sale_id)->count());
     }
 
-    private function startStkSale(): MpesaTransaction
+    private function startStkSale(string $cashAmount = '0.00'): MpesaTransaction
     {
-        $response = $this->actingAs($this->cashier, 'web')->postJson(route('tenant.pos.mpesa.stk-push'), [
+        $payload = [
             'shift_id' => $this->shift->id,
             'shop_id' => $this->shop->id,
             'register_id' => $this->register->id,
             'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
             'phone_number' => '0712345678',
-        ], ['Idempotency-Key' => 'pos-stk-test-001']);
+        ];
+        if (bccomp($cashAmount, '0.00', 2) > 0) {
+            $payload['cash_amount'] = $cashAmount;
+        }
+        $response = $this->actingAs($this->cashier, 'web')->postJson(route('tenant.pos.mpesa.stk-push'), $payload, ['Idempotency-Key' => 'pos-stk-test-001']);
 
-        $response->assertStatus(202)->assertJsonPath('success', true);
+        $response->assertStatus(202, $response->getContent())->assertJsonPath('success', true);
         $transaction = MpesaTransaction::query()->where('sale_id', $response->json('sale_id'))->latest('id')->firstOrFail();
         $this->assertDatabaseHas('sales', ['id' => $response->json('sale_id'), 'status' => 'pending_payment']);
         $this->assertSame(10.0, $this->product->fresh()->getStockInShop($this->shop));

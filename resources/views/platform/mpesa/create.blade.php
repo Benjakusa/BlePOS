@@ -16,6 +16,10 @@
             <option value="production" @selected(old('environment') === 'production')>Production</option>
         </x-input>
         <x-input name="shortcode" label="Shortcode" value="{{ old('shortcode') }}" required />
+        <x-input type="select" name="transaction_type" label="STK Transaction Type" required>
+            <option value="CustomerPayBillOnline" @selected(old('transaction_type', 'CustomerPayBillOnline') === 'CustomerPayBillOnline')>Paybill</option>
+            <option value="CustomerBuyGoodsOnline" @selected(old('transaction_type') === 'CustomerBuyGoodsOnline')>Buy Goods / Till</option>
+        </x-input>
         <x-input type="password" name="passkey" label="Passkey" required autocomplete="new-password" spellcheck="false" helper="Write-only. Encrypted on save and never displayed on the front end." />
         <x-input type="password" name="consumer_key" label="Consumer Key" required autocomplete="new-password" spellcheck="false" helper="Write-only. Encrypted on save and never displayed on the front end." />
         <x-input type="password" name="consumer_secret" label="Consumer Secret" required autocomplete="new-password" spellcheck="false" helper="Write-only. Encrypted on save and never displayed on the front end." />

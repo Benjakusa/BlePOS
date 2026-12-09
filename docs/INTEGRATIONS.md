@@ -2,22 +2,9 @@
 
 ## 1. Safaricom M-Pesa (Daraja API 2.0)
 
-M-Pesa is the primary digital payment rail for retail commerce in Kenya. BlePOS implements a robust, shop-isolated M-Pesa integration.
+BlePOS supports server initiated STK Push and callback-confirmed settlement for platform invoices and tenant POS sales. Configuration, deployment requirements, failure states, and current limits are documented in [M-Pesa integration and operations](MPESA_INTEGRATION.md). The integration uses a tokenized callback at `POST /api/mpesa/callback/{token}`; it does not implement C2B Paybill/Till auto-matching or B2C payouts.
 
-### 1.1 Architecture & Workflow
-- **Lipa Na M-Pesa Online (STK Push)**:
-  1. Cashier enters customer mobile number (`2547XXXXXXXX`).
-  2. BlePOS backend dispatches an authenticated STK Push request to Safaricom Daraja.
-  3. Customer enters their M-Pesa PIN on their mobile handset.
-  4. Safaricom fires an asynchronous webhook callback to BlePOS: `POST /api/v1/payments/mpesa/callback/{shop_token}`.
-  5. BlePOS matches the `CheckoutRequestID`, validates the transaction amount, marks the sale as paid, opens the cash drawer, and prints the fiscal receipt.
-- **C2B (Customer to Business) Manual Till / Paybill Match**:
-  - Support for direct Paybill/Till transactions where customer pays before checkout.
-  - Background listener matches incoming payments by transaction reference code and marks the corresponding bill.
-- **Security & Idempotency**:
-  - Webhook endpoints verify HMAC signatures and Safaricom IP ranges.
-  - Callbacks use idempotency tokens to prevent duplicate payment creation on retried webhooks.
-  - Shop credentials (Consumer Key, Consumer Secret, Passkey, Shortcode) are encrypted at rest using AES-256.
+At POS checkout, a cashier can split a bill between cash and M-Pesa. Cash is included in the pending checkout, while the STK request charges only the remaining whole-shilling M-Pesa balance. The sale and inventory are finalized only after a valid M-Pesa callback confirms that balance. The cashier shift records the cash and M-Pesa portions separately.
 
 ---
 

@@ -50,7 +50,7 @@ SangoPOS operates across two distinct, fully isolated layers:
 
 ### ![icon](https://img.shields.io/badge/-Payments_%26_Fiscal_Compliance-10b981?style=flat-square) Payments & Fiscal Compliance
 
-- **Safaricom M-Pesa Daraja STK Push** — mobile-first checkout with verified callback settlement for platform invoice payments
+- **Safaricom M-Pesa Daraja STK Push** — callback-confirmed platform invoice and POS payments, including cash + M-Pesa split tender ([integration guide](docs/MPESA_INTEGRATION.md))
 - Encrypted M-Pesa credential storage with per-credential audit trail and credential rotation logging
 - **KRA eTIMS** (Electronic Tax Invoice Management System) fiscal compliance layer with QR code receipt signing
 - 16% VAT calculation, VAT liability reporting, and period-closing reconciliation

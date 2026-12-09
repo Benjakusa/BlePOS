@@ -508,15 +508,23 @@ class SaleService
         CashierShift $shift,
         ?string $notes,
         ?int $diningTableId,
-        string $idempotencyKey
+        string $idempotencyKey,
+        string $cashAmount = '0.00'
     ): Sale {
         abort_if(trim($idempotencyKey) === '' || strlen($idempotencyKey) > 100, 422, 'A valid idempotency key is required for every sale.');
         abort_if(empty($items), 422, 'Sale must contain at least one item.');
         $totals = $this->previewMpesaTotal($shop, $user, $items);
         $grandTotal = $totals['grand_total'];
-        abort_if(bccomp($grandTotal, number_format((float) ceil((float) $grandTotal), 2, '.', ''), 2) !== 0, 422, 'M-Pesa STK sales must total a whole shilling. Adjust the cart or use another payment method.');
+        $cashAmount = number_format((float) $cashAmount, 2, '.', '');
+        abort_if(bccomp($cashAmount, '0.00', 2) < 0 || bccomp($cashAmount, $grandTotal, 2) >= 0, 422, 'Cash portion must be less than the bill total.');
+        $mpesaAmount = bcsub($grandTotal, $cashAmount, 2);
+        abort_if(bccomp($mpesaAmount, number_format((float) ceil((float) $mpesaAmount), 2, '.', ''), 2) !== 0, 422, 'The M-Pesa portion must be a whole number of shillings. Adjust the cash portion.');
 
-        $payments = [['method' => 'mpesa', 'amount' => $grandTotal, 'reference' => null]];
+        $payments = [];
+        if (bccomp($cashAmount, '0.00', 2) > 0) {
+            $payments[] = ['method' => 'cash', 'amount' => $cashAmount, 'reference' => null];
+        }
+        $payments[] = ['method' => 'mpesa', 'amount' => $mpesaAmount, 'reference' => null];
         $fingerprint = $this->checkoutFingerprint([
             'shop_id' => $shop->id,
             'register_id' => $register->id,
@@ -684,13 +692,16 @@ class SaleService
                 return $sale;
             }
             abort_unless($sale->status === 'pending_payment', 409, 'Sale is no longer awaiting payment.');
+            $payload = $sale->pending_checkout_data;
+            $payments = is_array($payload) ? ($payload['payments'] ?? []) : [];
+            $mpesaPayment = collect($payments)->firstWhere('method', 'mpesa');
             abort_unless((int) $sale->tenant_id === (int) $lockedTransaction->tenant_id
                 && (int) $sale->shop_id === (int) $lockedTransaction->shop_id
-                && bccomp((string) $sale->grand_total, (string) $lockedTransaction->amount, 2) === 0,
+                && is_array($mpesaPayment)
+                && bccomp((string) $mpesaPayment['amount'], (string) $lockedTransaction->amount, 2) === 0,
                 422,
-                'Verified M-Pesa amount or tenant scope does not match the pending sale.');
+                'Verified M-Pesa amount or tenant scope does not match the pending sale balance.');
 
-            $payload = $sale->pending_checkout_data;
             abort_unless(is_array($payload) && isset($payload['items'], $payload['payments']), 409, 'Pending checkout details are unavailable.');
             $previousTenant = TenantContext::getTenant();
             TenantContext::setTenant($sale->tenant);

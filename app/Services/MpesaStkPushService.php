@@ -48,6 +48,21 @@ class MpesaStkPushService
         if ($paymentAttempt === null && $saleId === null && ($operationType === null || $operationFingerprint === null)) {
             throw new RuntimeException('M-Pesa initiation requires a server-created payment attempt or sale.');
         }
+        abort_if(! is_finite($amount) || $amount <= 0 || abs($amount - round($amount)) > 0.00001, 422, 'M-Pesa STK amount must be a positive whole number of shillings.');
+        if ($paymentAttempt !== null) {
+            abort_unless($tenantId === null && $branchId === null && $saleId === null && $operationType === null, 422, 'Platform invoice payments must use platform M-Pesa credentials only.');
+            abort_unless($paymentAttempt->status === 'pending'
+                && bccomp((string) $paymentAttempt->amount, number_format($amount, 2, '.', ''), 2) === 0,
+                409,
+                'M-Pesa amount does not match the pending platform invoice payment.');
+        }
+        if ($saleId !== null) {
+            abort_unless($tenantId !== null && $branchId !== null && $paymentAttempt === null && $operationType === null, 422, 'POS sale M-Pesa payments require tenant and branch scope.');
+        }
+        if ($operationType !== null) {
+            abort_unless($tenantId !== null && $branchId !== null && $paymentAttempt === null && $saleId === null, 422, 'Tenant operation M-Pesa payments require tenant and branch scope.');
+        }
+
         $env = $environment ?? (config('services.mpesa.sandbox_mode', true) ? 'sandbox' : 'production');
         $cred = $this->resolver->resolve($tenantId, $branchId, $env);
         $formattedPhone = $this->normalizePhone($phoneNumber);
@@ -56,6 +71,11 @@ class MpesaStkPushService
                 $sale = Sale::withoutGlobalScopes()->lockForUpdate()->findOrFail($saleId);
                 abort_unless((int) $sale->tenant_id === (int) $tenantId && (int) $sale->shop_id === (int) $branchId
                     && $sale->status === 'pending_payment', 409, 'This POS checkout is no longer awaiting payment.');
+                $mpesaPayment = collect(data_get($sale->pending_checkout_data, 'payments', []))->firstWhere('method', 'mpesa');
+                abort_unless(is_array($mpesaPayment)
+                    && bccomp((string) $mpesaPayment['amount'], number_format($amount, 2, '.', ''), 2) === 0,
+                    409,
+                    'M-Pesa amount does not match the pending POS balance.');
                 abort_if(MpesaTransaction::query()->where('sale_id', $sale->id)->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)->exists(), 409, 'An M-Pesa attempt is still being checked for this checkout.');
             }
 
@@ -71,7 +91,7 @@ class MpesaStkPushService
                 'phone_hash' => hash_hmac('sha256', $formattedPhone, (string) config('app.key')),
                 // Daraja STK Push accepts whole shillings; persist the exact provider amount
                 // so callback amount validation compares against what Safaricom was asked to charge.
-                'amount' => number_format((float) ceil($amount), 2, '.', ''),
+                'amount' => number_format($amount, 2, '.', ''),
                 'status' => 'pending',
             ]);
         });
@@ -107,8 +127,8 @@ class MpesaStkPushService
             'BusinessShortCode' => $cred['shortcode'],
             'Password' => $password,
             'Timestamp' => $timestamp,
-            'TransactionType' => 'CustomerPayBillOnline',
-            'Amount' => (int) ceil($amount),
+            'TransactionType' => $cred['transaction_type'],
+            'Amount' => (int) round($amount),
             'PartyA' => $formattedPhone,
             'PartyB' => $cred['shortcode'],
             'PhoneNumber' => $formattedPhone,
@@ -163,7 +183,7 @@ class MpesaStkPushService
             'credential_id' => $cred['credential_id'],
             'resolved_via' => $cred['resolved_via'],
             'environment' => $cred['environment'],
-            'amount' => (int) ceil($amount),
+            'amount' => (int) round($amount),
             'status' => $transaction->status,
             'transaction_id' => $transaction->id,
             'http_status' => $stkResponse->status(),
@@ -194,7 +214,8 @@ class MpesaStkPushService
         }
 
         $credential = MpesaCredential::withoutGlobalScopes()->findOrFail($transaction->mpesa_credential_id);
-        $cred = $this->resolver->resolveCredential($credential);
+        $this->assertCredentialMatchesTransaction($credential, $transaction);
+        $cred = $this->resolver->resolveCredential($credential, allowInactiveForExistingTransaction: true);
         $baseUrl = $cred['environment'] === 'sandbox'
             ? config('services.mpesa.sandbox_base_url')
             : config('services.mpesa.production_base_url');
@@ -297,14 +318,38 @@ class MpesaStkPushService
     private function normalizePhone(string $phone): string
     {
         $digits = preg_replace('/\D+/', '', $phone) ?? '';
-        if (str_starts_with($digits, '0')) {
-            return '254'.substr($digits, 1);
-        }
-        if (str_starts_with($digits, '7') || str_starts_with($digits, '1')) {
-            return '254'.$digits;
+        $normalized = str_starts_with($digits, '0')
+            ? '254'.substr($digits, 1)
+            : ((str_starts_with($digits, '7') || str_starts_with($digits, '1')) ? '254'.$digits : $digits);
+        abort_unless(preg_match('/^254[71]\d{8}$/', $normalized) === 1, 422, 'Enter a valid Kenyan M-Pesa phone number.');
+
+        return $normalized;
+    }
+
+    private function assertCredentialMatchesTransaction(MpesaCredential $credential, MpesaTransaction $transaction): void
+    {
+        if ($credential->owner_type === 'platform') {
+            $payment = $transaction->platform_payment_id
+                ? PlatformPayment::query()->find($transaction->platform_payment_id)
+                : null;
+            abort_unless($payment !== null
+                && ($transaction->tenant_id === null || (int) $payment->tenant_id === (int) $transaction->tenant_id)
+                && $transaction->shop_id === null
+                && $transaction->sale_id === null
+                && $transaction->operation_type === null,
+                409,
+                'Platform M-Pesa credential does not match this transaction.');
+
+            return;
         }
 
-        return $digits;
+        abort_unless($credential->tenant_id !== null
+            && (int) $credential->tenant_id === (int) $transaction->tenant_id
+            && $transaction->tenant_id !== null
+            && $transaction->shop_id !== null
+            && ($credential->owner_type !== 'branch' || (int) $credential->branch_id === (int) $transaction->shop_id),
+            409,
+            'Tenant or branch M-Pesa credential does not match this transaction.');
     }
 
     private function safeProviderMessage(array $data): ?string

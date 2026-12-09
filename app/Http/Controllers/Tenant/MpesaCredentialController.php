@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Tenant;
 use App\Http\Controllers\Controller;
 use App\Models\MpesaCredential;
 use App\Models\MpesaCredentialAudit;
+use App\Models\MpesaTransaction;
 use App\Models\Shop;
 use App\Services\MpesaEncryptionService;
 use App\Services\TenantContext;
@@ -69,6 +70,7 @@ class MpesaCredentialController extends Controller
             'branch_id' => ['nullable', 'required_if:owner_type,branch', 'integer', Rule::exists('shops', 'id')->where('tenant_id', $tenant->id)],
             'environment' => ['required', Rule::in(['sandbox', 'production'])],
             'shortcode' => ['required', 'string', 'max:20'],
+            'transaction_type' => ['nullable', Rule::in(['CustomerPayBillOnline', 'CustomerBuyGoodsOnline'])],
             'passkey' => ['required', 'string', 'max:1000'],
             'consumer_key' => ['required', 'string', 'max:500'],
             'consumer_secret' => ['required', 'string', 'max:500'],
@@ -108,6 +110,7 @@ class MpesaCredentialController extends Controller
             'branch_id' => $branchId,
             'environment' => $validated['environment'],
             'shortcode' => $validated['shortcode'],
+            'transaction_type' => $validated['transaction_type'] ?? 'CustomerPayBillOnline',
             'passkey' => $this->encryption->encrypt($validated['passkey']),
             'consumer_key' => $this->encryption->encrypt($validated['consumer_key']),
             'consumer_secret' => $this->encryption->encrypt($validated['consumer_secret']),
@@ -141,7 +144,7 @@ class MpesaCredentialController extends Controller
             'tenant_id' => $tenant->id,
             'shortcode' => $credential->shortcode,
             'environment' => $credential->environment,
-            'changes' => ['fields' => ['shortcode', 'consumer_key', 'environment', 'owner_type', 'is_active', 'is_default']],
+            'changes' => ['fields' => ['shortcode', 'transaction_type', 'consumer_key', 'environment', 'owner_type', 'is_active', 'is_default']],
             'ip_address' => $request->ip(),
         ]);
 
@@ -174,6 +177,7 @@ class MpesaCredentialController extends Controller
         $validated = $request->validate([
             'environment' => ['required', Rule::in(['sandbox', 'production'])],
             'shortcode' => ['required', 'string', 'max:20'],
+            'transaction_type' => ['nullable', Rule::in(['CustomerPayBillOnline', 'CustomerBuyGoodsOnline'])],
             'passkey' => ['nullable', 'string', 'max:1000'],
             'consumer_key' => ['nullable', 'string', 'max:500'],
             'consumer_secret' => ['nullable', 'string', 'max:500'],
@@ -186,11 +190,12 @@ class MpesaCredentialController extends Controller
         $updateData = [
             'environment' => $validated['environment'],
             'shortcode' => $validated['shortcode'],
+            'transaction_type' => $validated['transaction_type'] ?? $mpesaCredential->transaction_type,
             'is_active' => $request->boolean('is_active', true),
             'is_default' => $request->boolean('is_default', false),
             'updated_by' => auth()->id(),
         ];
-        $changedFields = ['shortcode', 'environment', 'is_active', 'is_default'];
+        $changedFields = ['shortcode', 'transaction_type', 'environment', 'is_active', 'is_default'];
 
         // Only re-encrypt if a new value is provided (secrets are write-only)
         if (! empty($validated['passkey'])) {
@@ -212,6 +217,17 @@ class MpesaCredentialController extends Controller
         if (! empty($validated['security_credential'])) {
             $updateData['security_credential'] = $this->encryption->encrypt($validated['security_credential']);
             $changedFields[] = 'security_credential';
+        }
+
+        $credentialMaterialChanged = $validated['shortcode'] !== $mpesaCredential->shortcode
+            || ($validated['transaction_type'] ?? $mpesaCredential->transaction_type) !== $mpesaCredential->transaction_type
+            || $validated['environment'] !== $mpesaCredential->environment
+            || count(array_intersect($changedFields, ['passkey', 'consumer_key', 'consumer_secret', 'initiator_name', 'security_credential'])) > 0;
+        if ($credentialMaterialChanged && MpesaTransaction::query()
+            ->where('mpesa_credential_id', $mpesaCredential->id)
+            ->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)
+            ->exists()) {
+            abort(409, 'This credential has an M-Pesa attempt still being reconciled. Deactivate it if needed, then wait for settlement before changing its details.');
         }
 
         $mpesaCredential->update($updateData);
@@ -253,19 +269,19 @@ class MpesaCredentialController extends Controller
             'mpesa_credential_id' => $mpesaCredential->id,
             'actor_type' => 'tenant_user',
             'actor_id' => auth()->id(),
-            'action' => 'deleted',
+            'action' => 'deactivated',
             'owner_type' => $mpesaCredential->owner_type,
             'owner_id' => $mpesaCredential->owner_id,
             'tenant_id' => $tenant->id,
             'shortcode' => $mpesaCredential->shortcode,
             'environment' => $mpesaCredential->environment,
-            'changes' => null,
+            'changes' => ['is_active' => false, 'is_default' => false],
             'ip_address' => $request->ip(),
         ]);
 
-        $mpesaCredential->delete();
+        $mpesaCredential->forceFill(['is_active' => false, 'is_default' => false, 'updated_by' => auth()->id()])->save();
 
-        return redirect()->route('tenant.mpesa.index')->with('success', 'Credential removed.');
+        return redirect()->route('tenant.mpesa.index')->with('success', 'Credential deactivated. Its payment history and callback association were retained.');
     }
 
     public function testConnection(Request $request, MpesaCredential $mpesaCredential): JsonResponse

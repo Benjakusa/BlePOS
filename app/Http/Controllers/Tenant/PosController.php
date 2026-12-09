@@ -1043,6 +1043,7 @@ class PosController extends Controller
             'items.*.prescription_id' => ['nullable', 'integer'],
             'items.*.pharmacist_user_id' => ['nullable', 'integer'],
             'items.*.discount' => ['nullable', 'numeric', 'min:0'],
+            'cash_amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0'],
             'phone_number' => ['required', 'string', 'min:9', 'max:20'],
         ]);
         abort_if(collect($validated['items'])->contains(fn ($item) => ! empty($item['pharmacist_user_id']) && (int) $item['pharmacist_user_id'] !== (int) $request->user()->id), 403, 'The dispensing pharmacist must authenticate as the cashier performing this checkout.');
@@ -1074,6 +1075,7 @@ class PosController extends Controller
                 notes: $validated['notes'] ?? null,
                 diningTableId: $validated['dining_table_id'] ?? null,
                 idempotencyKey: $idempotencyKey,
+                cashAmount: number_format((float) ($validated['cash_amount'] ?? 0), 2, '.', ''),
             );
             if ($heldOrder) {
                 $order = PosHeldOrder::query()->lockForUpdate()->findOrFail($heldOrder->id);
@@ -1089,32 +1091,44 @@ class PosController extends Controller
             ->latest('id')
             ->first();
         if ($existingAttempt?->status === MpesaTransaction::STATUS_PENDING) {
+            $mpesaAmount = collect(data_get($sale->pending_checkout_data, 'payments', []))
+                ->firstWhere('method', 'mpesa')['amount'] ?? $sale->grand_total;
+
             return response()->json([
                 'success' => true,
                 'status' => 'initiated',
                 'transaction_id' => $existingAttempt->id,
                 'sale_id' => $sale->id,
                 'total_amount' => $sale->grand_total,
+                'mpesa_amount' => $mpesaAmount,
                 'customer_message' => 'An M-Pesa prompt is already active for this order.',
             ], 202);
         }
         if ($existingAttempt) {
+            $mpesaAmount = collect(data_get($sale->pending_checkout_data, 'payments', []))
+                ->firstWhere('method', 'mpesa')['amount'] ?? $sale->grand_total;
+
             return response()->json([
                 'success' => false,
                 'status' => $existingAttempt->status,
                 'transaction_id' => $existingAttempt->id,
                 'sale_id' => $sale->id,
                 'total_amount' => $sale->grand_total,
+                'mpesa_amount' => $mpesaAmount,
                 'customer_message' => 'This checkout is still being reconciled. Do not send another M-Pesa prompt yet.',
             ], 409);
         }
+
+        $mpesaAmount = collect(data_get($sale->pending_checkout_data, 'payments', []))
+            ->firstWhere('method', 'mpesa')['amount'] ?? null;
+        abort_unless(is_numeric($mpesaAmount) && (float) $mpesaAmount > 0, 409, 'The pending checkout has no valid M-Pesa balance.');
 
         try {
             $result = $stkPush->initiate(
                 tenantId: $tenant->id,
                 branchId: $shop->id,
                 phoneNumber: $validated['phone_number'],
-                amount: (float) $sale->grand_total,
+                amount: (float) $mpesaAmount,
                 accountReference: $sale->sale_number,
                 description: 'POS Sale',
                 saleId: $sale->id,
@@ -1142,6 +1156,7 @@ class PosController extends Controller
             'success' => $result['status'] === 'initiated',
             'sale_id' => $sale->id,
             'total_amount' => $sale->grand_total,
+            'mpesa_amount' => $mpesaAmount,
         ], in_array($result['status'], ['initiated', 'unknown'], true) ? 202 : 422);
     }
 

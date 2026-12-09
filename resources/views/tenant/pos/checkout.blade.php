@@ -457,10 +457,12 @@
             <x-input type="select" id="payment-method" name="payment_method" label="Payment Method">
                 <option value="cash">Cash Tendered</option>
                 <option value="mpesa">M-Pesa (STK Push / Till)</option>
+                <option value="split">Split: Cash + M-Pesa</option>
                 <option value="card">Credit / Debit Card</option>
             </x-input>
 
-            <x-input type="number" step="0.01" id="tender-amount" name="amount" label="Tendered Amount (KES)" value="" />
+            <x-input type="number" step="0.01" min="0" id="tender-amount" name="amount" label="Cash Tendered / Cash Portion (KES)" value="" />
+            <div id="split-payment-summary" style="display:none;font-size:13px;color:var(--clr-text);padding:8px 10px;border-radius:8px;box-shadow:var(--shadow-sm);"></div>
 
             {{-- M-Pesa STK Push Box --}}
             <div id="mpesa-stk-box" style="display: none; background: transparent; box-shadow: var(--shadow-sm); border-radius: 10px; padding: 12px; flex-direction: column; gap: 10px;">
@@ -472,6 +474,7 @@
                         <i class="bi bi-phone"></i> Send STK Push
                     </button>
                 </div>
+                <div id="mpesa-amount-note" style="font-size:12px;color:#334155;"></div>
                 <div style="font-size: 12px; color: #92400e;">If a previous attempt timed out, its prompt may still be live. Ask the customer to check M-Pesa status and enter their PIN only once before retrying.</div>
                 <div id="stk-status" style="display: none; font-size: 12px; padding: 8px 10px; border-radius: 8px;"></div>
             </div>
@@ -550,6 +553,8 @@
     const modalDue = document.getElementById('modal-due');
     const tenderAmount = document.getElementById('tender-amount');
     const paymentMethod = document.getElementById('payment-method');
+    const splitPaymentSummary = document.getElementById('split-payment-summary');
+    const mpesaAmountNote = document.getElementById('mpesa-amount-note');
     const refField = document.getElementById('ref-field');
     const mpesaStkBox = document.getElementById('mpesa-stk-box');
     const mpesaPhone = document.getElementById('mpesa-phone');
@@ -1051,6 +1056,7 @@
     }
 
     function buildMpesaCheckoutPayload(phone) {
+        const cashAmount = paymentMethod.value === 'split' ? (parseFloat(tenderAmount.value) || 0) : 0;
         return {
             held_order_id: activeHeldOrderId,
             shift_id: shiftId,
@@ -1068,8 +1074,26 @@
                 pharmacist_user_id: item.pharmacist_user_id,
                 discount: item.discount || 0
             })),
+            cash_amount: cashAmount.toFixed(2),
             phone_number: phone
         };
+    }
+
+    function syncTenderSummary() {
+        const totals = calculateTotals();
+        const tendered = parseFloat(tenderAmount.value) || 0;
+        const isSplit = paymentMethod.value === 'split';
+        const needsMpesa = paymentMethod.value === 'mpesa' || isSplit;
+        splitPaymentSummary.style.display = isSplit ? 'block' : 'none';
+        if (isSplit) {
+            const mpesaAmount = Math.max(0, totals.grand - tendered);
+            splitPaymentSummary.textContent = `Cash: KES ${tendered.toFixed(2)} · M-Pesa prompt: KES ${mpesaAmount.toFixed(2)}`;
+            mpesaAmountNote.textContent = `M-Pesa will collect the remaining KES ${mpesaAmount.toFixed(2)} after the cash portion.`;
+        } else {
+            splitPaymentSummary.textContent = '';
+            mpesaAmountNote.textContent = needsMpesa ? `M-Pesa prompt amount: KES ${totals.grand.toFixed(2)}` : '';
+        }
+        modalChange.textContent = `KES ${paymentMethod.value === 'cash' ? Math.max(0, tendered - totals.grand).toFixed(2) : '0.00'}`;
     }
 
     @if($mode === 'salon')
@@ -1178,13 +1202,18 @@
     payBtn.addEventListener('click', function () {
         const totals = calculateTotals();
         modalDue.textContent = `KES ${totals.grand.toFixed(2)}`;
-        tenderAmount.value = totals.grand.toFixed(2);
+        tenderAmount.value = paymentMethod.value === 'split' ? '' : totals.grand.toFixed(2);
         modalChange.textContent = 'KES 0.00';
         stkStatus.style.display = 'none';
         continueNextOrderBtn.style.display = 'none';
+        syncTenderSummary();
         window.BleMotion.openModal(modal);
-        tenderAmount.focus();
-        tenderAmount.select();
+        if (paymentMethod.value === 'cash' || paymentMethod.value === 'split') {
+            tenderAmount.focus();
+            tenderAmount.select();
+        } else {
+            mpesaPhone.focus();
+        }
     });
 
     cancelPayBtn.addEventListener('click', function () {
@@ -1219,18 +1248,20 @@
 
     tenderAmount.addEventListener('input', function () {
         resetCheckoutIdempotencyKey();
-        const totals = calculateTotals();
-        const tendered = parseFloat(tenderAmount.value) || 0;
-        modalChange.textContent = `KES ${Math.max(0, tendered - totals.grand).toFixed(2)}`;
+        syncTenderSummary();
     });
 
     paymentMethod.addEventListener('change', function () {
         resetCheckoutIdempotencyKey();
-        const isMpesa = this.value === 'mpesa';
+        const isMpesa = this.value === 'mpesa' || this.value === 'split';
         const isCard = this.value === 'card';
+        if (this.value === 'split') tenderAmount.value = '';
+        if (this.value === 'cash') tenderAmount.value = calculateTotals().grand.toFixed(2);
         refField.style.display = (isMpesa || isCard) ? 'block' : 'none';
         mpesaStkBox.style.display = isMpesa ? 'flex' : 'none';
         submitSaleBtn.disabled = isMpesa;
+        tenderAmount.parentElement.style.display = this.value === 'cash' || this.value === 'split' ? 'block' : 'none';
+        syncTenderSummary();
     });
     document.getElementById('payment-ref')?.addEventListener('input', resetCheckoutIdempotencyKey);
     @if($mode === 'salon')
@@ -1244,6 +1275,18 @@
         const totals = calculateTotals();
         if (!phone) {
             alert('Enter customer M-Pesa phone number.');
+            return;
+        }
+        const cashAmount = paymentMethod.value === 'split' ? (parseFloat(tenderAmount.value) || 0) : 0;
+        const grandCents = decimalToScaled(totals.grand.toFixed(2), 2);
+        const cashCents = decimalToScaled(cashAmount.toFixed(2), 2);
+        const mpesaCents = grandCents - cashCents;
+        if (paymentMethod.value === 'split' && (cashAmount <= 0 || cashAmount >= totals.grand)) {
+            alert('Enter a cash portion greater than zero and less than the bill total.');
+            return;
+        }
+        if (mpesaCents <= 0n || mpesaCents % 100n !== 0n) {
+            alert('The M-Pesa portion must be a whole number of shillings. Adjust the cash portion.');
             return;
         }
         sendStkBtn.disabled = true;
@@ -1302,6 +1345,10 @@
 
         if (tendered < totals.grand && paymentMethod.value === 'cash') {
             alert('Tendered cash is less than the grand total amount.');
+            return;
+        }
+        if (paymentMethod.value === 'split') {
+            alert('Send and confirm the M-Pesa prompt to complete a split payment.');
             return;
         }
 
