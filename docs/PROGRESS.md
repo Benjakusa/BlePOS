@@ -1,13 +1,13 @@
 # BlePOS Progress Ledger
 
 ## Session header
-- Last updated: 2026-12-09 08:23 UTC / 11:23 EAT
-- Last agent / session ID: Codex M-Pesa integration hardening
-- Current tier / phase: M-Pesa payment hardening, split tender, and release verification.
-- Build status: `npm run build` passed (2026-12-08).
-- Last full test run: 489 tests; SQLite passed 487 and skipped two database-lock concurrency tests (2026-12-09).
-- Resume verification: SQLite 4,371 assertions; feature branch `codex/mpesa-integration-hardening`; focused M-Pesa/billing set 49 passed / 428 assertions; Pint and progress count checks passed. CI and Security analysis passed on `efdba2d`; see L-0156 for job IDs.
-- Git working branch / checkpoint: `codex/mpesa-integration-hardening`; checkpoint `efdba2d` is pushed and draft PR #2 is open.
+- Last updated: 2026-12-09 10:10 UTC / 13:10 EAT
+- Last agent / session ID: Antigravity M-Pesa Stage-2 audit & mobile/tablet responsiveness
+- Current tier / phase: Stage-2 M-Pesa idempotency/concurrency hardening, Gym split billing & mobile/tablet responsive verification.
+- Build status: `npm run build` passed (2026-12-09).
+- Last full test run: 501 tests; SQLite passed 499 and skipped two MySQL/PostgreSQL database-lock concurrency tests (`PendingSaleReservationConcurrencyTest`, `ConcurrentMpesaInitiationTest`) (2026-12-09).
+- Resume verification: SQLite 4,492 assertions; feature branch `codex/mpesa-integration-hardening`; Pint (`--test`) and PHPStan (`0` errors) passed; Playwright E2E passed all 11 browser tests (`mobile-360`, `tablet-portrait-768`, `tablet-landscape-1024`, and Gym front-desk split billing + M-Pesa STK panel checks).
+- Git working branch / checkpoint: `codex/mpesa-integration-hardening`; updates staged for commit and push to existing feature branch.
 
 ### Current production-readiness checkpoint — 2026-12-08
 
@@ -42,7 +42,7 @@
 
 ## P0/P1 Remediation — 2026-11-25
 
-- Current suite: **CURRENT SUITE: 489 tests, 4,371 assertions** (`php artisan test --compact` on SQLite; both MySQL/PostgreSQL row-lock concurrency tests are skipped because SQLite does not model those locks). `README.md` and this ledger use the same marker; `scripts/progress-check --verify-count` compares it with a fresh suite run.
+- Current suite: **CURRENT SUITE: 501 tests, 4,492 assertions** (`php artisan test --compact` on SQLite; both MySQL/PostgreSQL row-lock concurrency tests are skipped because SQLite does not model those locks). `README.md` and this ledger use the same marker; `scripts/progress-check --verify-count` compares it with a fresh suite run.
 - P0-1 POS: **PARTIAL**. Server DB prices/tax, discount permission/cap, required idempotency key, duplicate fingerprint, transaction stock lock, and payment/credit balance checks are covered. `PendingSaleReservationConcurrencyTest` exercises two independent workers contending on one pending sale against MySQL and PostgreSQL; SQLite skips it because SQLite does not model row locks.
 - P0-2 billing: **PARTIAL**. STK creates pending payment attempts and activation is only in verified settlement/reconciliation paths; arbitrary service payment recording now requires source, evidence, and a platform reconciler. `test_billing_service_rejects_payment_without_verified_reconciliation_source` and tenant payment tests pass. Subscription `awaiting_payment` lifecycle and the full route-level step-up audit scenario still need coverage.
 - P0-3 callbacks: **CODE PATH WIRED; PROVIDER VALIDATION OPERATIONAL**. A valid callback now calls the POS sale finalizer and reserves/settles stock atomically; callback reconciliation tests cover duplicate and mismatched events. No live provider callback or settlement was exercised.
@@ -73,10 +73,11 @@
 ## Latest session verification
 | Suite | Command | Date | Passed | Failed | Skipped | Notes |
 |---|---|---|---:|---:|---:|---|
-| Current authoritative PHP suite | `php artisan test --compact` | 2026-12-09 | 487 | 0 | 2 | **CURRENT SUITE: 489 tests, 4,371 assertions**; SQLite skips the pending-sale and M-Pesa initiation row-lock concurrency tests. |
-| Focused M-Pesa and billing regression | `php artisan test --compact tests/Feature/PosMpesaSettlementTest.php tests/Feature/MpesaCredentialVaultTest.php tests/Feature/MpesaCallbackReconciliationTest.php tests/Feature/TenantSubscriptionPaymentTest.php` | 2026-12-09 | 49 | 0 | 0 | 428 assertions; includes split tender, callbacks/replay, branch/tenant credential selection, OAuth rotation, credential edit guard and reconciliation. |
-| Current PHP style | `vendor/bin/pint --test` | 2026-12-09 | Passed | — | — | Changed PHP files formatted; final style check recorded after remediation. |
-| Current frontend build | `npm run build` | 2026-12-09 | Passed | — | — | Vite production assets generated. |
+| Current authoritative PHP suite | `php artisan test --compact` | 2026-12-09 | 499 | 0 | 2 | **CURRENT SUITE: 501 tests, 4,492 assertions**; SQLite skips `PendingSaleReservationConcurrencyTest` and `ConcurrentMpesaInitiationTest` row-lock tests. |
+| Stage-2 Gym, POS terminals & M-Pesa settlement | `php artisan test --compact tests/Feature/GymModuleTest.php tests/Feature/IndustryPosTerminalsTest.php tests/Feature/PosMpesaSettlementTest.php` | 2026-12-09 | 46 | 0 | 0 | 526 assertions; includes Gym POS Day Pass split tender & clean validation redirect, split-tender POS, module STK idempotency & settlement. |
+| Current browser E2E suite (incl. mobile/tablet & Gym STK) | `npm run test:e2e` | 2026-12-09 | 11 | 0 | 0 | Fresh SQLite acceptance seed; verifies zero overlap/overflow at `360x740`, `768x1024`, `1024x768` across auth, app & POS checkout + Gym split billing & STK controls. |
+| Current PHP style & static analysis | `./vendor/bin/pint --test && ./vendor/bin/phpstan analyse --no-progress` | 2026-12-09 | Passed | — | — | Pint clean and PHPStan 0 errors after all PHP edits. |
+| Current frontend build | `npm run build` | 2026-12-09 | Passed | — | — | Vite production CSS/JS bundle built (`public/build/manifest.json`). |
 | Current remote CI matrix | GitHub Actions run `48259167562` | 2026-12-09 | 6 jobs passed | 0 | 0 | Commit `efdba2dc49859e85aecc0ef3637fb6bd1c89feee`; SQLite/MySQL/PostgreSQL on PHP 8.3 and 8.4, including concurrent M-Pesa initiation. |
 | Current security analysis | GitHub Actions run `48259167760` | 2026-12-09 | Passed | — | — | `static-and-dependency-analysis` succeeded on `efdba2d`, including PHPStan, Composer/npm audits, build, and DAST. |
 | Focused release hardening | `php artisan test --compact tests/Feature/ReleaseHardeningTest.php tests/Feature/TenantCatalogTest.php tests/Feature/PosProductImageAndStkPushTest.php tests/Feature/TenantPosAndShiftTest.php tests/Feature/PharmacyCheckoutSafetyTest.php` | 2026-11-25 | 18 | 0 | 0 | 96 assertions. |

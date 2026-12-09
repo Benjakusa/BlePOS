@@ -8,10 +8,12 @@ use App\Models\CatalogItem;
 use App\Models\InventoryStock;
 use App\Models\MpesaCredential;
 use App\Models\MpesaTransaction;
+use App\Models\PosHeldOrder;
 use App\Models\Product;
 use App\Models\Register;
 use App\Models\Sale;
 use App\Models\Shop;
+use App\Models\Tenant;
 use App\Models\UnmatchedMpesaCallback;
 use App\Models\User;
 use App\Services\InventoryService;
@@ -644,8 +646,20 @@ class PosMpesaSettlementTest extends TestCase
         $this->assertFalse(MpesaTransaction::query()->where('sale_id', $failedAttempt->sale_id)
             ->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)->exists());
 
-        $retryAttempt = $this->startStkSale();
+        $this->actingAs($this->cashier, 'web')->postJson(route('tenant.pos.mpesa.stk-push'), [
+            'shift_id' => $this->shift->id,
+            'shop_id' => $this->shop->id,
+            'register_id' => $this->register->id,
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
+            'phone_number' => '0712345678',
+        ], ['Idempotency-Key' => 'pos-stk-test-001'])
+            ->assertStatus(422)
+            ->assertJsonPath('status', 'failed')
+            ->assertJsonPath('transaction_id', $failedAttempt->id);
+
+        $retryAttempt = $this->startStkSale(idempotencyKey: 'pos-stk-retry-001', saleId: $failedAttempt->sale_id);
         $this->assertNotSame($failedAttempt->id, $retryAttempt->id);
+        $this->assertSame($failedAttempt->sale_id, $retryAttempt->sale_id);
         $this->assertSame('1.0000', (string) InventoryStock::withoutGlobalScopes()
             ->where('shop_id', $this->shop->id)->where('product_id', $this->product->id)->value('reserved_quantity'));
 
@@ -668,7 +682,7 @@ class PosMpesaSettlementTest extends TestCase
     {
         $first = $this->startStkSale();
         app(SaleService::class)->markMpesaAttemptFailed($first->id, '1032', 'Request cancelled.');
-        $second = $this->startStkSale();
+        $second = $this->startStkSale(idempotencyKey: 'pos-stk-retry-002', saleId: $first->sale_id);
         $this->assertSame($first->sale_id, $second->sale_id);
 
         $this->postJson(route('mpesa.callback', $this->credential->callback_token), $this->callbackPayload(500, $first))
@@ -699,7 +713,7 @@ class PosMpesaSettlementTest extends TestCase
         $this->assertDatabaseHas('notifications', ['notifiable_id' => $this->cashier->id]);
     }
 
-    public function test_same_idempotency_key_cannot_create_another_sale_or_stk_attempt_while_pending(): void
+    public function test_same_idempotency_key_returns_the_original_transaction_without_another_stk_request(): void
     {
         $transaction = $this->startStkSale();
         $response = $this->actingAs($this->cashier, 'web')->postJson(route('tenant.pos.mpesa.stk-push'), [
@@ -713,9 +727,186 @@ class PosMpesaSettlementTest extends TestCase
         $response->assertAccepted();
         $this->assertSame(1, Sale::withoutGlobalScopes()->where('tenant_id', $this->shop->tenant_id)->count());
         $this->assertSame(1, MpesaTransaction::query()->where('sale_id', $transaction->sale_id)->count());
+        $this->assertSame($transaction->id, $response->json('transaction_id'));
+        $this->assertSame(1, $this->stkAttempt);
     }
 
-    private function startStkSale(string $cashAmount = '0.00', string $idempotencyKey = 'pos-stk-test-001', float $expectedOnHand = 10.0): MpesaTransaction
+    public function test_reusing_pos_stk_idempotency_key_with_a_different_phone_is_rejected(): void
+    {
+        $transaction = $this->startStkSale();
+        $response = $this->actingAs($this->cashier, 'web')->postJson(route('tenant.pos.mpesa.stk-push'), [
+            'shift_id' => $this->shift->id,
+            'shop_id' => $this->shop->id,
+            'register_id' => $this->register->id,
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
+            'phone_number' => '0711111111',
+        ], ['Idempotency-Key' => 'pos-stk-test-001']);
+
+        $response->assertStatus(409);
+        $this->assertSame(1, $this->stkAttempt);
+        $this->assertSame(1, MpesaTransaction::query()->where('sale_id', $transaction->sale_id)->count());
+    }
+
+    public function test_late_failure_callback_and_reconciliation_cannot_overwrite_confirmed_sale(): void
+    {
+        $transaction = $this->startStkSale();
+        $callbackUrl = route('mpesa.callback', $this->credential->callback_token);
+
+        $this->postJson($callbackUrl, $this->callbackPayload(500, $transaction))
+            ->assertOk()->assertJsonPath('ResultCode', 0);
+
+        $failedPayload = $this->callbackPayload(500, $transaction);
+        $failedPayload['Body']['stkCallback']['ResultCode'] = 1032;
+        $failedPayload['Body']['stkCallback']['ResultDesc'] = 'Late failure';
+        $this->postJson($callbackUrl, $failedPayload)
+            ->assertOk()->assertJsonPath('ResultDesc', 'Duplicate callback acknowledged.');
+
+        Http::fake([
+            'https://sandbox.safaricom.co.ke/oauth/v1/generate*' => Http::response(['access_token' => 'stk-test-token'], 200),
+            'https://sandbox.safaricom.co.ke/mpesa/stkpushquery/v1/query' => Http::response([
+                'ResponseCode' => '0',
+                'ResultCode' => '1032',
+                'ResultDesc' => 'Cancelled',
+                'MerchantRequestID' => $transaction->merchant_request_id,
+                'CheckoutRequestID' => $transaction->checkout_request_id,
+            ], 200),
+        ]);
+        (new ReconcileMpesaTransactionJob($transaction->id, $transaction->tenant_id))->handle(
+            app(MpesaStkPushService::class),
+            app(SaleService::class),
+        );
+
+        $this->assertSame(MpesaTransaction::STATUS_CONFIRMED, $transaction->fresh()->status);
+        $this->assertSame('completed', Sale::withoutGlobalScopes()->findOrFail($transaction->sale_id)->status);
+        $this->assertSame(9.0, $this->product->fresh()->getStockInShop($this->shop));
+    }
+
+    public function test_duplicate_provider_receipt_across_transactions_is_rejected_and_stored_unmatched(): void
+    {
+        $first = $this->startStkSale(idempotencyKey: 'pos-stk-dup-receipt-1');
+        $callbackUrl = route('mpesa.callback', $this->credential->callback_token);
+        $firstPayload = $this->callbackPayload(500, $first);
+        $this->postJson($callbackUrl, $firstPayload)->assertOk()->assertJsonPath('ResultCode', 0);
+
+        $second = $this->startStkSale(idempotencyKey: 'pos-stk-dup-receipt-2', expectedOnHand: 9.0);
+        $replayPayload = $this->callbackPayload(500, $second);
+        $replayPayload['Body']['stkCallback']['CallbackMetadata']['Item'][1]['Value'] = $first->fresh()->provider_receipt;
+
+        $this->postJson($callbackUrl, $replayPayload)
+            ->assertStatus(202)->assertJsonPath('ResultCode', 1);
+
+        $this->assertSame(MpesaTransaction::STATUS_PENDING, $second->fresh()->status);
+        $this->assertNull($second->fresh()->provider_receipt);
+        $this->assertSame('pending_payment', Sale::withoutGlobalScopes()->findOrFail($second->sale_id)->status);
+        $this->assertDatabaseHas('unmatched_mpesa_callbacks', ['reason' => 'duplicate_provider_receipt']);
+    }
+
+    public function test_timed_out_transaction_exhausting_reconciliation_marks_manual_review_and_holds_stock(): void
+    {
+        $transaction = $this->startStkSale();
+        $transaction->forceFill(['status' => MpesaTransaction::STATUS_TIMED_OUT])->save();
+
+        (new ReconcileMpesaTransactionJob($transaction->id, $transaction->tenant_id))->failed(
+            new \RuntimeException('Simulated exhausted retries after timeout.')
+        );
+
+        $this->assertSame(MpesaTransaction::STATUS_UNKNOWN, $transaction->fresh()->status);
+        $this->assertNotNull($transaction->fresh()->manual_review_at);
+        $this->assertSame('1.0000', (string) InventoryStock::withoutGlobalScopes()
+            ->where('shop_id', $this->shop->id)->where('product_id', $this->product->id)->value('reserved_quantity'));
+    }
+
+    public function test_held_order_idempotent_replay_returns_original_transaction_without_409(): void
+    {
+        $held = PosHeldOrder::query()->create([
+            'tenant_id' => $this->shop->tenant_id,
+            'shop_id' => $this->shop->id,
+            'register_id' => $this->register->id,
+            'cashier_shift_id' => $this->shift->id,
+            'user_id' => $this->cashier->id,
+            'order_number' => 'HLD-MPESA-001',
+            'status' => 'held',
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
+        ]);
+
+        $payload = [
+            'held_order_id' => $held->id,
+            'shift_id' => $this->shift->id,
+            'shop_id' => $this->shop->id,
+            'register_id' => $this->register->id,
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
+            'phone_number' => '0712345678',
+        ];
+
+        $first = $this->actingAs($this->cashier, 'web')->postJson(
+            route('tenant.pos.mpesa.stk-push'),
+            $payload,
+            ['Idempotency-Key' => 'pos-held-replay-001']
+        );
+        $first->assertAccepted();
+
+        $replay = $this->actingAs($this->cashier, 'web')->postJson(
+            route('tenant.pos.mpesa.stk-push'),
+            $payload,
+            ['Idempotency-Key' => 'pos-held-replay-001']
+        );
+        $replay->assertAccepted()->assertJsonPath('transaction_id', $first->json('transaction_id'));
+        $this->assertSame(1, $this->stkAttempt);
+    }
+
+    public function test_module_stk_push_is_idempotent_and_module_consumption_is_single_use(): void
+    {
+        $tenant = Tenant::query()->findOrFail($this->shop->tenant_id);
+        $tenant->update(['industry' => 'parcel-delivery']);
+        $destShop = Shop::factory()->create(['tenant_id' => $tenant->id]);
+        $parcelPayload = [
+            'destination_shop_id' => $destShop->id,
+            'sender_name' => 'Alice Sender',
+            'sender_phone' => '0712000001',
+            'recipient_name' => 'Bob Recipient',
+            'recipient_phone' => '0712000002',
+            'contents' => 'Documents',
+            'weight_kg' => '1.5',
+            'service_level' => 'standard',
+            'fee' => '350',
+            'payment_method' => 'mpesa',
+        ];
+
+        $first = $this->actingAs($this->cashier, 'web')->postJson(route('tenant.pos.mpesa.module-stk-push'), [
+            'operation' => 'parcel_intake',
+            'phone_number' => '0712345678',
+            'payload' => $parcelPayload,
+        ], ['Idempotency-Key' => 'parcel-stk-001']);
+        $first->assertAccepted()->assertJsonPath('status', 'initiated');
+        $txId = $first->json('transaction_id');
+
+        $replay = $this->actingAs($this->cashier, 'web')->postJson(route('tenant.pos.mpesa.module-stk-push'), [
+            'operation' => 'parcel_intake',
+            'phone_number' => '0712345678',
+            'payload' => $parcelPayload,
+        ], ['Idempotency-Key' => 'parcel-stk-001']);
+        $replay->assertAccepted()->assertJsonPath('transaction_id', $txId);
+        $this->assertSame(1, $this->stkAttempt);
+
+        $tx = MpesaTransaction::query()->findOrFail($txId);
+        $this->postJson(route('mpesa.callback', $this->credential->callback_token), $this->callbackPayload(350, $tx))
+            ->assertOk();
+
+        $this->actingAs($this->cashier, 'web')->postJson(
+            route('tenant.pos.parcels.intake'),
+            $parcelPayload + ['mpesa_transaction_id' => $txId]
+        )->assertOk()->assertJsonPath('success', true);
+
+        // Replaying parcel intake with the consumed M-Pesa transaction must fail with 409
+        $this->actingAs($this->cashier, 'web')->postJson(
+            route('tenant.pos.parcels.intake'),
+            $parcelPayload + ['mpesa_transaction_id' => $txId]
+        )->assertStatus(409);
+
+        $this->assertSame('350.00', (string) $this->shift->fresh()->mpesa_sales);
+    }
+
+    private function startStkSale(string $cashAmount = '0.00', string $idempotencyKey = 'pos-stk-test-001', float $expectedOnHand = 10.0, ?int $saleId = null): MpesaTransaction
     {
         $payload = [
             'shift_id' => $this->shift->id,
@@ -724,6 +915,9 @@ class PosMpesaSettlementTest extends TestCase
             'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
             'phone_number' => '0712345678',
         ];
+        if ($saleId !== null) {
+            $payload['sale_id'] = $saleId;
+        }
         if (bccomp($cashAmount, '0.00', 2) > 0) {
             $payload['cash_amount'] = $cashAmount;
         }
@@ -750,7 +944,8 @@ class PosMpesaSettlementTest extends TestCase
             'phone_number' => '0712345678',
         ], ['Idempotency-Key' => 'pos-stk-test-001']);
 
-        $response->assertStatus(409)->assertJsonPath('transaction_id', $transaction->id);
+        $response->assertAccepted()->assertJsonPath('transaction_id', $transaction->id);
+        $this->assertSame(1, $this->stkAttempt);
     }
 
     private function callbackPayload(int $amount, MpesaTransaction $transaction): array

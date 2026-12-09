@@ -260,4 +260,33 @@ class TenantSubscriptionPaymentTest extends TestCase
             'status' => 'pending',
         ]);
     }
+
+    public function test_concurrent_or_duplicate_stk_for_same_invoice_is_blocked_while_unknown_or_pending(): void
+    {
+        $owner = User::where('email', 'restaurant.owner@blepos.co.ke')->firstOrFail();
+        $tenant = Tenant::findOrFail($owner->tenant_id);
+        $billing = app(PlatformBillingService::class);
+        $invoice = $billing->generateInvoice($tenant, null, [['description' => 'Monthly Fee', 'quantity' => 1, 'unit_price' => 1000]], now()->addDays(5));
+        $payment = $billing->createPaymentAttempt($invoice, (string) $invoice->amount_due, 'mpesa');
+        $cred = MpesaCredential::query()->where('owner_type', 'platform')->firstOrFail();
+        MpesaTransaction::query()->create([
+            'tenant_id' => null,
+            'mpesa_credential_id' => $cred->id,
+            'platform_payment_id' => $payment->id,
+            'account_reference' => $invoice->invoice_number,
+            'phone_hash' => hash('sha256', '254712345678'),
+            'amount' => $invoice->amount_due,
+            'status' => MpesaTransaction::STATUS_UNKNOWN,
+        ]);
+
+        Http::fake();
+        $this->actingAs($owner, 'web')->post(route('tenant.subscription.pay'), [
+            'invoice_id' => $invoice->id,
+            'payment_method' => 'mpesa_stk',
+            'phone_number' => '0712345678',
+        ])->assertStatus(409);
+
+        Http::assertNothingSent();
+        $this->assertSame(1, PlatformPayment::query()->where('platform_invoice_id', $invoice->id)->count());
+    }
 }

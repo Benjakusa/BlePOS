@@ -412,15 +412,23 @@ class PrintingController extends Controller
                 $data['kind'],
                 (string) $data['phone_number'],
                 $r->user(),
-                $amountMinor
+                $amountMinor,
+                trim((string) ($r->header('Idempotency-Key') ?: '')) ?: null,
             );
             $stk = $res['stk'];
+            $status = $stk['status'] ?? 'failed';
+            $httpStatus = match ($status) {
+                'confirmed' => 200,
+                'initiated', 'unknown' => 202,
+                default => 422,
+            };
 
             return response()->json([
-                'success' => ($stk['status'] ?? '') === 'initiated',
+                'success' => in_array($status, ['initiated', 'confirmed'], true),
+                'status' => $status,
                 'transaction_id' => $stk['transaction_id'] ?? null,
                 'customer_message' => $stk['customer_message'] ?? 'M-Pesa STK Push sent.',
-            ], ($stk['status'] ?? '') === 'initiated' ? 202 : 422);
+            ], $httpStatus);
         } catch (\Throwable $e) {
             return response()->json([
                 'success' => false,

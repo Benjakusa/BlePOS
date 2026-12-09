@@ -1,7 +1,7 @@
-<div style="display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; height: calc(100dvh - 180px); min-height: 600px;">
+<div class="pos-mode-split">
     {{-- Left: Front Desk Operations --}}
     <div class="card" style="padding: 20px; overflow-y: auto; display: flex; flex-direction: column;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--clr-border);">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--clr-border);">
             <div>
                 <h2 style="font-size: 1.15rem; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
                     <i class="bi bi-activity" style="color: var(--industry-supporting);"></i> Gym Front Desk Terminal
@@ -12,7 +12,7 @@
         </div>
 
         {{-- Front Desk Operation Selection Pills --}}
-        <div style="display: flex; gap: 8px; margin-bottom: 20px;">
+        <div class="pos-mode-tabs">
             <button type="button" class="btn btn-sm" id="tab_btn_checkin" onclick="switchGymTab('checkin')" style="background: var(--industry-primary); color: var(--industry-primary-foreground);">
                 <i class="bi bi-qr-code-scan"></i> Member Check-in
             </button>
@@ -52,30 +52,38 @@
                 @csrf
                 <input type="hidden" name="action_type" value="day_pass">
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+                <div class="pos-mode-grid-2" style="margin-bottom: 14px;">
                     <div>
                         <label class="form-label" style="font-size: 0.85rem; font-weight: 600;">Guest Name *</label>
-                        <input type="text" name="name" class="form-control" placeholder="e.g. David Otieno" required>
+                        <input type="text" name="name" class="form-control" placeholder="e.g. David Otieno" value="{{ old('action_type') === 'day_pass' ? old('name') : '' }}" required>
                     </div>
                     <div>
                         <label class="form-label" style="font-size: 0.85rem; font-weight: 600;">Guest Phone Number *</label>
-                        <input type="tel" name="phone" class="form-control" placeholder="0722000000" required>
+                        <input type="tel" name="phone" class="form-control" placeholder="0722000000" value="{{ old('action_type') === 'day_pass' ? old('phone') : '' }}" required>
                     </div>
                 </div>
 
                 <div style="padding: 16px; background: transparent; border-radius: 8px; box-shadow: var(--shadow-sm);">
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: center;">
+                    <div class="pos-mode-grid-2" style="align-items: center;">
                         <div>
                             <label class="form-label" style="font-size: 0.85rem; font-weight: 700;">Day Pass Fee (KES) *</label>
-                            <input type="number" step="50" min="0" name="amount" class="form-control" value="500" required style="font-size: 1.2rem; font-weight: 700; color: var(--industry-secondary);">
+                            <input type="number" step="50" min="0" name="amount" class="form-control" value="{{ old('action_type') === 'day_pass' ? old('amount', 500) : 500 }}" required style="font-size: 1.2rem; font-weight: 700; color: var(--industry-secondary);">
                         </div>
                         <div>
                             <label class="form-label" style="font-size: 0.85rem; font-weight: 700;">Payment Tender *</label>
+                            @php $dayPassMethod = old('action_type') === 'day_pass' ? old('payment_method', 'cash') : 'cash'; @endphp
                             <select name="payment_method" class="form-control" required style="font-size: 0.95rem; font-weight: 600;">
-                                <option value="cash">Cash Tender (Record to Shift)</option>
-                                <option value="mpesa">M-Pesa Mobile Money</option>
+                                <option value="cash" @selected($dayPassMethod === 'cash')>Cash Tender (Record to Shift)</option>
+                                <option value="mpesa" @selected($dayPassMethod === 'mpesa')>M-Pesa Mobile Money</option>
+                                <option value="split" @selected($dayPassMethod === 'split')>Split: Cash + M-Pesa</option>
                             </select>
                         </div>
+                    </div>
+
+                    <div data-split-box style="display: none; margin-top: 12px;">
+                        <label class="form-label" style="font-size: 0.85rem; font-weight: 700;">Cash Portion (KES) *</label>
+                        <input type="number" step="1" min="1" name="cash_amount" class="form-control" placeholder="e.g. 200" value="{{ old('action_type') === 'day_pass' ? old('cash_amount') : '' }}">
+                        <div data-split-summary class="muted" style="font-size: 0.8rem; margin-top: 6px;"></div>
                     </div>
 
                     <div style="margin-top: 16px; display: flex; justify-content: flex-end;">
@@ -93,13 +101,13 @@
                 @csrf
                 <input type="hidden" name="action_type" value="plan_sale">
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+                <div class="pos-mode-grid-2" style="margin-bottom: 14px;">
                     <div>
                         <label class="form-label" style="font-size: 0.85rem; font-weight: 600;">Select Member *</label>
                         <select name="member_id" class="form-control" required>
                             <option value="">-- Choose Member --</option>
                             @foreach($gymMembers as $m)
-                                <option value="{{ $m->id }}">{{ $m->name }} ({{ $m->phone }})</option>
+                                <option value="{{ $m->id }}" @selected(old('action_type') === 'plan_sale' && (int) old('member_id') === (int) $m->id)>{{ $m->name }} ({{ $m->phone }})</option>
                             @endforeach
                         </select>
                     </div>
@@ -108,7 +116,7 @@
                         <select name="plan_id" class="form-control" required>
                             <option value="">-- Choose Plan --</option>
                             @foreach($gymPlans as $gp)
-                                <option value="{{ $gp->id }}">
+                                <option value="{{ $gp->id }}" data-price="{{ number_format((float) $gp->price, 2, '.', '') }}" @selected(old('action_type') === 'plan_sale' && (int) old('plan_id') === (int) $gp->id)>
                                     {{ $gp->name }} &bull; KES {{ number_format((float) $gp->price, 2) }} ({{ ucfirst($gp->billing_cycle) }})
                                 </option>
                             @endforeach
@@ -119,10 +127,18 @@
                 <div style="padding: 16px; background: transparent; border-radius: 8px; box-shadow: var(--shadow-sm);">
                     <div>
                         <label class="form-label" style="font-size: 0.85rem; font-weight: 700;">Payment Tender Method *</label>
+                        @php $planMethod = old('action_type') === 'plan_sale' ? old('payment_method', 'cash') : 'cash'; @endphp
                         <select name="payment_method" class="form-control" required style="font-size: 0.95rem; font-weight: 600;">
-                            <option value="cash">Cash Tender (Record to Shift)</option>
-                            <option value="mpesa">M-Pesa Mobile Money</option>
+                            <option value="cash" @selected($planMethod === 'cash')>Cash Tender (Record to Shift)</option>
+                            <option value="mpesa" @selected($planMethod === 'mpesa')>M-Pesa Mobile Money</option>
+                            <option value="split" @selected($planMethod === 'split')>Split: Cash + M-Pesa</option>
                         </select>
+                    </div>
+
+                    <div data-split-box style="display: none; margin-top: 12px;">
+                        <label class="form-label" style="font-size: 0.85rem; font-weight: 700;">Cash Portion (KES) *</label>
+                        <input type="number" step="1" min="1" name="cash_amount" class="form-control" placeholder="e.g. 500" value="{{ old('action_type') === 'plan_sale' ? old('cash_amount') : '' }}">
+                        <div data-split-summary class="muted" style="font-size: 0.8rem; margin-top: 6px;"></div>
                     </div>
 
                     <div style="margin-top: 16px; display: flex; justify-content: flex-end;">
@@ -179,4 +195,12 @@ function switchGymTab(tab) {
         }
     });
 }
+@php
+    $initialGymTab = match (old('action_type')) {
+        'day_pass' => 'daypass',
+        'plan_sale' => 'plan',
+        default => 'checkin',
+    };
+@endphp
+switchGymTab(@json($initialGymTab));
 </script>

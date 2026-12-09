@@ -213,6 +213,20 @@ const pjCsrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('
 const pjDepositDueKes = {{ round(max(0, $job->deposit_required - $job->deposit_paid) / 100, 2) }};
 const pjBalanceDueKes = {{ round(max(0, $job->balance_due) / 100, 2) }};
 let pjPollTimer = null;
+function pjIdempotencyStorageKey() {
+    const kind = document.getElementById('pj-pay-kind')?.value || 'deposit';
+    return `blepos:print-job-stk:{{ $job->id }}:${kind}`;
+}
+
+function pjIdempotencyKey() {
+    const storageKey = pjIdempotencyStorageKey();
+    let key = sessionStorage.getItem(storageKey);
+    if (!key) {
+        key = crypto.randomUUID();
+        sessionStorage.setItem(storageKey, key);
+    }
+    return key;
+}
 
 function syncPayAmount() {
     const kind = document.getElementById('pj-pay-kind')?.value;
@@ -257,11 +271,12 @@ async function sendJobStkPush() {
     try {
         const res = await fetch(pjStkUrl, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': pjCsrf },
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': pjCsrf, 'Idempotency-Key': pjIdempotencyKey() },
             body: JSON.stringify({ kind: kind, amount_kes: amount, phone_number: phone }),
         });
         const data = await res.json();
-        if (!res.ok || !data.success) {
+        if (!data.transaction_id || !['initiated', 'unknown', 'confirmed'].includes(data.status)) {
+            if (data.status === 'failed' || (res.status === 422 && !data.transaction_id)) sessionStorage.removeItem(pjIdempotencyStorageKey());
             statusEl.textContent = data.customer_message || 'STK Push failed.';
             statusEl.style.color = 'var(--clr-red)';
             btn.disabled = false;
@@ -299,12 +314,14 @@ function pollJobStkStatus(txId) {
             const data = await res.json();
             if (data.transaction_status === 'confirmed') {
                 clearInterval(pjPollTimer);
+                sessionStorage.removeItem(pjIdempotencyStorageKey());
                 statusEl.textContent = 'Payment confirmed (' + (data.provider_receipt || 'OK') + ').';
                 statusEl.style.color = 'var(--clr-green)';
                 btn.disabled = true;
                 btn.textContent = 'Payment confirmed';
             } else if (data.transaction_status === 'failed' || data.transaction_status === 'timed_out') {
                 clearInterval(pjPollTimer);
+                if (data.transaction_status === 'failed') sessionStorage.removeItem(pjIdempotencyStorageKey());
                 statusEl.textContent = 'M-Pesa payment cancelled or failed.';
                 statusEl.style.color = 'var(--clr-red)';
                 btn.disabled = false;

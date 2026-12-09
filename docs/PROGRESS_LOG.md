@@ -1821,3 +1821,22 @@
 - Operational limitation: no sandbox credentials or registered callback configuration were available here, so no Safaricom sandbox/production transaction was attempted. Deployment-side sandbox setup, callback reachability, provider IP allowlisting, and trusted-proxy configuration remain necessary before live validation.
 - Status: repository code, tests, docs, push, PR, and exact-SHA CI are complete; operational sandbox validation remains external.
 ---
+
+## L-0157 | 2026-12-09 10:10 UTC | 2026-12-09 13:10 EAT | agent: Antigravity | tier/phase: Stage-2 M-Pesa reliability audit, Gym split billing & mobile/tablet responsiveness
+- Activity type: IMPLEMENTATION + AUDIT + TEST + DOCUMENTATION
+- Stage-2 M-Pesa audit & hardening:
+  - Fixed global `RuntimeException` import in `2026_12_09_100000_enforce_mpesa_idempotency_and_receipt_uniqueness.php` and added unique `mpesa_tx_platform_payment_unique` (`platform_payment_id`) alongside `mpesa_tx_idempotency_hash_unique` and `mpesa_tx_receipt_hash_unique`.
+  - Serialized STK initiation, retry-blocking state guards, `CashierShift` / `PosHeldOrder` / `PlatformInvoice` / `Subscription` / `MpesaTransaction` row locking (`lockForUpdate()`), deterministic module `accountReference` values for idempotent replay matching, single-use module/gym/print transaction consumption, `ShouldBeUniqueUntilProcessing` on `ReconcileMpesaTransactionJob`, and atomic `MpesaCallbackController` state/duplicate-receipt evaluation.
+  - Corrected contradictory M-Pesa callback documentation in `docs/PLATFORM_MPESA.md`, `docs/PLATFORM_PROGRESS.md`, and `docs/MPESA_INTEGRATION.md`.
+- Gym POS & Subscription split billing + STK bugfix:
+  - Fixed `ReferenceError: shopId is not defined` in `resources/views/tenant/pos/checkout.blade.php` when rendering non-retail/non-salon industry POS modes (`gym`, `parcels`, `fleet`, `garage`) and guarded `window.BleMotion?.duration` across layouts (`tenant`, `platform`, `auth`).
+  - Added graceful validation redirect (`ValidationException`) on non-JSON module form submissions lacking confirmed `mpesa_transaction_id` in `PosController::consumeModuleMpesaPayment()`.
+  - Added `Cash + M-Pesa` bill splitting across Gym POS (`gym_day_pass`, `gym_plan_sale`, `PosController`, `gym.blade.php`, `slips/gym.blade.php`) and Gym Subscriptions/Renewals (`GymController`, `subscriptions-create.blade.php`, `subscriptions.blade.php`).
+- Mobile & tablet responsiveness:
+  - Updated `resources/css/app.css`, `resources/views/tenant/pos/checkout.blade.php`, and `resources/views/tenant/pos/modes/{parcels,gym,fleet,garage}.blade.php` to collapse desktop grids cleanly on tablet/mobile breakpoints without overlapping controls or horizontal overflow.
+- Local verification:
+  - `php artisan test --compact`: 501 tests, 499 passed, 2 skipped (`PendingSaleReservationConcurrencyTest`, `ConcurrentMpesaInitiationTest` require MySQL/PostgreSQL + pcntl), 4,492 assertions.
+  - `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors); `npm run build` passed; `npm run test:e2e` passed (11/11 Playwright tests including `mobile-tablet-responsive.spec.js`).
+- Operational limits: No real production credentials, Safaricom sandbox API calls, or real-money transactions were executed; all automated M-Pesa tests mock Daraja HTTP responses.
+- Status: Ready for final `progress-check --verify-count`, commit, and push to `codex/mpesa-integration-hardening`.
+---

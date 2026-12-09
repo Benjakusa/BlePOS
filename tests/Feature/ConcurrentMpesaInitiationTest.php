@@ -2,16 +2,21 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\MpesaCallbackController;
 use App\Models\MpesaCredential;
 use App\Models\MpesaTransaction;
 use App\Models\Register;
 use App\Models\Sale;
+use App\Models\SalePayment;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\MpesaEncryptionService;
 use App\Services\MpesaStkPushService;
+use App\Services\PlatformBillingService;
+use App\Services\SaleService;
 use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -211,6 +216,69 @@ class ConcurrentMpesaInitiationTest extends TestCase
                 $transaction = MpesaTransaction::query()->where('sale_id', $sales[$index]->id)->firstOrFail();
                 $this->assertSame((int) $credentials[$index]->id, (int) $transaction->mpesa_credential_id);
             }
+
+            // Now fire parallel identical callbacks for sale 0 and verify single settlement
+            $tx0 = MpesaTransaction::query()->where('sale_id', $sales[0]->id)->firstOrFail();
+            $callbackPayload = [
+                'Body' => ['stkCallback' => [
+                    'MerchantRequestID' => $tx0->merchant_request_id,
+                    'CheckoutRequestID' => $tx0->checkout_request_id,
+                    'ResultCode' => 0,
+                    'ResultDesc' => 'Success',
+                    'CallbackMetadata' => ['Item' => [
+                        ['Name' => 'Amount', 'Value' => 100],
+                        ['Name' => 'MpesaReceiptNumber', 'Value' => 'CONC'.$suffix],
+                        ['Name' => 'TransactionDate', 'Value' => now()->format('YmdHis')],
+                    ]],
+                ]],
+            ];
+            $cbGate = $directory.'/cb-go';
+            $cbPids = [];
+            DB::purge();
+            for ($w = 0; $w < 2; $w++) {
+                $pid = pcntl_fork();
+                if ($pid === 0) {
+                    try {
+                        DB::purge();
+                        $deadline = microtime(true) + 10;
+                        while (! is_file($cbGate) && microtime(true) < $deadline) {
+                            usleep(10_000);
+                        }
+                        $req = Request::create(
+                            '/api/mpesa/callback/'.$credentials[0]->callback_token,
+                            'POST',
+                            [],
+                            [],
+                            [],
+                            ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'],
+                            json_encode($callbackPayload, JSON_THROW_ON_ERROR),
+                        );
+                        $resp = app(MpesaCallbackController::class)->handle(
+                            $req,
+                            $credentials[0]->callback_token,
+                            app(PlatformBillingService::class),
+                            app(SaleService::class),
+                            internalReplay: true,
+                        );
+                        file_put_contents($directory.'/cb-'.$w, (string) $resp->getStatusCode(), LOCK_EX);
+                        exit(0);
+                    } catch (\Throwable $e) {
+                        file_put_contents($directory.'/cb-'.$w, 'err:'.$e->getMessage(), LOCK_EX);
+                        exit(1);
+                    }
+                }
+                $cbPids[] = $pid;
+            }
+            file_put_contents($cbGate, 'go', LOCK_EX);
+            foreach ($cbPids as $pid) {
+                pcntl_waitpid($pid, $status);
+                $this->assertTrue(pcntl_wifexited($status));
+            }
+            DB::purge();
+            $this->assertSame('200', file_get_contents($directory.'/cb-0'));
+            $this->assertSame('200', file_get_contents($directory.'/cb-1'));
+            $this->assertSame(MpesaTransaction::STATUS_CONFIRMED, $tx0->fresh()->status);
+            $this->assertSame(1, SalePayment::query()->where('sale_id', $sales[0]->id)->count());
         } finally {
             foreach ($childPids as $pid) {
                 pcntl_waitpid($pid, $status);

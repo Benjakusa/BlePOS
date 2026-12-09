@@ -28,7 +28,7 @@ This document provides a summary index into the implementation progress of BlePO
 ## 3. Regulatory Integration Notice
 
 - **KRA eTIMS**: DigiTax-backed tenant submission adapter exists. KRA sandbox/vetting evidence and approval for the SangoPOS product/version are not recorded; production certification remains `BLOCKED-ON-CERTIFICATION`.
-- **Safaricom M-Pesa**: Sandbox integration placeholder active. Ready for production credentials upon telco onboarding.
+- **Safaricom M-Pesa**: Daraja STK Push, tokenized callback settlement, STK Query reconciliation, and idempotency/locking hardening are implemented and tested with mocked HTTP/DB concurrency suites; live Safaricom sandbox and production credentials, callback reachability, and provider IP allowlists remain operational deployment requirements (C2B/B2C are not implemented). See [`docs/MPESA_INTEGRATION.md`](MPESA_INTEGRATION.md) and [`docs/PLATFORM_MPESA.md`](PLATFORM_MPESA.md).
 
 ## 4. Master Tracking Records
 

@@ -418,13 +418,16 @@ class SaleService
                     'pending_checkout_data' => null,
                 ]);
 
-                // Update Cashier Shift if attached
+                // Update Cashier Shift if attached (lock row so concurrent settlements never lose increments)
                 if ($shift) {
-                    $shift->update([
-                        'cash_sales' => bcadd((string) $shift->cash_sales, $netCash, 2),
-                        'mpesa_sales' => bcadd((string) $shift->mpesa_sales, $mpesaAmount, 2),
-                        'card_sales' => bcadd((string) $shift->card_sales, $cardAmount, 2),
-                    ]);
+                    $lockedShift = CashierShift::withoutGlobalScopes()->lockForUpdate()->find($shift->id);
+                    if ($lockedShift) {
+                        $lockedShift->update([
+                            'cash_sales' => bcadd((string) $lockedShift->cash_sales, $netCash, 2),
+                            'mpesa_sales' => bcadd((string) $lockedShift->mpesa_sales, $mpesaAmount, 2),
+                            'card_sales' => bcadd((string) $lockedShift->card_sales, $cardAmount, 2),
+                        ]);
+                    }
                 }
 
                 // Record double-entry general ledger journal entry
@@ -509,7 +512,8 @@ class SaleService
         ?string $notes,
         ?int $diningTableId,
         string $idempotencyKey,
-        string $cashAmount = '0.00'
+        string $cashAmount = '0.00',
+        ?int $saleId = null
     ): Sale {
         abort_if(trim($idempotencyKey) === '' || strlen($idempotencyKey) > 100, 422, 'A valid idempotency key is required for every sale.');
         abort_if(empty($items), 422, 'Sale must contain at least one item.');
@@ -542,9 +546,12 @@ class SaleService
             'dining_table_id' => $diningTableId,
         ];
 
-        return DB::transaction(function () use ($shop, $register, $user, $shift, $items, $notes, $diningTableId, $idempotencyKey, $fingerprint, $payload, $totals): Sale {
-            $existing = Sale::withoutGlobalScopes()->where('tenant_id', $shop->tenant_id)->where('idempotency_key', $idempotencyKey)->lockForUpdate()->first();
+        return DB::transaction(function () use ($shop, $register, $user, $shift, $items, $notes, $diningTableId, $idempotencyKey, $fingerprint, $payload, $totals, $saleId): Sale {
+            $existing = $saleId !== null
+                ? Sale::withoutGlobalScopes()->where('tenant_id', $shop->tenant_id)->lockForUpdate()->findOrFail($saleId)
+                : Sale::withoutGlobalScopes()->where('tenant_id', $shop->tenant_id)->where('idempotency_key', $idempotencyKey)->lockForUpdate()->first();
             if ($existing) {
+                abort_unless((int) $existing->shop_id === (int) $shop->id && (int) $existing->user_id === (int) $user->id, 403, 'You cannot reuse this pending checkout.');
                 abort_unless(hash_equals((string) $existing->idempotency_fingerprint, $fingerprint), 409, 'This idempotency key was already used for a different checkout.');
                 abort_unless($existing->status === 'pending_payment', 409, 'This checkout has already been completed or cancelled.');
                 $sale = $existing;
@@ -632,6 +639,7 @@ class SaleService
             if (! in_array($transaction->status, [
                 MpesaTransaction::STATUS_PENDING,
                 MpesaTransaction::STATUS_UNKNOWN,
+                MpesaTransaction::STATUS_TIMED_OUT,
                 MpesaTransaction::STATUS_SUCCEEDED_PENDING_RECEIPT,
             ], true) || $transaction->manual_review_at !== null) {
                 return null;

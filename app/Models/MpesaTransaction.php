@@ -44,6 +44,15 @@ class MpesaTransaction extends Model
 
     protected $guarded = ['id'];
 
+    public function setProviderReceiptAttribute(?string $value): void
+    {
+        $normalized = $value === null ? null : strtoupper(trim($value));
+        $this->attributes['provider_receipt'] = $value;
+        $this->attributes['receipt_hash'] = $normalized === null || $normalized === ''
+            ? null
+            : hash('sha256', $normalized);
+    }
+
     protected function casts(): array
     {
         return [

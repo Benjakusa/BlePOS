@@ -74,16 +74,32 @@
                 <span>Issued At:</span>
                 <span>{{ $payment->paid_at?->format('d/m/Y H:i') }}</span>
             </div>
+            @php
+                $isSplit = (bool) ($payment->payment_meta['split'] ?? false);
+                $splitCash = (float) ($payment->payment_meta['cash_amount'] ?? 0);
+                $splitMpesa = (float) ($payment->payment_meta['mpesa_amount'] ?? 0);
+                $displayTotal = $isSplit ? (float) ($payment->payment_meta['total_amount'] ?? $payment->amount) : (float) $payment->amount;
+            @endphp
             <div class="row-item">
                 <span>Tender Method:</span>
-                <strong style="text-transform: uppercase;">{{ $payment->method }}</strong>
+                <strong style="text-transform: uppercase;">{{ $isSplit ? 'SPLIT (CASH + M-PESA)' : $payment->method }}</strong>
             </div>
+            @if($isSplit)
+                <div class="row-item">
+                    <span>Cash Paid:</span>
+                    <span>KES {{ number_format($splitCash, 2) }}</span>
+                </div>
+                <div class="row-item">
+                    <span>M-Pesa Paid:</span>
+                    <span>KES {{ number_format($splitMpesa, 2) }}</span>
+                </div>
+            @endif
 
             <div class="double-divider"></div>
 
             <div class="row-item" style="font-size: 1.05rem; font-weight: bold;">
                 <span>Total Amount Paid:</span>
-                <span>KES {{ number_format((float) $payment->amount, 2) }}</span>
+                <span>KES {{ number_format($displayTotal, 2) }}</span>
             </div>
 
             <div class="double-divider"></div>

@@ -1,7 +1,7 @@
-<div style="display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; height: calc(100dvh - 180px); min-height: 600px;">
+<div class="pos-mode-split">
     {{-- Left: Fleet Dispatch Terminal --}}
     <div class="card" style="padding: 20px; overflow-y: auto; display: flex; flex-direction: column;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border-color, #e4e4e7);">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border-color, #e4e4e7);">
             <div>
                 <h2 style="font-size: 1.15rem; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
                     <i class="bi bi-car-front" style="color: var(--industry-secondary);"></i> Fleet Car Hire Dispatch Terminal
@@ -35,7 +35,7 @@
                 <strong style="font-size: 0.85rem; color: #334155; display: block; margin-bottom: 10px;">
                     <i class="bi bi-person-badge"></i> HIRER / DRIVER KYC INFORMATION
                 </strong>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px;">
+                <div class="pos-mode-grid-2" style="gap: 12px; margin-bottom: 10px;">
                     <div>
                         <label class="form-label" style="font-size: 0.8rem;">Customer Full Name *</label>
                         <input type="text" name="customer_name" class="form-control" placeholder="e.g. John Mwangi" required>
@@ -45,7 +45,7 @@
                         <input type="tel" name="customer_phone" class="form-control" placeholder="0711000000" required>
                     </div>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div class="pos-mode-grid-2" style="gap: 12px;">
                     <div>
                         <label class="form-label" style="font-size: 0.8rem;">National ID / Passport Number</label>
                         <input type="text" name="id_number" class="form-control" placeholder="12345678">
@@ -58,7 +58,7 @@
             </div>
 
             {{-- Rental Schedule --}}
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+            <div class="pos-mode-grid-2">
                 <div>
                     <label class="form-label" style="font-size: 0.85rem; font-weight: 600;">Pickup Date &amp; Time *</label>
                     <input type="datetime-local" name="pickup_at" class="form-control" value="{{ now()->format('Y-m-d\TH:i') }}" required>
@@ -71,7 +71,7 @@
 
             {{-- Rates, Deposit & Tender --}}
             <div style="padding: 16px; background: transparent; border-radius: 8px; margin-top: auto; box-shadow: var(--shadow-sm);">
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
+                <div class="pos-mode-grid-3">
                     <div>
                         <label class="form-label" style="font-size: 0.825rem; font-weight: 700;">Agreed Daily Rate (KES) *</label>
                         <input type="number" step="100" min="0" name="agreed_rate" class="form-control" value="3500" required>

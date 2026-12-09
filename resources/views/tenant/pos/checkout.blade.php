@@ -1,6 +1,7 @@
 @extends('tenant.layout')
 
 @section('title', 'POS Checkout')
+@section('body_class', in_array($mode ?? null, ['retail', 'salon'], true) ? 'pos-terminal-layout' : '')
 
 @push('styles')
 <style>
@@ -225,27 +226,50 @@
     .qty-btn { width: 28px; height: 28px; border: none; background: transparent; box-shadow: var(--shadow-sm); border-radius: var(--radius-sm, 6px); cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
     .qty-btn:hover { background: transparent; box-shadow: var(--shadow-md); }
     .qty-input { width: 72px; min-height: 32px; padding: 4px 6px; border: 1px solid var(--clr-border, #d4d4d8); border-radius: var(--radius-sm, 6px); background: var(--clr-surface, #fff); color: var(--clr-text, #0f172a); text-align: center; font: inherit; }
+    .pos-main-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; flex-shrink: 0; padding: 10px 16px; border-bottom: 1px solid #eceef2; background: #fff; min-width: 0; }
+    .pos-main-header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .modal-overlay { display: none; position: fixed; inset: 0; z-index: 999; align-items: center; justify-content: center; }
     .modal-box { background: var(--clr-surface, #fff); border-radius: var(--radius-card, 12px); padding: 24px; width: 100%; max-width: 480px; box-shadow: var(--shadow-lg); }
 
-    @media (max-width: 900px) {
-        .pos-grid { grid-template-columns:48px minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; height:100%; min-height:0; overflow:hidden; }
-        .pos-rail { grid-row:1 / span 2; }
-        .pos-main { grid-row:1; height:100%; overflow:hidden; grid-template-rows:auto minmax(300px,1fr); }
-        .catalog-panel { min-height: 0; }
-        .product-cards-grid { min-height: 300px; }
-        .pos-summary { grid-column:2; grid-row:2; height:42vh; min-height:280px; max-height:42vh; border-top:1px solid #e8eaf0; }
+    @media (max-width: 1024px) {
+        .pos-grid { grid-template-columns: 52px minmax(0, 1fr) minmax(270px, 315px); }
+        .product-cards-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
     }
-    @media (max-width: 560px) {
-        body.pos-terminal-layout { overflow:auto; }
-        body.pos-terminal-layout .main-content, body.pos-terminal-layout .page-body { height:auto; min-height:100dvh; overflow:visible; }
-        .pos-grid { height:auto; min-height:100dvh; overflow:visible; }
-        .pos-main { min-height:75vh; }
-        .pos-summary { height:70vh; min-height:380px; max-height:none; }
-        .pos-search-row { grid-template-columns:minmax(0,1fr); }
-        .product-cards-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-        .product-card-thumb { height:120px; min-height:120px; flex-basis:120px; }
-        .product-card { min-height:280px; }
+    @media (max-width: 900px) {
+        .pos-grid { grid-template-columns: 52px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; min-height: 0; overflow: hidden; }
+        .pos-rail { grid-row: 1 / span 2; }
+        .pos-main { grid-row: 1; height: 100%; min-height: 0; overflow: hidden; grid-template-rows: auto minmax(0, 1fr); }
+        .catalog-panel { min-height: 0; }
+        .product-cards-grid { min-height: 0; }
+        .pos-summary { grid-column: 2; grid-row: 2; height: auto; min-height: 200px; max-height: 42dvh; overflow-y: auto; border-left: 0; border-top: 1px solid #e8eaf0; }
+    }
+    @media (max-width: 900px) and (max-height: 700px) {
+        body.pos-terminal-layout { overflow-y: auto; overflow-x: hidden; }
+        body.pos-terminal-layout .main-content, body.pos-terminal-layout .page-body { height: auto; min-height: 100dvh; overflow: visible; }
+        .pos-grid { height: auto; min-height: 100dvh; overflow: visible; grid-template-rows: auto auto; }
+        .pos-main { height: auto; overflow: visible; }
+        .product-cards-grid { max-height: 55dvh; }
+        .pos-summary { max-height: none; overflow: visible; }
+        .pos-summary-actions { position: static; margin: 12px 0 0; padding: 12px 0 0; box-shadow: none; }
+    }
+    @media (max-width: 767px) {
+        body.pos-terminal-layout { overflow-y: auto; overflow-x: hidden; }
+        body.pos-terminal-layout .main-content, body.pos-terminal-layout .page-body { height: auto; min-height: 100dvh; overflow: visible; }
+        .pos-grid { display: flex; flex-direction: column; height: auto; min-height: 100dvh; overflow: visible; }
+        .pos-rail { flex-direction: row; width: 100%; height: auto; justify-content: flex-start; overflow-x: auto; padding: 8px 10px; gap: 8px; border-right: 0; border-bottom: 1px solid #e8eaf0; position: sticky; top: 0; z-index: 30; flex-shrink: 0; }
+        .pos-rail a { flex-shrink: 0; }
+        .pos-rail .spacer { display: none; }
+        .pos-main { display: flex; flex-direction: column; height: auto; min-height: 0; overflow: visible; flex: 0 0 auto; }
+        .pos-main-header { padding: 10px 12px; }
+        .catalog-panel { padding: 10px 12px 12px; min-height: 0; flex: 0 0 auto; }
+        .pos-search-row { grid-template-columns: minmax(0, 1fr); }
+        .product-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-height: 56dvh; min-height: 180px; overflow-y: auto; padding: 2px 2px 8px; }
+        .product-card-thumb { height: 112px; min-height: 112px; flex-basis: 112px; }
+        .product-card { min-height: 255px; }
+        .product-card-body, .product-card-stock, .product-card-price { margin-left: 8px; margin-right: 8px; }
+        .product-quick-controls { margin: 0 8px 10px; }
+        .pos-summary { width: 100%; height: auto; min-height: 0; max-height: none; overflow: visible; border-left: 0; border-top: 2px solid #e2e8f0; padding: 14px 12px 18px; }
+        .pos-summary-actions { position: static; margin: 12px 0 0; padding: 12px 0 0; box-shadow: none; border-top: 1px solid #eceef2; }
     }
 </style>
 @endpush
@@ -298,8 +322,8 @@
     </nav>
     <div class="pos-main">
         {{-- Compact Header Bar --}}
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; flex-shrink: 0;">
-            <div>
+        <div class="pos-main-header">
+            <div style="min-width: 0;">
                 <h1 class="page-title" style="font-size: 18px; margin: 0;">{{ $mode === 'salon' ? 'Salon Services Checkout' : 'POS Terminal' }}</h1>
                 <div class="muted" style="font-size: 12px;">
                     Shift: <strong>{{ $openShift->shift_number }}</strong> &bull;
@@ -310,7 +334,7 @@
                     <div class="muted" style="font-size: 12px; margin-top: 5px;">Choose each service performed, adjust quantity if needed, then take payment to issue a receipt.</div>
                 @endif
             </div>
-            <div style="display: flex; gap: 8px;">
+            <div class="pos-main-header-actions">
                 <a href="{{ route('tenant.tables.index') }}" class="btn btn-outline btn-sm">
                     <i class="bi bi-grid-3x3"></i>
                     <span>Floor Tables</span>
@@ -466,11 +490,11 @@
 
             {{-- M-Pesa STK Push Box --}}
             <div id="mpesa-stk-box" style="display: none; background: transparent; box-shadow: var(--shadow-sm); border-radius: 10px; padding: 12px; flex-direction: column; gap: 10px;">
-                <div style="display: flex; gap: 8px; align-items: center;">
-                    <div style="flex: 1;">
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                    <div style="flex: 1 1 180px; min-width: 0;">
                         <x-input type="tel" id="mpesa-phone" name="mpesa_phone" label="Customer M-Pesa Phone (e.g. 0712345678)" />
                     </div>
-                    <button type="button" id="send-stk-btn" class="btn btn-primary" style="height: 40px; flex-shrink: 0;">
+                    <button type="button" id="send-stk-btn" class="btn btn-primary" style="height: 40px; flex: 0 1 auto;">
                         <i class="bi bi-phone"></i> Send STK Push
                     </button>
                 </div>
@@ -489,7 +513,7 @@
             </div>
         </div>
 
-        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+        <div style="display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;">
             <button type="button" id="continue-next-order-btn" class="btn btn-secondary" style="display:none;">Continue to Next Order</button>
             <button type="button" id="cancel-pay-btn" class="btn btn-secondary">Cancel</button>
             <button type="button" id="submit-sale-btn" class="btn btn-primary">
@@ -516,6 +540,7 @@
     const checkoutIdempotencyStorageKey = `blepos:checkout-idempotency:${shopId}:${shiftId}`;
     const checkoutAttemptStateStorageKey = `${checkoutIdempotencyStorageKey}:unresolved`;
     let mpesaIdempotencyKey = sessionStorage.getItem(checkoutIdempotencyStorageKey);
+    let activePendingSaleId = null;
     let mpesaPolling = false;
     const mpesaPollingTransactions = new Set();
 
@@ -530,6 +555,7 @@
     function resetCheckoutIdempotencyKey(force = false) {
         if (!force && sessionStorage.getItem(checkoutAttemptStateStorageKey) === '1') return;
         mpesaIdempotencyKey = null;
+        if (force) activePendingSaleId = null;
         sessionStorage.removeItem(checkoutIdempotencyStorageKey);
     }
 
@@ -1059,6 +1085,7 @@
         const cashAmount = paymentMethod.value === 'split' ? (parseFloat(tenderAmount.value) || 0) : 0;
         return {
             held_order_id: activeHeldOrderId,
+            sale_id: activePendingSaleId,
             shift_id: shiftId,
             shop_id: shopId,
             register_id: parseInt(document.getElementById('register-select').value, 10),
@@ -1157,7 +1184,10 @@
                         ? 'No confirmation arrived. Check M-Pesa before retrying; this checkout remains open.'
                         : 'M-Pesa did not complete this payment. You can retry this checkout.';
                     sendStkBtn.disabled = result.retry_allowed === false;
-                    if (result.transaction_status === 'failed') continueNextOrderBtn.style.display = 'none';
+                    if (result.transaction_status === 'failed') {
+                        resetCheckoutIdempotencyKey(true);
+                        continueNextOrderBtn.style.display = 'none';
+                    }
                     refreshHeldOrders().catch(() => {});
                     return;
                 }
@@ -1312,17 +1342,24 @@
                 body: JSON.stringify(buildMpesaCheckoutPayload(phone))
             });
             const data = await res.json();
+            if (data.sale_id) activePendingSaleId = data.sale_id;
             stkStatus.style.background = 'transparent';
             stkStatus.style.boxShadow = 'var(--shadow-sm)';
             stkStatus.style.color = data.success ? '#166534' : '#991b1b';
             stkStatus.textContent = data.customer_message || (data.success ? 'STK Push sent!' : 'STK Push failed.');
-            if (data.transaction_id && ['initiated', 'unknown'].includes(data.status)) {
-                stkStatus.textContent = 'STK Push sent. Waiting for the customer to complete payment...';
-                continueNextOrderBtn.style.display = 'inline-flex';
+            if (data.transaction_id && ['initiated', 'unknown', 'confirmed'].includes(data.status)) {
+                stkStatus.textContent = data.status === 'confirmed'
+                    ? 'Payment confirmed. Loading receipt...'
+                    : 'STK Push sent. Waiting for the customer to complete payment...';
+                continueNextOrderBtn.style.display = data.status === 'confirmed' ? 'none' : 'inline-flex';
                 sendStkBtn.disabled = true;
                 watchMpesaSale(data.transaction_id, pendingOrderId, orderNumberLabel.dataset.pendingOrderNumber);
             } else {
-                if (data.status === 'failed') clearMpesaAttemptUnresolved();
+                if (data.status === 'failed' || (res.status === 422 && !data.transaction_id)) {
+                    clearMpesaAttemptUnresolved();
+                    mpesaIdempotencyKey = null;
+                    sessionStorage.removeItem(checkoutIdempotencyStorageKey);
+                }
                 continueNextOrderBtn.style.display = 'none';
                 refreshHeldOrders().catch(() => {});
                 sendStkBtn.disabled = false;
@@ -1418,6 +1455,7 @@
 @if($mode !== 'retail')
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">
 (function () {
+    const moduleShopId = {{ (int) $openShift->shop_id }};
     const startUrl = @json(route('tenant.pos.mpesa.module-stk-push'));
     const statusTemplate = @json(route('tenant.pos.mpesa.status', ['transaction' => '__TRANSACTION__']));
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
@@ -1426,6 +1464,10 @@
         const method = form.querySelector('[name="payment_method"], [name="method"]');
         const submitButton = form.querySelector('button[type="submit"], input[type="submit"]');
         if (!method || !submitButton) return;
+
+        const splitBox = form.querySelector('[data-split-box]');
+        const cashInput = form.querySelector('[name="cash_amount"]');
+        const splitSummary = form.querySelector('[data-split-summary]');
 
         const panel = document.createElement('div');
         panel.hidden = true;
@@ -1436,8 +1478,30 @@
         const phoneInput = panel.querySelector('[name="stk_phone"]');
         const sendButton = panel.querySelector('button');
         const status = panel.querySelector('[data-stk-status]');
+        const moduleKeyStorage = `blepos:module-stk:${moduleShopId}:${form.dataset.mpesaPurpose}`;
         let confirmedTransactionId = '';
         let active = false;
+
+        function moduleIdempotencyKey() {
+            let key = sessionStorage.getItem(moduleKeyStorage);
+            if (!key) {
+                key = crypto.randomUUID();
+                sessionStorage.setItem(moduleKeyStorage, key);
+            }
+            return key;
+        }
+
+        function clearModuleIdempotencyKey() {
+            sessionStorage.removeItem(moduleKeyStorage);
+        }
+
+        function resetConfirmedTransaction() {
+            confirmedTransactionId = '';
+            const existing = form.querySelector('[name="mpesa_transaction_id"]');
+            if (existing) existing.remove();
+            clearModuleIdempotencyKey();
+            sendButton.disabled = false;
+        }
 
         function showStatus(message, color) {
             status.textContent = message;
@@ -1445,19 +1509,70 @@
             status.style.color = color || '#334155';
         }
 
+        function resolveTotalAmount() {
+            const directField = form.querySelector('[name="amount"], [name="fee"], [name="deposit_amount"]');
+            if (directField) {
+                const parsed = parseFloat(directField.value || '0');
+                return Number.isFinite(parsed) ? parsed : 0;
+            }
+            const planSelect = form.querySelector('[name="plan_id"]');
+            const selected = planSelect?.selectedOptions?.[0];
+            const parsed = parseFloat(selected?.dataset?.price || '0');
+            return Number.isFinite(parsed) ? parsed : 0;
+        }
+
+        function updateSplitSummary() {
+            if (!splitSummary) return;
+            if (method.value !== 'split') {
+                splitSummary.textContent = '';
+                return;
+            }
+            const total = resolveTotalAmount();
+            const cash = parseFloat(cashInput?.value || '0');
+            if (!Number.isFinite(total) || total <= 0) {
+                splitSummary.textContent = 'Select a plan or enter an amount to calculate split balance.';
+                return;
+            }
+            const safeCash = Number.isFinite(cash) ? cash : 0;
+            const remaining = Math.max(0, total - safeCash);
+            splitSummary.textContent = `Cash: KES ${safeCash.toFixed(2)} · M-Pesa prompt: KES ${remaining.toFixed(2)}`;
+        }
+
         function syncPaymentControls() {
-            const isMpesa = method.value === 'mpesa';
+            const isSplit = method.value === 'split';
+            const isMpesa = method.value === 'mpesa' || isSplit;
+            if (splitBox) {
+                splitBox.style.display = isSplit ? 'block' : 'none';
+            }
+            if (cashInput) {
+                cashInput.required = isSplit;
+                if (!isSplit) cashInput.value = '';
+            }
+            updateSplitSummary();
             panel.hidden = !isMpesa;
             panel.style.display = isMpesa ? 'block' : 'none';
-            submitButton.disabled = isMpesa;
+            submitButton.disabled = isMpesa && !confirmedTransactionId;
             submitButton.title = isMpesa ? 'Send and confirm the M-Pesa payment before issuing the receipt.' : '';
         }
 
-        method.addEventListener('change', syncPaymentControls);
+        method.addEventListener('change', function () {
+            resetConfirmedTransaction();
+            syncPaymentControls();
+        });
+        form.querySelectorAll('[name="amount"], [name="cash_amount"], [name="plan_id"], [name="member_id"], [name="fee"], [name="deposit_amount"]').forEach(function (field) {
+            field.addEventListener('input', function () {
+                resetConfirmedTransaction();
+                syncPaymentControls();
+            });
+            field.addEventListener('change', function () {
+                resetConfirmedTransaction();
+                syncPaymentControls();
+            });
+        });
         syncPaymentControls();
 
         form.addEventListener('submit', function (event) {
-            if (method.value !== 'mpesa' || confirmedTransactionId) return;
+            if ((method.value !== 'mpesa' && method.value !== 'split') || confirmedTransactionId) return;
             event.preventDefault();
             showStatus('Use Send STK Push and wait for payment confirmation before issuing the receipt.', '#92400e');
         });
@@ -1472,7 +1587,13 @@
                 const result = await response.json();
                 if (result.transaction_status === 'confirmed') return true;
                 if (['failed', 'timed_out'].includes(result.transaction_status)) {
-                    showStatus('M-Pesa payment did not complete. You can send a new prompt.', '#991b1b');
+                    if (result.transaction_status === 'failed') clearModuleIdempotencyKey();
+                    showStatus(
+                        result.transaction_status === 'timed_out'
+                            ? 'M-Pesa confirmation timed out. Check payment status before retrying.'
+                            : 'M-Pesa payment did not complete. You can send a new prompt.',
+                        '#991b1b'
+                    );
                     return false;
                 }
             }
@@ -1488,10 +1609,26 @@
                 showStatus('Enter the phone that should receive the M-Pesa prompt.', '#991b1b');
                 return;
             }
+            if (method.value === 'split') {
+                const total = resolveTotalAmount();
+                const cash = parseFloat(cashInput?.value || '0');
+                const mpesa = total - cash;
+                if (!Number.isFinite(cash) || cash <= 0 || mpesa <= 0) {
+                    cashInput?.focus();
+                    showStatus('Enter a cash portion greater than zero and less than the total amount.', '#991b1b');
+                    return;
+                }
+                if (Math.abs(mpesa - Math.round(mpesa)) > 0.00001) {
+                    cashInput?.focus();
+                    showStatus('The remaining M-Pesa amount must be a whole number of shillings.', '#991b1b');
+                    return;
+                }
+            }
 
             const payload = Object.fromEntries(new FormData(form).entries());
             delete payload.stk_phone;
             delete payload.mpesa_transaction_id;
+            if (method.value !== 'split') delete payload.cash_amount;
             active = true;
             sendButton.disabled = true;
             showStatus('Sending the STK prompt…');
@@ -1499,18 +1636,29 @@
             try {
                 const response = await fetch(startUrl, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrf,
+                        'Accept': 'application/json',
+                        'Idempotency-Key': moduleIdempotencyKey(),
+                    },
                     body: JSON.stringify({ operation: form.dataset.mpesaPurpose, phone_number: phone, payload })
                 });
                 const result = await response.json();
-                if (!response.ok || !result.success || !result.transaction_id) {
+                if (!result.transaction_id || !['initiated', 'unknown', 'confirmed'].includes(result.status)) {
+                    if (result.status === 'failed' || (response.status === 422 && !result.transaction_id)) {
+                        clearModuleIdempotencyKey();
+                    }
                     showStatus(result.message || result.customer_message || 'M-Pesa request could not be started.', '#991b1b');
                     return;
                 }
 
-                showStatus(`Prompt for KES ${result.amount} sent. Waiting for approval on the phone…`);
-                if (!await waitForConfirmation(result.transaction_id)) return;
+                if (result.status !== 'confirmed') {
+                    showStatus(`Prompt for KES ${result.amount} sent. Waiting for approval on the phone…`);
+                    if (!await waitForConfirmation(result.transaction_id)) return;
+                }
 
+                clearModuleIdempotencyKey();
                 confirmedTransactionId = String(result.transaction_id);
                 let transactionInput = form.querySelector('[name="mpesa_transaction_id"]');
                 if (!transactionInput) {
@@ -1520,6 +1668,7 @@
                     form.appendChild(transactionInput);
                 }
                 transactionInput.value = confirmedTransactionId;
+                submitButton.disabled = false;
                 showStatus('Payment confirmed. Issuing the receipt…', '#166534');
                 form.requestSubmit();
             } catch (error) {

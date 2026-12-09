@@ -7,6 +7,7 @@ use App\Models\MpesaCredential;
 use App\Models\MpesaTransaction;
 use App\Models\PlatformPayment;
 use App\Models\Sale;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -43,7 +44,8 @@ class MpesaStkPushService
         ?PlatformPayment $paymentAttempt = null,
         ?int $saleId = null,
         ?string $operationType = null,
-        ?string $operationFingerprint = null
+        ?string $operationFingerprint = null,
+        ?string $idempotencyKey = null
     ): array {
         if ($paymentAttempt === null && $saleId === null && ($operationType === null || $operationFingerprint === null)) {
             throw new RuntimeException('M-Pesa initiation requires a server-created payment attempt or sale.');
@@ -66,35 +68,110 @@ class MpesaStkPushService
         $env = $environment ?? (config('services.mpesa.sandbox_mode', true) ? 'sandbox' : 'production');
         $cred = $this->resolver->resolve($tenantId, $branchId, $env);
         $formattedPhone = $this->normalizePhone($phoneNumber);
-        $transaction = DB::transaction(function () use ($tenantId, $branchId, $cred, $paymentAttempt, $saleId, $operationType, $operationFingerprint, $accountReference, $formattedPhone, $amount): MpesaTransaction {
-            if ($saleId !== null) {
-                $sale = Sale::withoutGlobalScopes()->lockForUpdate()->findOrFail($saleId);
-                abort_unless((int) $sale->tenant_id === (int) $tenantId && (int) $sale->shop_id === (int) $branchId
-                    && $sale->status === 'pending_payment', 409, 'This POS checkout is no longer awaiting payment.');
-                $mpesaPayment = collect(data_get($sale->pending_checkout_data, 'payments', []))->firstWhere('method', 'mpesa');
-                abort_unless(is_array($mpesaPayment)
-                    && bccomp((string) $mpesaPayment['amount'], number_format($amount, 2, '.', ''), 2) === 0,
-                    409,
-                    'M-Pesa amount does not match the pending POS balance.');
-                abort_if(MpesaTransaction::query()->where('sale_id', $sale->id)->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)->exists(), 409, 'An M-Pesa attempt is still being checked for this checkout.');
-            }
+        $idempotencyKey ??= $paymentAttempt !== null
+            ? 'platform-payment-'.$paymentAttempt->id
+            : ($saleId !== null
+                ? 'pos-sale-'.$saleId
+                : 'operation-'.($operationType ?? 'unknown').'-'.($operationFingerprint ?? 'missing'));
+        abort_if(trim($idempotencyKey) === '' || strlen($idempotencyKey) > 200, 422, 'A valid M-Pesa idempotency key is required.');
 
-            return MpesaTransaction::query()->create([
-                'tenant_id' => $tenantId,
-                'shop_id' => $branchId,
-                'mpesa_credential_id' => $cred['credential_id'],
-                'platform_payment_id' => $paymentAttempt?->id,
-                'sale_id' => $saleId,
-                'operation_type' => $operationType,
-                'operation_fingerprint' => $operationFingerprint,
-                'account_reference' => substr($accountReference, 0, 64),
-                'phone_hash' => hash_hmac('sha256', $formattedPhone, (string) config('app.key')),
-                // Daraja STK Push accepts whole shillings; persist the exact provider amount
-                // so callback amount validation compares against what Safaricom was asked to charge.
-                'amount' => number_format($amount, 2, '.', ''),
-                'status' => 'pending',
-            ]);
-        });
+        $scope = $tenantId === null
+            ? 'platform'
+            : 'tenant:'.$tenantId.':branch:'.($branchId ?? 'none');
+        $idempotencyHash = hash('sha256', json_encode([$scope, $idempotencyKey], JSON_THROW_ON_ERROR));
+        $phoneHash = hash_hmac('sha256', $formattedPhone, (string) config('app.key'));
+        $requestFingerprint = hash('sha256', json_encode([
+            'tenant_id' => $tenantId,
+            'branch_id' => $branchId,
+            'credential_id' => $cred['credential_id'],
+            'environment' => $cred['environment'],
+            'platform_payment_id' => $paymentAttempt?->id,
+            'sale_id' => $saleId,
+            'operation_type' => $operationType,
+            'operation_fingerprint' => $operationFingerprint,
+            'account_reference' => substr($accountReference, 0, 64),
+            'phone_hash' => $phoneHash,
+            'amount' => number_format($amount, 2, '.', ''),
+        ], JSON_THROW_ON_ERROR));
+
+        try {
+            [$transaction, $created] = DB::transaction(function () use ($tenantId, $branchId, $cred, $paymentAttempt, $saleId, $operationType, $operationFingerprint, $accountReference, $phoneHash, $amount, $idempotencyHash, $requestFingerprint): array {
+                $existing = MpesaTransaction::query()->where('idempotency_key_hash', $idempotencyHash)->lockForUpdate()->first();
+                if ($existing) {
+                    abort_unless(hash_equals((string) $existing->request_fingerprint, $requestFingerprint), 409, 'This M-Pesa idempotency key was already used for a different request.');
+
+                    return [$existing, false];
+                }
+
+                if ($paymentAttempt !== null) {
+                    $lockedPayment = PlatformPayment::query()->lockForUpdate()->findOrFail($paymentAttempt->id);
+                    abort_unless($lockedPayment->status === 'pending'
+                        && bccomp((string) $lockedPayment->amount, number_format($amount, 2, '.', ''), 2) === 0,
+                        409,
+                        'M-Pesa payment attempt is no longer available.');
+                    abort_if(MpesaTransaction::query()->where('platform_payment_id', $lockedPayment->id)->exists(), 409, 'This platform payment already has an M-Pesa transaction.');
+                }
+
+                if ($saleId !== null) {
+                    $sale = Sale::withoutGlobalScopes()->lockForUpdate()->findOrFail($saleId);
+                    abort_unless((int) $sale->tenant_id === (int) $tenantId && (int) $sale->shop_id === (int) $branchId
+                        && $sale->status === 'pending_payment', 409, 'This POS checkout is no longer awaiting payment.');
+                    $mpesaPayment = collect(data_get($sale->pending_checkout_data, 'payments', []))->firstWhere('method', 'mpesa');
+                    abort_unless(is_array($mpesaPayment)
+                        && bccomp((string) $mpesaPayment['amount'], number_format($amount, 2, '.', ''), 2) === 0,
+                        409,
+                        'M-Pesa amount does not match the pending POS balance.');
+                    abort_if(MpesaTransaction::query()->where('sale_id', $sale->id)->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)->exists(), 409, 'An M-Pesa attempt is still being checked for this checkout.');
+                }
+
+                if ($operationType !== null) {
+                    // Serialize attempts using the selected account so two workers cannot both
+                    // pass the active-operation check and submit separate STK prompts.
+                    MpesaCredential::query()->lockForUpdate()->findOrFail($cred['credential_id']);
+                    abort_if(MpesaTransaction::query()
+                        ->where('tenant_id', $tenantId)
+                        ->where('shop_id', $branchId)
+                        ->where('operation_type', $operationType)
+                        ->where('operation_fingerprint', $operationFingerprint)
+                        ->whereNull('operation_completed_at')
+                        ->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)
+                        ->exists(), 409, 'An M-Pesa prompt is already active for this operation.');
+                }
+
+                $createdTransaction = MpesaTransaction::query()->create([
+                    'tenant_id' => $tenantId,
+                    'shop_id' => $branchId,
+                    'mpesa_credential_id' => $cred['credential_id'],
+                    'platform_payment_id' => $paymentAttempt?->id,
+                    'sale_id' => $saleId,
+                    'operation_type' => $operationType,
+                    'operation_fingerprint' => $operationFingerprint,
+                    'idempotency_key_hash' => $idempotencyHash,
+                    'request_fingerprint' => $requestFingerprint,
+                    'account_reference' => substr($accountReference, 0, 64),
+                    'phone_hash' => $phoneHash,
+                    // Daraja STK Push accepts whole shillings; persist the exact provider amount
+                    // so callback amount validation compares against what Safaricom was asked to charge.
+                    'amount' => number_format($amount, 2, '.', ''),
+                    'status' => 'pending',
+                ]);
+
+                return [$createdTransaction, true];
+            });
+        } catch (QueryException $exception) {
+            // The unique idempotency index is the final guard for concurrent first requests.
+            $existing = MpesaTransaction::query()->where('idempotency_key_hash', $idempotencyHash)->first();
+            if (! $existing) {
+                throw $exception;
+            }
+            abort_unless(hash_equals((string) $existing->request_fingerprint, $requestFingerprint), 409, 'This M-Pesa idempotency key was already used for a different request.');
+            $transaction = $existing;
+            $created = false;
+        }
+
+        if (! $created) {
+            return $this->initiationResult($transaction, $cred);
+        }
 
         $baseUrl = $cred['environment'] === 'sandbox'
             ? config('services.mpesa.sandbox_base_url')
@@ -208,9 +285,41 @@ class MpesaStkPushService
             'transaction_id' => $transaction->id,
             'credential_id' => $cred['credential_id'],
             'resolved_via' => $cred['resolved_via'],
+            'shortcode' => $cred['shortcode'],
             'checkout_request_id' => $checkoutRequestId,
             'merchant_request_id' => $merchantRequestId,
             'customer_message' => $data['CustomerMessage'] ?? $data['errorMessage'] ?? ($accepted ? 'STK request status is being checked. Do not retry yet.' : 'STK Push request failed.'),
+        ];
+    }
+
+    private function initiationResult(MpesaTransaction $transaction, array $credential): array
+    {
+        $status = match ($transaction->status) {
+            MpesaTransaction::STATUS_PENDING => 'initiated',
+            MpesaTransaction::STATUS_UNKNOWN,
+            MpesaTransaction::STATUS_SUCCEEDED_PENDING_RECEIPT,
+            MpesaTransaction::STATUS_MANUAL_REVIEW,
+            MpesaTransaction::STATUS_TIMED_OUT => 'unknown',
+            MpesaTransaction::STATUS_CONFIRMED => 'confirmed',
+            MpesaTransaction::STATUS_REFUND_REQUIRED => 'refund_required',
+            default => 'failed',
+        };
+
+        return [
+            'status' => $status,
+            'transaction_id' => $transaction->id,
+            'credential_id' => $credential['credential_id'],
+            'resolved_via' => $credential['resolved_via'],
+            'shortcode' => $credential['shortcode'],
+            'checkout_request_id' => $transaction->checkout_request_id,
+            'merchant_request_id' => $transaction->merchant_request_id,
+            'customer_message' => match ($status) {
+                'initiated' => 'An M-Pesa prompt is already active for this request.',
+                'unknown' => 'This request is still being reconciled. Do not send another prompt.',
+                'confirmed' => 'This M-Pesa request is already confirmed.',
+                'refund_required' => 'This payment is already recorded for refund review.',
+                default => 'This idempotent M-Pesa request has already failed.',
+            },
         ];
     }
 
@@ -262,6 +371,7 @@ class MpesaStkPushService
             'transaction_id' => $transaction->id,
             'credential_id' => $cred['credential_id'],
             'resolved_via' => $cred['resolved_via'],
+            'shortcode' => $cred['shortcode'],
             'checkout_request_id' => null,
             'merchant_request_id' => null,
             'customer_message' => 'Safaricom has not confirmed the request result. Check status before retrying.',

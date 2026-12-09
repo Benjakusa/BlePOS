@@ -45,6 +45,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PosController extends Controller
@@ -508,52 +509,57 @@ class PosController extends Controller
             'payment_method' => ['required', 'in:cash,mpesa,pod'],
         ]);
 
-        $mpesaPayment = $validated['payment_method'] === 'mpesa'
-            ? $this->consumeModuleMpesaPayment($request, (int) $tenant->id, (int) $openShift->shop_id, 'parcel_intake', (float) $validated['fee'])
-            : null;
-
         $trackingNumber = 'WB-'.now()->format('Ymd').'-'.strtoupper(Str::random(5));
 
-        $parcel = Parcel::create([
-            'tenant_id' => $tenant->id,
-            'tracking_number' => $trackingNumber,
-            'origin_shop_id' => $openShift->shop_id,
-            'current_shop_id' => $openShift->shop_id,
-            'destination_shop_id' => $validated['destination_shop_id'],
-            'sender_name' => $validated['sender_name'],
-            'sender_phone' => $validated['sender_phone'],
-            'recipient_name' => $validated['recipient_name'],
-            'recipient_phone' => $validated['recipient_phone'],
-            'contents' => $validated['contents'],
-            'weight_kg' => $validated['weight_kg'] ?? 1.0,
-            'service_level' => $validated['service_level'],
-            'fee' => $validated['fee'],
-            'status' => 'received',
-            'received_by' => $request->user()->id,
-            'received_at' => now(),
-        ]);
+        $parcel = DB::transaction(function () use ($request, $tenant, $openShift, $validated, $trackingNumber): Parcel {
+            $mpesaPayment = $validated['payment_method'] === 'mpesa'
+                ? $this->consumeModuleMpesaPayment($request, (int) $tenant->id, (int) $openShift->shop_id, 'parcel_intake', (float) $validated['fee'])
+                : null;
+            $lockedShift = CashierShift::query()->lockForUpdate()->findOrFail($openShift->id);
 
-        ParcelEvent::create([
-            'tenant_id' => $tenant->id,
-            'parcel_id' => $parcel->id,
-            'event_type' => 'received_at_origin',
-            'from_status' => null,
-            'to_status' => 'received',
-            'shop_id' => $openShift->shop_id,
-            'user_id' => $request->user()->id,
-            'note' => 'Intake at POS terminal. Payment: '.strtoupper($validated['payment_method']).($mpesaPayment ? ' ('.$mpesaPayment->provider_receipt.')' : ''),
-            'occurred_at' => now(),
-        ]);
+            $parcel = Parcel::create([
+                'tenant_id' => $tenant->id,
+                'tracking_number' => $trackingNumber,
+                'origin_shop_id' => $lockedShift->shop_id,
+                'current_shop_id' => $lockedShift->shop_id,
+                'destination_shop_id' => $validated['destination_shop_id'],
+                'sender_name' => $validated['sender_name'],
+                'sender_phone' => $validated['sender_phone'],
+                'recipient_name' => $validated['recipient_name'],
+                'recipient_phone' => $validated['recipient_phone'],
+                'contents' => $validated['contents'],
+                'weight_kg' => $validated['weight_kg'] ?? 1.0,
+                'service_level' => $validated['service_level'],
+                'fee' => $validated['fee'],
+                'status' => 'received',
+                'received_by' => $request->user()->id,
+                'received_at' => now(),
+            ]);
 
-        $feeStr = number_format((float) $validated['fee'], 2, '.', '');
-        if ($validated['payment_method'] === 'cash') {
-            $openShift->cash_sales = bcadd((string) $openShift->cash_sales, $feeStr, 2);
-            $openShift->expected_cash = $openShift->calculateExpectedCash();
-            $openShift->save();
-        } elseif ($validated['payment_method'] === 'mpesa') {
-            $openShift->mpesa_sales = bcadd((string) $openShift->mpesa_sales, $feeStr, 2);
-            $openShift->save();
-        }
+            ParcelEvent::create([
+                'tenant_id' => $tenant->id,
+                'parcel_id' => $parcel->id,
+                'event_type' => 'received_at_origin',
+                'from_status' => null,
+                'to_status' => 'received',
+                'shop_id' => $lockedShift->shop_id,
+                'user_id' => $request->user()->id,
+                'note' => 'Intake at POS terminal. Payment: '.strtoupper($validated['payment_method']).($mpesaPayment ? ' ('.$mpesaPayment->provider_receipt.')' : ''),
+                'occurred_at' => now(),
+            ]);
+
+            $feeStr = number_format((float) $validated['fee'], 2, '.', '');
+            if ($validated['payment_method'] === 'cash') {
+                $lockedShift->cash_sales = bcadd((string) $lockedShift->cash_sales, $feeStr, 2);
+                $lockedShift->expected_cash = $lockedShift->calculateExpectedCash();
+                $lockedShift->save();
+            } elseif ($validated['payment_method'] === 'mpesa') {
+                $lockedShift->mpesa_sales = bcadd((string) $lockedShift->mpesa_sales, $feeStr, 2);
+                $lockedShift->save();
+            }
+
+            return $parcel;
+        });
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
@@ -641,63 +647,61 @@ class PosController extends Controller
                 'name' => ['required', 'string', 'max:120'],
                 'phone' => ['required', 'string', 'max:32'],
                 'amount' => ['required', 'numeric', 'min:0'],
-                'payment_method' => ['required', 'in:cash,mpesa'],
+                'payment_method' => ['required', 'in:cash,mpesa,split'],
+                'cash_amount' => ['required_if:payment_method,split', 'nullable', 'numeric', 'gt:0'],
             ]);
 
-            $mpesaPayment = $validated['payment_method'] === 'mpesa'
-                ? $this->consumeModuleMpesaPayment($request, (int) $tenant->id, (int) $openShift->shop_id, 'gym_day_pass', (float) $validated['amount'])
-                : null;
+            $totalAmount = (float) $validated['amount'];
+            $this->validateGymSplitAmounts($validated['payment_method'], $totalAmount, $validated['cash_amount'] ?? null);
 
-            $member = GymMember::firstOrCreate(
-                ['tenant_id' => $tenant->id, 'phone' => $validated['phone']],
-                ['name' => $validated['name'], 'shop_id' => $openShift->shop_id]
-            );
+            [$member, $payment] = DB::transaction(function () use ($request, $tenant, $openShift, $validated, $totalAmount): array {
+                $lockedShift = CashierShift::query()->lockForUpdate()->findOrFail($openShift->id);
 
-            $plan = GymPlan::where('tenant_id', $tenant->id)->firstOrCreate(
-                ['name' => 'Day Pass'],
-                ['shop_id' => $openShift->shop_id, 'billing_cycle' => 'sessions', 'price' => $validated['amount'], 'session_credits' => 1]
-            );
+                $member = GymMember::firstOrCreate(
+                    ['tenant_id' => $tenant->id, 'phone' => $validated['phone']],
+                    ['name' => $validated['name'], 'shop_id' => $lockedShift->shop_id]
+                );
 
-            $subscription = GymSubscription::create([
-                'tenant_id' => $tenant->id,
-                'shop_id' => $openShift->shop_id,
-                'member_id' => $member->id,
-                'plan_id' => $plan->id,
-                'status' => 'active',
-                'start_date' => today(),
-                'end_date' => today(),
-                'session_credits_remaining' => 0,
-            ]);
+                $plan = GymPlan::where('tenant_id', $tenant->id)->firstOrCreate(
+                    ['name' => 'Day Pass'],
+                    ['shop_id' => $lockedShift->shop_id, 'billing_cycle' => 'sessions', 'price' => $totalAmount, 'session_credits' => 1]
+                );
 
-            $payment = GymPayment::create([
-                'tenant_id' => $tenant->id,
-                'shop_id' => $openShift->shop_id,
-                'subscription_id' => $subscription->id,
-                'member_id' => $member->id,
-                'amount' => $validated['amount'],
-                'method' => $validated['payment_method'],
-                'reference' => $mpesaPayment?->provider_receipt ?? 'PASS-'.strtoupper(Str::random(6)),
-                'paid_at' => now(),
-                'notes' => 'Walk-in Day Pass at POS Terminal',
-            ]);
+                $subscription = GymSubscription::create([
+                    'tenant_id' => $tenant->id,
+                    'shop_id' => $lockedShift->shop_id,
+                    'member_id' => $member->id,
+                    'plan_id' => $plan->id,
+                    'status' => 'active',
+                    'start_date' => today(),
+                    'end_date' => today(),
+                    'session_credits_remaining' => 0,
+                ]);
 
-            GymCheckin::create([
-                'tenant_id' => $tenant->id,
-                'shop_id' => $openShift->shop_id,
-                'member_id' => $member->id,
-                'checked_in_at' => now(),
-                'method' => 'manual',
-            ]);
+                $payment = $this->recordGymTenderPayments(
+                    request: $request,
+                    tenantId: (int) $tenant->id,
+                    lockedShift: $lockedShift,
+                    subscriptionId: (int) $subscription->id,
+                    memberId: (int) $member->id,
+                    operation: 'gym_day_pass',
+                    method: $validated['payment_method'],
+                    totalAmount: $totalAmount,
+                    cashAmountInput: isset($validated['cash_amount']) ? (float) $validated['cash_amount'] : null,
+                    referencePrefix: 'PASS',
+                    note: 'Walk-in Day Pass at POS Terminal',
+                );
 
-            $amountStr = number_format((float) $validated['amount'], 2, '.', '');
-            if ($validated['payment_method'] === 'cash') {
-                $openShift->cash_sales = bcadd((string) $openShift->cash_sales, $amountStr, 2);
-                $openShift->expected_cash = $openShift->calculateExpectedCash();
-                $openShift->save();
-            } else {
-                $openShift->mpesa_sales = bcadd((string) $openShift->mpesa_sales, $amountStr, 2);
-                $openShift->save();
-            }
+                GymCheckin::create([
+                    'tenant_id' => $tenant->id,
+                    'shop_id' => $lockedShift->shop_id,
+                    'member_id' => $member->id,
+                    'checked_in_at' => now(),
+                    'method' => 'manual',
+                ]);
+
+                return [$member, $payment];
+            });
 
             return redirect()->route('tenant.pos.gym-slip', $payment)
                 ->with('success', "Day Pass issued for {$member->name}.");
@@ -707,53 +711,49 @@ class PosController extends Controller
         $validated = $request->validate([
             'member_id' => ['required', 'integer', 'exists:gym_members,id'],
             'plan_id' => ['required', 'integer', 'exists:gym_plans,id'],
-            'payment_method' => ['required', 'in:cash,mpesa'],
+            'payment_method' => ['required', 'in:cash,mpesa,split'],
+            'cash_amount' => ['required_if:payment_method,split', 'nullable', 'numeric', 'gt:0'],
         ]);
 
         $member = GymMember::where('tenant_id', $tenant->id)->findOrFail($validated['member_id']);
         $plan = GymPlan::where('tenant_id', $tenant->id)->findOrFail($validated['plan_id']);
-        $mpesaPayment = $validated['payment_method'] === 'mpesa'
-            ? $this->consumeModuleMpesaPayment($request, (int) $tenant->id, (int) $openShift->shop_id, 'gym_plan_sale', (float) $plan->price)
-            : null;
+        $totalAmount = (float) $plan->price;
+        $this->validateGymSplitAmounts($validated['payment_method'], $totalAmount, $validated['cash_amount'] ?? null);
 
-        $durationDays = match ($plan->billing_cycle) {
-            'weekly' => 7,
-            'sessions' => 90,
-            default => 30,
-        };
+        $payment = DB::transaction(function () use ($request, $tenant, $openShift, $validated, $member, $plan, $totalAmount): GymPayment {
+            $lockedShift = CashierShift::query()->lockForUpdate()->findOrFail($openShift->id);
 
-        $subscription = GymSubscription::create([
-            'tenant_id' => $tenant->id,
-            'shop_id' => $openShift->shop_id,
-            'member_id' => $member->id,
-            'plan_id' => $plan->id,
-            'status' => 'active',
-            'start_date' => today(),
-            'end_date' => today()->addDays($durationDays),
-            'session_credits_remaining' => $plan->session_credits,
-        ]);
+            $durationDays = match ($plan->billing_cycle) {
+                'weekly' => 7,
+                'sessions' => 90,
+                default => 30,
+            };
 
-        $payment = GymPayment::create([
-            'tenant_id' => $tenant->id,
-            'shop_id' => $openShift->shop_id,
-            'subscription_id' => $subscription->id,
-            'member_id' => $member->id,
-            'amount' => $plan->price,
-            'method' => $validated['payment_method'],
-            'reference' => $mpesaPayment?->provider_receipt ?? 'SUB-'.strtoupper(Str::random(6)),
-            'paid_at' => now(),
-            'notes' => "Membership Plan '{$plan->name}' enrolled via POS",
-        ]);
+            $subscription = GymSubscription::create([
+                'tenant_id' => $tenant->id,
+                'shop_id' => $lockedShift->shop_id,
+                'member_id' => $member->id,
+                'plan_id' => $plan->id,
+                'status' => 'active',
+                'start_date' => today(),
+                'end_date' => today()->addDays($durationDays),
+                'session_credits_remaining' => $plan->session_credits,
+            ]);
 
-        $amountStr = number_format((float) $plan->price, 2, '.', '');
-        if ($validated['payment_method'] === 'cash') {
-            $openShift->cash_sales = bcadd((string) $openShift->cash_sales, $amountStr, 2);
-            $openShift->expected_cash = $openShift->calculateExpectedCash();
-            $openShift->save();
-        } else {
-            $openShift->mpesa_sales = bcadd((string) $openShift->mpesa_sales, $amountStr, 2);
-            $openShift->save();
-        }
+            return $this->recordGymTenderPayments(
+                request: $request,
+                tenantId: (int) $tenant->id,
+                lockedShift: $lockedShift,
+                subscriptionId: (int) $subscription->id,
+                memberId: (int) $member->id,
+                operation: 'gym_plan_sale',
+                method: $validated['payment_method'],
+                totalAmount: $totalAmount,
+                cashAmountInput: isset($validated['cash_amount']) ? (float) $validated['cash_amount'] : null,
+                referencePrefix: 'SUB',
+                note: "Membership Plan '{$plan->name}' enrolled via POS",
+            );
+        });
 
         return redirect()->route('tenant.pos.gym-slip', $payment)
             ->with('success', "Membership plan {$plan->name} sold to {$member->name}.");
@@ -809,64 +809,72 @@ class PosController extends Controller
 
         $vehicle = FleetVehicle::where('tenant_id', $tenant->id)->findOrFail($validated['vehicle_id']);
         abort_if($vehicle->status !== 'available', 422, 'Selected vehicle is not available.');
-        $mpesaPayment = (float) $validated['deposit_amount'] > 0 && $validated['payment_method'] === 'mpesa'
-            ? $this->consumeModuleMpesaPayment($request, (int) $tenant->id, (int) $openShift->shop_id, 'fleet_dispatch', (float) $validated['deposit_amount'])
-            : null;
-        abort_if($validated['payment_method'] === 'mpesa' && ! $mpesaPayment, 422, 'Enter a deposit greater than zero to collect by M-Pesa.');
+        abort_if($validated['payment_method'] === 'mpesa' && (float) $validated['deposit_amount'] <= 0, 422, 'Enter a deposit greater than zero to collect by M-Pesa.');
 
-        $customer = FleetCustomer::firstOrCreate(
-            ['tenant_id' => $tenant->id, 'phone' => $validated['customer_phone']],
-            [
-                'name' => $validated['customer_name'],
-                'shop_id' => $openShift->shop_id,
-                'id_number' => $validated['id_number'] ?? null,
-                'license_number' => $validated['license_number'] ?? null,
-            ]
-        );
+        [$booking, $customer] = DB::transaction(function () use ($request, $tenant, $openShift, $validated, $vehicle): array {
+            $lockedVehicle = FleetVehicle::where('tenant_id', $tenant->id)->lockForUpdate()->findOrFail($vehicle->id);
+            abort_if($lockedVehicle->status !== 'available', 422, 'Selected vehicle is not available.');
+            $mpesaPayment = (float) $validated['deposit_amount'] > 0 && $validated['payment_method'] === 'mpesa'
+                ? $this->consumeModuleMpesaPayment($request, (int) $tenant->id, (int) $openShift->shop_id, 'fleet_dispatch', (float) $validated['deposit_amount'])
+                : null;
+            $lockedShift = CashierShift::query()->lockForUpdate()->findOrFail($openShift->id);
 
-        $pickup = Carbon::parse($validated['pickup_at']);
-        $return = Carbon::parse($validated['return_at']);
-        $days = max(1, $pickup->diffInDays($return) ?: 1);
-        $totalRental = (float) $validated['agreed_rate'] * $days;
-        $totalBilled = $totalRental + (float) $validated['deposit_amount'];
+            $customer = FleetCustomer::firstOrCreate(
+                ['tenant_id' => $tenant->id, 'phone' => $validated['customer_phone']],
+                [
+                    'name' => $validated['customer_name'],
+                    'shop_id' => $lockedShift->shop_id,
+                    'id_number' => $validated['id_number'] ?? null,
+                    'license_number' => $validated['license_number'] ?? null,
+                ]
+            );
 
-        $booking = FleetBooking::create([
-            'tenant_id' => $tenant->id,
-            'shop_id' => $openShift->shop_id,
-            'vehicle_id' => $vehicle->id,
-            'customer_id' => $customer->id,
-            'pickup_at' => $validated['pickup_at'],
-            'return_at' => $validated['return_at'],
-            'rate_type' => 'daily',
-            'agreed_rate' => $validated['agreed_rate'],
-            'deposit_amount' => $validated['deposit_amount'],
-            'deposit_paid' => true,
-            'total_billed' => $totalBilled,
-            'status' => 'active',
-        ]);
+            $pickup = Carbon::parse($validated['pickup_at']);
+            $return = Carbon::parse($validated['return_at']);
+            $days = max(1, $pickup->diffInDays($return) ?: 1);
+            $totalRental = (float) $validated['agreed_rate'] * $days;
+            $totalBilled = $totalRental + (float) $validated['deposit_amount'];
 
-        $vehicle->update(['status' => 'booked']);
+            $booking = FleetBooking::create([
+                'tenant_id' => $tenant->id,
+                'shop_id' => $lockedShift->shop_id,
+                'vehicle_id' => $lockedVehicle->id,
+                'customer_id' => $customer->id,
+                'pickup_at' => $validated['pickup_at'],
+                'return_at' => $validated['return_at'],
+                'rate_type' => 'daily',
+                'agreed_rate' => $validated['agreed_rate'],
+                'deposit_amount' => $validated['deposit_amount'],
+                'deposit_paid' => true,
+                'total_billed' => $totalBilled,
+                'status' => 'active',
+            ]);
 
-        FleetPayment::create([
-            'booking_id' => $booking->id,
-            'tenant_id' => $tenant->id,
-            'shop_id' => $openShift->shop_id,
-            'type' => 'deposit',
-            'amount' => $validated['deposit_amount'],
-            'method' => $validated['payment_method'],
-            'reference' => $mpesaPayment?->provider_receipt ?? 'DEP-'.strtoupper(Str::random(6)),
-            'paid_at' => now(),
-        ]);
+            $lockedVehicle->update(['status' => 'booked']);
 
-        $depositStr = number_format((float) $validated['deposit_amount'], 2, '.', '');
-        if ($validated['payment_method'] === 'cash') {
-            $openShift->cash_sales = bcadd((string) $openShift->cash_sales, $depositStr, 2);
-            $openShift->expected_cash = $openShift->calculateExpectedCash();
-            $openShift->save();
-        } else {
-            $openShift->mpesa_sales = bcadd((string) $openShift->mpesa_sales, $depositStr, 2);
-            $openShift->save();
-        }
+            FleetPayment::create([
+                'booking_id' => $booking->id,
+                'tenant_id' => $tenant->id,
+                'shop_id' => $lockedShift->shop_id,
+                'type' => 'deposit',
+                'amount' => $validated['deposit_amount'],
+                'method' => $validated['payment_method'],
+                'reference' => $mpesaPayment?->provider_receipt ?? 'DEP-'.strtoupper(Str::random(6)),
+                'paid_at' => now(),
+            ]);
+
+            $depositStr = number_format((float) $validated['deposit_amount'], 2, '.', '');
+            if ($validated['payment_method'] === 'cash') {
+                $lockedShift->cash_sales = bcadd((string) $lockedShift->cash_sales, $depositStr, 2);
+                $lockedShift->expected_cash = $lockedShift->calculateExpectedCash();
+                $lockedShift->save();
+            } else {
+                $lockedShift->mpesa_sales = bcadd((string) $lockedShift->mpesa_sales, $depositStr, 2);
+                $lockedShift->save();
+            }
+
+            return [$booking, $customer];
+        });
 
         return redirect()->route('tenant.pos.fleet-slip', $booking)
             ->with('success', "Vehicle {$vehicle->plate} dispatched to {$customer->name}.");
@@ -921,75 +929,79 @@ class PosController extends Controller
         ]);
 
         $depositAmount = (float) ($validated['deposit_amount'] ?? 0);
-        $mpesaPayment = $depositAmount > 0 && ($validated['payment_method'] ?? null) === 'mpesa'
-            ? $this->consumeModuleMpesaPayment($request, (int) $tenant->id, (int) $openShift->shop_id, 'garage_intake', $depositAmount)
-            : null;
-        abort_if(($validated['payment_method'] ?? null) === 'mpesa' && ! $mpesaPayment, 422, 'Enter a deposit greater than zero to collect by M-Pesa.');
-
-        $customer = GarageCustomer::firstOrCreate(
-            ['tenant_id' => $tenant->id, 'phone' => $validated['customer_phone']],
-            ['name' => $validated['customer_name'], 'shop_id' => $openShift->shop_id]
-        );
-
-        $vehicle = GarageVehicle::firstOrCreate(
-            ['tenant_id' => $tenant->id, 'plate' => strtoupper(trim($validated['plate']))],
-            [
-                'customer_id' => $customer->id,
-                'shop_id' => $openShift->shop_id,
-                'make' => $validated['make'],
-                'model' => $validated['model'],
-            ]
-        );
+        abort_if(($validated['payment_method'] ?? null) === 'mpesa' && $depositAmount <= 0, 422, 'Enter a deposit greater than zero to collect by M-Pesa.');
 
         $jobNumber = 'JC-'.now()->format('Ymd').'-'.strtoupper(Str::random(4));
+        [$jobCard, $vehicle] = DB::transaction(function () use ($request, $tenant, $openShift, $validated, $depositAmount, $jobNumber): array {
+            $mpesaPayment = $depositAmount > 0 && ($validated['payment_method'] ?? null) === 'mpesa'
+                ? $this->consumeModuleMpesaPayment($request, (int) $tenant->id, (int) $openShift->shop_id, 'garage_intake', $depositAmount)
+                : null;
+            $lockedShift = CashierShift::query()->lockForUpdate()->findOrFail($openShift->id);
 
-        $jobCard = GarageJobCard::create([
-            'tenant_id' => $tenant->id,
-            'shop_id' => $openShift->shop_id,
-            'vehicle_id' => $vehicle->id,
-            'customer_id' => $customer->id,
-            'job_number' => $jobNumber,
-            'status' => 'received',
-            'mileage_in' => $validated['mileage_in'] ?? null,
-            'notes' => $validated['service_notes'],
-            'received_at' => now(),
-        ]);
+            $customer = GarageCustomer::firstOrCreate(
+                ['tenant_id' => $tenant->id, 'phone' => $validated['customer_phone']],
+                ['name' => $validated['customer_name'], 'shop_id' => $lockedShift->shop_id]
+            );
 
-        $estimate = GarageEstimate::create([
-            'tenant_id' => $tenant->id,
-            'shop_id' => $openShift->shop_id,
-            'job_id' => $jobCard->id,
-            'total_labour' => $validated['labour_estimate'],
-            'total_parts' => 0,
-            'grand_total' => $validated['labour_estimate'],
-            'notes' => 'Initial estimate at POS counter',
-        ]);
+            $vehicle = GarageVehicle::firstOrCreate(
+                ['tenant_id' => $tenant->id, 'plate' => strtoupper(trim($validated['plate']))],
+                [
+                    'customer_id' => $customer->id,
+                    'shop_id' => $lockedShift->shop_id,
+                    'make' => $validated['make'],
+                    'model' => $validated['model'],
+                ]
+            );
 
-        $jobCard->update(['estimate_id' => $estimate->id]);
-
-        $deposit = (float) ($validated['deposit_amount'] ?? 0);
-        if ($deposit > 0 && ! empty($validated['payment_method'])) {
-            GaragePayment::create([
+            $jobCard = GarageJobCard::create([
                 'tenant_id' => $tenant->id,
-                'shop_id' => $openShift->shop_id,
-                'job_id' => $jobCard->id,
-                'amount' => $deposit,
-                'method' => $validated['payment_method'],
-                'reference' => $mpesaPayment?->provider_receipt ?? 'GAR-'.strtoupper(Str::random(6)),
-                'paid_at' => now(),
-                'notes' => 'Intake deposit at POS',
+                'shop_id' => $lockedShift->shop_id,
+                'vehicle_id' => $vehicle->id,
+                'customer_id' => $customer->id,
+                'job_number' => $jobNumber,
+                'status' => 'received',
+                'mileage_in' => $validated['mileage_in'] ?? null,
+                'notes' => $validated['service_notes'],
+                'received_at' => now(),
             ]);
 
-            $depositStr = number_format($deposit, 2, '.', '');
-            if ($validated['payment_method'] === 'cash') {
-                $openShift->cash_sales = bcadd((string) $openShift->cash_sales, $depositStr, 2);
-                $openShift->expected_cash = $openShift->calculateExpectedCash();
-                $openShift->save();
-            } else {
-                $openShift->mpesa_sales = bcadd((string) $openShift->mpesa_sales, $depositStr, 2);
-                $openShift->save();
+            $estimate = GarageEstimate::create([
+                'tenant_id' => $tenant->id,
+                'shop_id' => $lockedShift->shop_id,
+                'job_id' => $jobCard->id,
+                'total_labour' => $validated['labour_estimate'],
+                'total_parts' => 0,
+                'grand_total' => $validated['labour_estimate'],
+                'notes' => 'Initial estimate at POS counter',
+            ]);
+
+            $jobCard->update(['estimate_id' => $estimate->id]);
+
+            if ($depositAmount > 0 && ! empty($validated['payment_method'])) {
+                GaragePayment::create([
+                    'tenant_id' => $tenant->id,
+                    'shop_id' => $lockedShift->shop_id,
+                    'job_id' => $jobCard->id,
+                    'amount' => $depositAmount,
+                    'method' => $validated['payment_method'],
+                    'reference' => $mpesaPayment?->provider_receipt ?? 'GAR-'.strtoupper(Str::random(6)),
+                    'paid_at' => now(),
+                    'notes' => 'Intake deposit at POS',
+                ]);
+
+                $depositStr = number_format($depositAmount, 2, '.', '');
+                if ($validated['payment_method'] === 'cash') {
+                    $lockedShift->cash_sales = bcadd((string) $lockedShift->cash_sales, $depositStr, 2);
+                    $lockedShift->expected_cash = $lockedShift->calculateExpectedCash();
+                    $lockedShift->save();
+                } else {
+                    $lockedShift->mpesa_sales = bcadd((string) $lockedShift->mpesa_sales, $depositStr, 2);
+                    $lockedShift->save();
+                }
             }
-        }
+
+            return [$jobCard, $vehicle];
+        });
 
         return redirect()->route('tenant.pos.garage-slip', $jobCard)
             ->with('success', "Job card #{$jobNumber} created for vehicle {$vehicle->plate}.");
@@ -1026,6 +1038,7 @@ class PosController extends Controller
 
         $validated = $request->validate([
             'held_order_id' => ['nullable', 'integer', 'exists:pos_held_orders,id'],
+            'sale_id' => ['nullable', 'integer', 'exists:sales,id'],
             'shift_id' => ['required', 'integer', 'exists:cashier_shifts,id'],
             'shop_id' => ['required', 'integer', 'exists:shops,id'],
             'register_id' => ['required', 'integer', 'exists:registers,id'],
@@ -1059,13 +1072,13 @@ class PosController extends Controller
         abort_unless((int) $register->shop_id === (int) $shop->id, 422, 'Register does not belong to this shop.');
 
         $heldOrder = null;
-        if (! empty($validated['held_order_id'])) {
-            $heldOrder = PosHeldOrder::query()->lockForUpdate()->findOrFail($validated['held_order_id']);
-            abort_unless((int) $heldOrder->tenant_id === (int) $tenant->id && (int) $heldOrder->shop_id === (int) $shop->id, 404);
-            abort_unless($heldOrder->status === 'held', 409, 'This order is already linked to a payment attempt or has been completed.');
-        }
+        $sale = DB::transaction(function () use ($tenant, $shop, $register, $request, $validated, $shift, $idempotencyKey, &$heldOrder): Sale {
+            if (! empty($validated['held_order_id'])) {
+                $heldOrder = PosHeldOrder::query()->lockForUpdate()->findOrFail($validated['held_order_id']);
+                abort_unless((int) $heldOrder->tenant_id === (int) $tenant->id && (int) $heldOrder->shop_id === (int) $shop->id, 404);
+                abort_unless(in_array($heldOrder->status, ['held', 'payment_pending'], true), 409, 'This order is already linked to a payment attempt or has been completed.');
+            }
 
-        $sale = DB::transaction(function () use ($shop, $register, $request, $validated, $shift, $idempotencyKey, $heldOrder): Sale {
             $pendingSale = $this->saleService->createPendingMpesaSale(
                 shop: $shop,
                 register: $register,
@@ -1076,49 +1089,19 @@ class PosController extends Controller
                 diningTableId: $validated['dining_table_id'] ?? null,
                 idempotencyKey: $idempotencyKey,
                 cashAmount: number_format((float) ($validated['cash_amount'] ?? 0), 2, '.', ''),
+                saleId: isset($validated['sale_id']) ? (int) $validated['sale_id'] : ($heldOrder?->pending_sale_id ? (int) $heldOrder->pending_sale_id : null),
             );
             if ($heldOrder) {
-                $order = PosHeldOrder::query()->lockForUpdate()->findOrFail($heldOrder->id);
-                abort_unless($order->status === 'held', 409, 'This order has already been linked to a payment attempt.');
-                $order->update(['status' => 'payment_pending', 'pending_sale_id' => $pendingSale->id]);
+                $alreadyLinkedToThisSale = $heldOrder->status === 'payment_pending'
+                    && (int) $heldOrder->pending_sale_id === (int) $pendingSale->id;
+                abort_unless($heldOrder->status === 'held' || $alreadyLinkedToThisSale, 409, 'This order has already been linked to a payment attempt.');
+                if ($heldOrder->status === 'held') {
+                    $heldOrder->update(['status' => 'payment_pending', 'pending_sale_id' => $pendingSale->id]);
+                }
             }
 
             return $pendingSale;
         });
-        $existingAttempt = MpesaTransaction::query()
-            ->where('sale_id', $sale->id)
-            ->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)
-            ->latest('id')
-            ->first();
-        if ($existingAttempt?->status === MpesaTransaction::STATUS_PENDING) {
-            $mpesaAmount = collect(data_get($sale->pending_checkout_data, 'payments', []))
-                ->firstWhere('method', 'mpesa')['amount'] ?? $sale->grand_total;
-
-            return response()->json([
-                'success' => true,
-                'status' => 'initiated',
-                'transaction_id' => $existingAttempt->id,
-                'sale_id' => $sale->id,
-                'total_amount' => $sale->grand_total,
-                'mpesa_amount' => $mpesaAmount,
-                'customer_message' => 'An M-Pesa prompt is already active for this order.',
-            ], 202);
-        }
-        if ($existingAttempt) {
-            $mpesaAmount = collect(data_get($sale->pending_checkout_data, 'payments', []))
-                ->firstWhere('method', 'mpesa')['amount'] ?? $sale->grand_total;
-
-            return response()->json([
-                'success' => false,
-                'status' => $existingAttempt->status,
-                'transaction_id' => $existingAttempt->id,
-                'sale_id' => $sale->id,
-                'total_amount' => $sale->grand_total,
-                'mpesa_amount' => $mpesaAmount,
-                'customer_message' => 'This checkout is still being reconciled. Do not send another M-Pesa prompt yet.',
-            ], 409);
-        }
-
         $mpesaAmount = collect(data_get($sale->pending_checkout_data, 'payments', []))
             ->firstWhere('method', 'mpesa')['amount'] ?? null;
         abort_unless(is_numeric($mpesaAmount) && (float) $mpesaAmount > 0, 409, 'The pending checkout has no valid M-Pesa balance.');
@@ -1132,6 +1115,7 @@ class PosController extends Controller
                 accountReference: $sale->sale_number,
                 description: 'POS Sale',
                 saleId: $sale->id,
+                idempotencyKey: $idempotencyKey,
             );
         } catch (\Throwable $exception) {
             $hasBlockingAttempt = MpesaTransaction::query()->where('sale_id', $sale->id)
@@ -1148,16 +1132,26 @@ class PosController extends Controller
         }
 
         if ($result['status'] === 'failed') {
-            $this->saleService->releasePendingMpesaStock($sale);
-            $this->restoreHeldOrderAfterFailedPayment($heldOrder);
+            $hasBlockingAttempt = MpesaTransaction::query()->where('sale_id', $sale->id)
+                ->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)->exists();
+            if (! $hasBlockingAttempt) {
+                $this->saleService->releasePendingMpesaStock($sale);
+                $this->restoreHeldOrderAfterFailedPayment($heldOrder);
+            }
         }
 
+        $httpStatus = match ($result['status']) {
+            'confirmed' => 200,
+            'initiated', 'unknown' => 202,
+            default => 422,
+        };
+
         return response()->json($result + [
-            'success' => $result['status'] === 'initiated',
+            'success' => in_array($result['status'], ['initiated', 'confirmed'], true),
             'sale_id' => $sale->id,
             'total_amount' => $sale->grand_total,
             'mpesa_amount' => $mpesaAmount,
-        ], in_array($result['status'], ['initiated', 'unknown'], true) ? 202 : 422);
+        ], $httpStatus);
     }
 
     private function restoreHeldOrderAfterFailedPayment(?PosHeldOrder $heldOrder): void
@@ -1231,35 +1225,29 @@ class PosController extends Controller
         abort_unless($request->user()->canAccessShop($shift->shop_id), 403, 'You are not assigned to this shop.');
 
         $payload = $this->normalizePaymentPayload($validated['payload']);
-        abort_unless(($payload['payment_method'] ?? null) === 'mpesa', 422, 'Choose M-Pesa before requesting a prompt.');
+        $paymentMethod = $payload['payment_method'] ?? null;
+        $supportsSplit = in_array($operation, ['gym_day_pass', 'gym_plan_sale'], true);
+        abort_unless(
+            $paymentMethod === 'mpesa' || ($supportsSplit && $paymentMethod === 'split'),
+            422,
+            'Choose M-Pesa or Split (Cash + M-Pesa) before requesting a prompt.'
+        );
         $amount = $this->modulePaymentAmount($operation, $payload, (int) $tenant->id);
         abort_if($amount <= 0, 422, 'The M-Pesa payment amount must be greater than zero.');
         abort_if(abs($amount - ceil($amount)) > 0.00001, 422, 'M-Pesa STK payments must be a whole number of shillings.');
 
         $fingerprint = $this->paymentPayloadFingerprint($payload);
-        abort_if(
-            MpesaTransaction::query()
-                ->where('tenant_id', $tenant->id)
-                ->where('shop_id', $shift->shop_id)
-                ->where('operation_type', $operation)
-                ->where('operation_fingerprint', $fingerprint)
-                ->whereIn('status', ['pending', 'confirmed'])
-                ->whereNull('operation_completed_at')
-                ->exists(),
-            409,
-            'An STK prompt is already pending for this checkout. Check its status before retrying.'
-        );
-
         try {
             $result = $stkPush->initiate(
                 tenantId: $tenant->id,
                 branchId: $shift->shop_id,
                 phoneNumber: $validated['phone_number'],
                 amount: $amount,
-                accountReference: strtoupper(substr($operation, 0, 8)).'-'.strtoupper(Str::random(5)),
+                accountReference: strtoupper(substr($operation, 0, 6)).'-'.strtoupper(substr($fingerprint, 0, 5)),
                 description: 'POS payment',
                 operationType: $operation,
                 operationFingerprint: $fingerprint,
+                idempotencyKey: trim((string) ($request->header('Idempotency-Key') ?: 'operation-'.$fingerprint)),
             );
         } catch (\Throwable $exception) {
             return response()->json([
@@ -1268,12 +1256,19 @@ class PosController extends Controller
             ], 422);
         }
 
+        $httpStatus = match ($result['status']) {
+            'confirmed' => 200,
+            'initiated', 'unknown' => 202,
+            default => 422,
+        };
+
         return response()->json([
-            'success' => $result['status'] === 'initiated',
+            'success' => in_array($result['status'], ['initiated', 'confirmed'], true),
+            'status' => $result['status'],
             'transaction_id' => $result['transaction_id'],
             'customer_message' => $result['customer_message'],
             'amount' => number_format($amount, 2, '.', ''),
-        ], $result['status'] === 'initiated' ? 202 : 422);
+        ], $httpStatus);
     }
 
     /**
@@ -1378,7 +1373,141 @@ class PosController extends Controller
 
         abort_unless(is_numeric($amount), 422, 'A valid payment amount is required.');
 
-        return (float) $amount;
+        $total = (float) $amount;
+        if (in_array($operation, ['gym_day_pass', 'gym_plan_sale'], true) && ($payload['payment_method'] ?? null) === 'split') {
+            $cash = $payload['cash_amount'] ?? null;
+            abort_unless(
+                is_numeric($cash) && (float) $cash > 0 && (float) $cash < $total,
+                422,
+                'Enter a cash portion greater than zero and less than the total bill.'
+            );
+
+            return round($total - (float) $cash, 2);
+        }
+
+        return $total;
+    }
+
+    private function validateGymSplitAmounts(string $method, float $totalAmount, mixed $cashAmountInput): void
+    {
+        if ($method !== 'split') {
+            return;
+        }
+
+        if (! is_numeric($cashAmountInput) || (float) $cashAmountInput <= 0 || (float) $cashAmountInput >= $totalAmount) {
+            throw ValidationException::withMessages([
+                'cash_amount' => 'Enter a cash portion greater than zero and less than the total amount.',
+            ]);
+        }
+
+        $mpesaPortion = round($totalAmount - (float) $cashAmountInput, 2);
+        if (abs($mpesaPortion - ceil($mpesaPortion)) > 0.00001) {
+            throw ValidationException::withMessages([
+                'cash_amount' => 'The remaining M-Pesa amount must be a whole number of shillings.',
+            ]);
+        }
+    }
+
+    private function recordGymTenderPayments(
+        Request $request,
+        int $tenantId,
+        CashierShift $lockedShift,
+        int $subscriptionId,
+        int $memberId,
+        string $operation,
+        string $method,
+        float $totalAmount,
+        ?float $cashAmountInput,
+        string $referencePrefix,
+        string $note,
+    ): GymPayment {
+        $totalStr = number_format($totalAmount, 2, '.', '');
+
+        if ($method === 'split') {
+            $cashAmount = round((float) $cashAmountInput, 2);
+            $mpesaAmount = round($totalAmount - $cashAmount, 2);
+            $cashStr = number_format($cashAmount, 2, '.', '');
+            $mpesaStr = number_format($mpesaAmount, 2, '.', '');
+
+            $mpesaPayment = $this->consumeModuleMpesaPayment(
+                $request,
+                $tenantId,
+                (int) $lockedShift->shop_id,
+                $operation,
+                $mpesaAmount
+            );
+
+            $splitGroup = (string) Str::uuid();
+            $splitMeta = [
+                'split' => true,
+                'split_group' => $splitGroup,
+                'total_amount' => $totalStr,
+                'cash_amount' => $cashStr,
+                'mpesa_amount' => $mpesaStr,
+                'mpesa_transaction_id' => $mpesaPayment->id,
+            ];
+            $splitNote = "{$note} (Split: Cash KES {$cashStr} + M-Pesa KES {$mpesaStr})";
+
+            GymPayment::create([
+                'tenant_id' => $tenantId,
+                'shop_id' => $lockedShift->shop_id,
+                'subscription_id' => $subscriptionId,
+                'member_id' => $memberId,
+                'amount' => $cashStr,
+                'method' => 'cash',
+                'reference' => "{$referencePrefix}-CASH-".strtoupper(Str::random(5)),
+                'payment_meta' => $splitMeta,
+                'paid_at' => now(),
+                'notes' => $splitNote,
+            ]);
+
+            $primaryPayment = GymPayment::create([
+                'tenant_id' => $tenantId,
+                'shop_id' => $lockedShift->shop_id,
+                'subscription_id' => $subscriptionId,
+                'member_id' => $memberId,
+                'amount' => $mpesaStr,
+                'method' => 'mpesa',
+                'reference' => $mpesaPayment->provider_receipt ?: ($referencePrefix.'-'.strtoupper(Str::random(6))),
+                'payment_meta' => $splitMeta,
+                'paid_at' => now(),
+                'notes' => $splitNote,
+            ]);
+
+            $lockedShift->cash_sales = bcadd((string) $lockedShift->cash_sales, $cashStr, 2);
+            $lockedShift->expected_cash = $lockedShift->calculateExpectedCash();
+            $lockedShift->mpesa_sales = bcadd((string) $lockedShift->mpesa_sales, $mpesaStr, 2);
+            $lockedShift->save();
+
+            return $primaryPayment;
+        }
+
+        $mpesaPayment = $method === 'mpesa'
+            ? $this->consumeModuleMpesaPayment($request, $tenantId, (int) $lockedShift->shop_id, $operation, $totalAmount)
+            : null;
+
+        $payment = GymPayment::create([
+            'tenant_id' => $tenantId,
+            'shop_id' => $lockedShift->shop_id,
+            'subscription_id' => $subscriptionId,
+            'member_id' => $memberId,
+            'amount' => $totalStr,
+            'method' => $method,
+            'reference' => $mpesaPayment?->provider_receipt ?? "{$referencePrefix}-".strtoupper(Str::random(6)),
+            'paid_at' => now(),
+            'notes' => $note,
+        ]);
+
+        if ($method === 'cash') {
+            $lockedShift->cash_sales = bcadd((string) $lockedShift->cash_sales, $totalStr, 2);
+            $lockedShift->expected_cash = $lockedShift->calculateExpectedCash();
+            $lockedShift->save();
+        } else {
+            $lockedShift->mpesa_sales = bcadd((string) $lockedShift->mpesa_sales, $totalStr, 2);
+            $lockedShift->save();
+        }
+
+        return $payment;
     }
 
     private function normalizePaymentPayload(array $payload): array
@@ -1391,6 +1520,9 @@ class PosController extends Controller
             $normalized[$key] = is_array($value)
                 ? $this->normalizePaymentPayload($value)
                 : ($value === '' ? null : $value);
+        }
+        if (($normalized['payment_method'] ?? null) !== 'split') {
+            unset($normalized['cash_amount']);
         }
         ksort($normalized);
 
@@ -1414,7 +1546,14 @@ class PosController extends Controller
         float $amount
     ): MpesaTransaction {
         $transactionId = $request->integer('mpesa_transaction_id');
-        abort_if($transactionId < 1, 422, 'Send the M-Pesa prompt and wait for confirmation before completing this payment.');
+        if ($transactionId < 1) {
+            if (! $request->expectsJson()) {
+                throw ValidationException::withMessages([
+                    'payment_method' => 'Send the M-Pesa prompt and wait for confirmation before completing this payment.',
+                ]);
+            }
+            abort(422, 'Send the M-Pesa prompt and wait for confirmation before completing this payment.');
+        }
 
         return DB::transaction(function () use ($request, $tenantId, $shopId, $operation, $amount, $transactionId): MpesaTransaction {
             $transaction = MpesaTransaction::query()->lockForUpdate()->findOrFail($transactionId);

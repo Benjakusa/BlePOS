@@ -385,7 +385,72 @@ class PrintWorkOrderTest extends TestCase
                 'phone_number' => '0712345678',
             ])
             ->assertStatus(202)
-            ->assertJson(['success' => true, 'transaction_id' => $tx->id]);
+            ->assertJson(['success' => true, 'status' => 'initiated', 'transaction_id' => $tx->id]);
+    }
+
+    public function test_print_job_unknown_stk_outcome_returns_202_and_keeps_payment_pending(): void
+    {
+        [$tenant, $shop, $user] = $this->createPrintingTenantUser(['print.view', 'print.create', 'print.payment.record']);
+        $client = Client::create(['tenant_id' => $tenant->id, 'name' => 'STK Client', 'phone' => '0712345678']);
+
+        $job = app(PrintJobService::class)->create($tenant->id, $shop->id, $client->id, 'Banner STK Unknown', [[
+            'item_type' => 'banner',
+            'description' => 'Vinyl 2x1',
+            'quantity' => 1,
+            'specs' => ['width_cm' => 200, 'height_cm' => 100, 'material' => 'vinyl', 'sides' => 'single'],
+        ]], actor: $user);
+
+        $cred = MpesaCredential::create([
+            'owner_type' => 'tenant',
+            'tenant_id' => $tenant->id,
+            'environment' => 'sandbox',
+            'shortcode' => '174379',
+            'consumer_key' => 'k',
+            'consumer_secret' => 's',
+            'passkey' => 'p',
+            'callback_token_hash' => hash('sha256', 'cb-stk-unknown'),
+            'callback_url' => 'https://example.test/cb',
+            'is_active' => true,
+        ]);
+
+        $txUnknown = MpesaTransaction::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'mpesa_credential_id' => $cred->id,
+            'operation_type' => 'print_job_deposit',
+            'operation_fingerprint' => 'pj:'.$job->id.':deposit:test-unknown',
+            'account_reference' => $job->job_number,
+            'phone_hash' => hash('sha256', '254712345678'),
+            'amount' => '500.00',
+            'status' => 'unknown',
+        ]);
+        $mockStkUnknown = Mockery::mock(MpesaStkPushService::class);
+        $mockStkUnknown->shouldReceive('initiate')->once()->andReturn([
+            'status' => 'unknown',
+            'transaction_id' => $txUnknown->id,
+            'credential_id' => $cred->id,
+            'resolved_via' => 'tenant',
+            'shortcode' => '174379',
+            'checkout_request_id' => null,
+            'merchant_request_id' => null,
+            'customer_message' => 'Safaricom has not confirmed the request result.',
+        ]);
+        $this->app->instance(MpesaStkPushService::class, $mockStkUnknown);
+
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->postJson(route('tenant.printing.jobs.mpesa.stk-push', $job), [
+                'kind' => 'deposit',
+                'amount_kes' => 500,
+                'phone_number' => '0712345678',
+            ], ['Idempotency-Key' => 'pj-unknown-test-001'])
+            ->assertStatus(202)
+            ->assertJson(['success' => false, 'status' => 'unknown', 'transaction_id' => $txUnknown->id]);
+
+        $this->assertDatabaseHas('print_job_payments', [
+            'mpesa_transaction_id' => $txUnknown->id,
+            'status' => 'pending',
+        ]);
     }
 
     public function test_tenant_can_configure_printing_design_and_material_prices(): void

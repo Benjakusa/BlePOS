@@ -426,10 +426,12 @@
 
     // ── Auto-dismiss flash alerts after 6 s ───────────────────
     document.querySelectorAll('.alert').forEach(function (el) {
+        const dismissDelay = window.BleMotion?.duration('--delay-toast-dismiss') ?? 6000;
+        const removeDelay = window.BleMotion?.duration('--dur-base') ?? 220;
         setTimeout(function () {
             el.classList.add('motion-closing');
-            setTimeout(function () { el.remove(); }, window.BleMotion.duration('--dur-base'));
-        }, window.BleMotion.duration('--delay-toast-dismiss'));
+            setTimeout(function () { el.remove(); }, removeDelay);
+        }, dismissDelay);
     });
 
     // ── Count-up for stat values ───────────────────────────────

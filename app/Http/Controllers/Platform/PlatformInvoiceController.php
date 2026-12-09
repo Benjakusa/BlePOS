@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Platform;
 
 use App\Http\Controllers\Controller;
+use App\Models\MpesaTransaction;
 use App\Models\PlatformInvoice;
 use App\Models\PlatformPayment;
 use App\Models\Tenant;
@@ -184,6 +185,14 @@ class PlatformInvoiceController extends Controller
                 409,
                 'An M-Pesa payment is already pending for this invoice.'
             );
+            abort_if(
+                MpesaTransaction::query()
+                    ->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)
+                    ->whereHas('platformPayment', fn ($query) => $query->where('platform_invoice_id', $lockedInvoice->id))
+                    ->exists(),
+                409,
+                'An M-Pesa payment is already pending for this invoice.'
+            );
 
             return $this->billing->createPaymentAttempt(
                 invoice: $lockedInvoice,
@@ -204,9 +213,13 @@ class PlatformInvoiceController extends Controller
                 paymentAttempt: $payment,
             );
 
-            if ($result['status'] !== 'initiated') {
+            if ($result['status'] === 'failed') {
                 $payment->forceFill(['status' => 'failed'])->save();
 
+                return back()->withErrors(['mpesa' => $result['customer_message']]);
+            }
+
+            if ($result['status'] === 'unknown') {
                 return back()->withErrors(['mpesa' => $result['customer_message']]);
             }
 
