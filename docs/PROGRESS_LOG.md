@@ -1752,3 +1752,14 @@
 - Worktree: clean after pushing `cb0bb92`. The follow-up commit for this log entry contains documentation only; its CI and Security analysis runs are checked separately before final reporting.
 - Status: Code validation and CI green on `cb0bb92`; operational items and remaining code work are listed in `PROGRESS.md` and L-0148.
 ---
+
+## L-0150 | 2026-12-09 06:51 UTC | 2026-12-09 09:51 EAT | agent: Codex | tier/phase: M-Pesa integration hardening and POS split tender
+- Activity type: IMPLEMENTATION + TEST + DELIVERY
+- What and why: Hardened platform/tenant/branch credential selection, STK amount and phone validation, transaction-to-credential scope checks, callback durability/replay, and platform callback association. Added configurable PayBill/Buy Goods transaction type, prevented edits that could invalidate unresolved attempts, retained deactivated credential history, and implemented POS cash + M-Pesa split tender with separate shift totals.
+- Defects found and repaired: The resolver logged but omitted `transaction_type` from its returned credential configuration, causing all POS STK attempts to return 409; `UnmatchedMpesaCallback` declared `casts()` twice, fatally breaking unmatched callback storage; platform invoice transactions carry a tenant billing association, so a null-tenant-only platform callback guard rejected legitimate invoice callbacks. Added regression coverage for each flow.
+- Files: M-Pesa controllers/services/models, POS checkout and sale service, credential forms, two M-Pesa migrations, `ReprocessUnmatchedMpesaCallbacksCommand`, `tests/Feature/PosMpesaSettlementTest.php`, `docs/MPESA_INTEGRATION.md`, `docs/INTEGRATIONS.md`, README, and current suite markers in `docs/PROGRESS.md`.
+- Commands and local results: Full `php artisan test --compact` — 476 tests, 475 passed, 1 skipped, 4,286 assertions (after updating the split-test assertions for JSON key-order portability); focused M-Pesa/credential/callback/subscription set — 37 passed, 343 assertions; focused POS settlement — 15 passed, 244 assertions; `vendor/bin/pint --test` — passed; `npm run build` — passed; `git diff --check` — passed. Tests use mocked Daraja HTTP and no live payment was made. Local production-engine test matrix was not run.
+- GitHub delivery: commit `b28802d66b2dbd7a944e1f08ad4103e10b873d34` pushed to `codex/mpesa-integration-hardening`; draft PR https://github.com/Benjakusa/BlePOS/pull/2.
+- Remote CI: Run `48246310709` is in progress. The SQLite/PHP 8.3 job failed at `scripts/progress-check --verify-count` because README/PROGRESS still said 473/4,238; those markers are updated here. MySQL/PHP 8.3 and 8.4 jobs failed in the application suite; failure logs are unavailable until the matrix completes. Remaining SQLite/PHP 8.4 and PostgreSQL jobs are still running.
+- Status: Implementation pushed; local SQLite and focused M-Pesa tests pass. Cross-database CI remains unresolved; live Safaricom integration remains unverified.
+---

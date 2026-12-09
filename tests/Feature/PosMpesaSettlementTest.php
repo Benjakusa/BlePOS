@@ -140,10 +140,10 @@ class PosMpesaSettlementTest extends TestCase
 
         $this->assertSame('300.00', (string) $transaction->amount);
         $sale = Sale::withoutGlobalScopes()->findOrFail($transaction->sale_id);
-        $this->assertSame([
-            ['method' => 'cash', 'amount' => '200.00', 'reference' => null],
-            ['method' => 'mpesa', 'amount' => '300.00', 'reference' => null],
-        ], $sale->pending_checkout_data['payments']);
+        $pendingPayments = $sale->pending_checkout_data['payments'];
+        $this->assertSame(['cash', 'mpesa'], array_column($pendingPayments, 'method'));
+        $this->assertSame(['200.00', '300.00'], array_column($pendingPayments, 'amount'));
+        $this->assertSame([null, null], array_column($pendingPayments, 'reference'));
         $this->assertSame('pending_payment', $sale->status);
         $this->assertSame('0.00', (string) $this->shift->fresh()->cash_sales);
 
