@@ -35,7 +35,17 @@
                     <select name="member_id" class="form-control" required style="font-size: 0.95rem; margin-bottom: 12px;">
                         <option value="">-- Choose Member --</option>
                         @foreach($gymMembers as $m)
-                            <option value="{{ $m->id }}">{{ $m->name }} &bull; {{ $m->phone }}</option>
+                            @php
+                                $sub = $m->subscriptions->first(fn ($s) => in_array($s->status, ['active', 'frozen'], true)) ?? $m->subscriptions->first();
+                                $statusTag = match (true) {
+                                    $sub && ($sub->status === 'frozen' || ($sub->freeze_start && $sub->freeze_end && $sub->freeze_start->lte(today()) && $sub->freeze_end->gte(today()))) => ' [FROZEN]',
+                                    ! $sub || $sub->status !== 'active' || ($sub->end_date && $sub->end_date->lt(today())) => ' [INACTIVE]',
+                                    default => '',
+                                };
+                            @endphp
+                            <option value="{{ $m->id }}" @selected(old('action_type') === 'checkin' && (int) old('member_id') === (int) $m->id)>
+                                {{ $m->name }} &bull; {{ $m->phone }}{{ $statusTag }}
+                            </option>
                         @endforeach
                     </select>
 

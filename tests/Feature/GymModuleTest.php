@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\CashierShift;
+use App\Models\GymCheckin;
 use App\Models\GymClass;
 use App\Models\GymClassBooking;
 use App\Models\GymMember;
@@ -656,5 +657,101 @@ class GymModuleTest extends TestCase
                 'transaction_status' => 'confirmed',
                 'provider_receipt' => 'GYMFETCH01',
             ]);
+    }
+
+    public function test_frozen_or_inactive_member_cannot_check_in_via_gym_pos_or_checkin_screen(): void
+    {
+        [$tenant, $shop] = $this->makeTenantAndShop('Gym Freeze Gate');
+        $tenant->update(['industry' => 'gym-fitness', 'status' => 'active']);
+        $user = $this->makeGymManagerUser($tenant, $shop);
+        $user->roles()->first()->permissions()->syncWithoutDetaching([
+            TenantPermission::firstOrCreate(['name' => 'pos.sale.create'], ['group' => 'pos', 'description' => 'Create POS sale'])->id,
+            TenantPermission::firstOrCreate(['name' => 'gym.checkin.manage'], ['group' => 'gym', 'description' => 'Manage gym check-ins'])->id,
+        ]);
+
+        $register = Register::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'name' => 'Front Desk',
+            'code' => 'FD-FRZ',
+            'is_active' => true,
+        ]);
+        CashierShift::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'register_id' => $register->id,
+            'user_id' => $user->id,
+            'shift_number' => 'SHF-FRZ-01',
+            'status' => 'open',
+            'opening_float' => 0,
+            'expected_cash' => 0,
+            'opened_at' => now(),
+        ]);
+
+        $plan = GymPlan::create([
+            'name' => 'Monthly Unlimited',
+            'billing_cycle' => 'monthly',
+            'price' => 3000,
+            'is_active' => true,
+        ]);
+        $frozenMember = GymMember::create(['name' => 'Frozen Member', 'phone' => '0711999888']);
+        $sub = GymSubscription::create([
+            'member_id' => $frozenMember->id,
+            'plan_id' => $plan->id,
+            'status' => 'frozen',
+            'start_date' => today()->subDays(10),
+            'end_date' => today()->addDays(25),
+            'freeze_start' => today(),
+            'freeze_end' => today()->addDays(5),
+        ]);
+
+        $unsubscribedMember = GymMember::create(['name' => 'Walkin No Plan', 'phone' => '0711999777']);
+
+        // 1. Frozen member blocked on Gym POS Front Desk check-in
+        $this->actingAs($user)
+            ->from(route('tenant.pos.checkout', ['mode' => 'gym']))
+            ->withSession(['tenant_id' => $tenant->id, 'active_shop_id' => $shop->id])
+            ->post(route('tenant.pos.gym.action'), [
+                'action_type' => 'checkin',
+                'member_id' => $frozenMember->id,
+            ])
+            ->assertRedirect(route('tenant.pos.checkout', ['mode' => 'gym']))
+            ->assertSessionHasErrors('member_id');
+
+        // 2. Frozen member blocked on Gym Check-in module route
+        $this->actingAs($user)
+            ->from(route('tenant.gym.checkin'))
+            ->withSession(['tenant_id' => $tenant->id, 'active_shop_id' => $shop->id])
+            ->post(route('tenant.gym.checkin.store'), [
+                'member_id' => $frozenMember->id,
+                'method' => 'manual',
+            ])
+            ->assertRedirect(route('tenant.gym.checkin'))
+            ->assertSessionHasErrors('member_id');
+
+        // 3. Member with no active subscription blocked on Gym POS Front Desk check-in
+        $this->actingAs($user)
+            ->from(route('tenant.pos.checkout', ['mode' => 'gym']))
+            ->withSession(['tenant_id' => $tenant->id, 'active_shop_id' => $shop->id])
+            ->post(route('tenant.pos.gym.action'), [
+                'action_type' => 'checkin',
+                'member_id' => $unsubscribedMember->id,
+            ])
+            ->assertRedirect(route('tenant.pos.checkout', ['mode' => 'gym']))
+            ->assertSessionHasErrors('member_id');
+
+        $this->assertSame(0, GymCheckin::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count());
+
+        // 4. Unfreezing allows check-in cleanly
+        $sub->update(['status' => 'active', 'freeze_start' => null, 'freeze_end' => null]);
+        $this->actingAs($user)
+            ->withSession(['tenant_id' => $tenant->id, 'active_shop_id' => $shop->id])
+            ->post(route('tenant.pos.gym.action'), [
+                'action_type' => 'checkin',
+                'member_id' => $frozenMember->id,
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(1, GymCheckin::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('member_id', $frozenMember->id)->count());
     }
 }

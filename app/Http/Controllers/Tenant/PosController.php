@@ -33,6 +33,7 @@ use App\Models\Register;
 use App\Models\Sale;
 use App\Models\Shop;
 use App\Models\UnmatchedMpesaCallback;
+use App\Services\GymCheckinService;
 use App\Services\ModuleService;
 use App\Services\MpesaStkPushService;
 use App\Services\PlatformBillingService;
@@ -152,7 +153,13 @@ class PosController extends Controller
         $recentParcels = $mode === 'parcels' ? Parcel::where('tenant_id', $tenant->id)->latest()->limit(10)->get() : collect();
 
         $gymPlans = $mode === 'gym' ? GymPlan::where('tenant_id', $tenant->id)->where('is_active', true)->get() : collect();
-        $gymMembers = $mode === 'gym' ? GymMember::where('tenant_id', $tenant->id)->latest()->limit(50)->get() : collect();
+        $gymMembers = $mode === 'gym'
+            ? GymMember::where('tenant_id', $tenant->id)
+                ->with(['subscriptions' => fn ($q) => $q->latest('id')])
+                ->latest()
+                ->limit(50)
+                ->get()
+            : collect();
         $recentCheckins = $mode === 'gym' ? GymCheckin::where('tenant_id', $tenant->id)->with('member')->latest('checked_in_at')->limit(10)->get() : collect();
 
         $availableVehicles = $mode === 'fleet' ? FleetVehicle::where('tenant_id', $tenant->id)->where('status', 'available')->get() : collect();
@@ -621,28 +628,19 @@ class PosController extends Controller
             ]);
 
             $member = GymMember::where('tenant_id', $tenant->id)->findOrFail($validated['member_id']);
+            $result = app(GymCheckinService::class)->checkIn(
+                (int) $tenant->id,
+                (int) $openShift->shop_id,
+                $member,
+                'manual',
+            );
 
-            $subscription = GymSubscription::where('tenant_id', $tenant->id)
-                ->where('member_id', $member->id)
-                ->where('status', 'active')
-                ->where('start_date', '<=', today())
-                ->where('end_date', '>=', today())
-                ->first();
-
-            if ($subscription && $subscription->session_credits_remaining !== null) {
-                if ($subscription->session_credits_remaining <= 0) {
-                    return back()->with('error', 'Member has 0 remaining session credits.');
-                }
-                $subscription->decrement('session_credits_remaining');
+            if (! $result['ok']) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['member_id' => $result['error']])
+                    ->with('error', $result['error']);
             }
-
-            GymCheckin::create([
-                'tenant_id' => $tenant->id,
-                'shop_id' => $openShift->shop_id,
-                'member_id' => $member->id,
-                'checked_in_at' => now(),
-                'method' => 'manual',
-            ]);
 
             return back()->with('success', "Member {$member->name} checked in successfully.");
         }

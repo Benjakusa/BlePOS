@@ -1867,3 +1867,12 @@
 - Verification: `php artisan test --compact` — 506 tests, 504 passed, 2 skipped, 4,545 assertions; `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors); `npm run test:e2e` passed (11/11 Playwright tests on isolated SQLite).
 - Status: Complete and pushed to `codex/mpesa-integration-hardening`.
 ---
+
+## L-0161 | 2026-12-09 11:06 UTC | 2026-12-09 14:06 EAT | agent: Antigravity | tier/phase: Gym frozen/inactive member check-in gate
+- Activity type: FIX + TEST + DOCUMENTATION
+- Created `app/Services/GymCheckinService.php` and wired it into both `PosController::processGymAction()` (`checkin`) and `GymController::processCheckin()` to lock member subscriptions atomically, block `frozen` (status or freeze date window), `expired`, future, unsubscribed, or zero-credit members from checking in, and decrement session credits safely.
+- Updated `PosController::checkout()` and `resources/views/tenant/pos/modes/gym.blade.php` to display `[FROZEN]` / `[INACTIVE]` tags in the Gym POS check-in member dropdown.
+- Added regression test `test_frozen_or_inactive_member_cannot_check_in_via_gym_pos_or_checkin_screen` in `tests/Feature/GymModuleTest.php`.
+- Verification: `php artisan test --compact` — 507 tests, 505 passed, 2 skipped, 4,560 assertions; `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors).
+- Status: Complete and pushed to `codex/mpesa-integration-hardening`.
+---

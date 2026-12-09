@@ -13,6 +13,7 @@ use App\Models\GymSubscription;
 use App\Models\GymTrainer;
 use App\Models\MpesaTransaction;
 use App\Models\Shop;
+use App\Services\GymCheckinService;
 use App\Services\ModulePaymentService;
 use App\Services\MpesaStkPushService;
 use App\Services\SaleService;
@@ -604,28 +605,21 @@ class GymController extends Controller
         ]);
     }
 
-    public function processCheckin(Request $r): RedirectResponse
+    public function processCheckin(Request $r, GymCheckinService $checkins): RedirectResponse
     {
+        $tenant = TenantContext::getTenant();
+        abort_if($tenant === null, 403);
+
         $data = $r->validate([
             'member_id' => 'required|integer',
             'method' => 'required|in:manual,barcode,qr',
         ]);
-        $sub = GymSubscription::where('member_id', $data['member_id'])
-            ->whereIn('status', ['active', 'frozen'])
-            ->latest()
-            ->first();
-        if (! $sub) {
-            return back()->withErrors(['member_id' => 'No active subscription found.']);
-        }
-        if ($sub->end_date < today()) {
-            $sub->update(['status' => 'expired']);
+        $member = GymMember::where('tenant_id', $tenant->id)->findOrFail($data['member_id']);
+        $result = $checkins->checkIn((int) $tenant->id, ShopContext::getShopId(), $member, $data['method']);
 
-            return back()->withErrors(['member_id' => 'Subscription expired on '.$sub->end_date.'.']);
+        if (! $result['ok']) {
+            return back()->withInput()->withErrors(['member_id' => $result['error']]);
         }
-        if ($sub->status === 'frozen') {
-            return back()->withErrors(['member_id' => 'Subscription is frozen until '.$sub->freeze_end.'.']);
-        }
-        GymCheckin::create(['member_id' => $data['member_id'], 'checked_in_at' => now(), 'method' => $data['method']]);
 
         return back()->with('success', 'Check-in recorded.');
     }
