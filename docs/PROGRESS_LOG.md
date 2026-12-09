@@ -1894,3 +1894,15 @@
   - Full isolated Playwright E2E suite (`npm run test:e2e`) verified against `RestaurantTenantSeeder` + `BrowserAcceptanceSeeder`.
 - Status: Ready for push and full CI/CD verification on `codex/mpesa-integration-hardening`.
 ---
+
+## L-0163 | 2026-12-09 13:20 UTC | 2026-12-09 16:20 EAT | agent: Antigravity | tier/phase: POS HID barcode & SKU scanner hardening + PostgreSQL CI cleanup fix
+- Activity type: FIX + TEST + DOCUMENTATION
+- Fixed `app/Http/Controllers/Tenant/ProductLookupController.php` so exact scan lookup (`?code=` / `?barcode=`) matches both exact `barcode` and case-insensitive exact `sku`, enforces shop/tenant isolation, and distinguishes `out_of_stock` (with `product_name`) from `not_found`.
+- Hardened `resources/views/tenant/pos/checkout.blade.php` with a document-level capture-phase HID scan buffer (pausing cleanly when modals or editable form controls are active), `Enter`/`Tab`/`CR+LF` suffix tolerance, and non-blocking inline `#scanner-feedback` messages for added items, out-of-stock warnings, and unknown codes while preserving input focus.
+- Updated `docs/INTEGRATIONS.md` to document supported HID keyboard-emulation scanners (`Enter`/`Tab`/`CR+LF` suffixes, EAN/UPC & SKU) and explicitly state that camera and serial/COM-port scanners are not supported.
+- Added `tests/Feature/PosBarcodeLookupTest.php` (barcode, case-insensitive SKU, name `LIKE`, category filter, `out_of_stock`, `not_found`, cross-tenant/shop isolation) and `tests/e2e/pos-barcode-scanner.spec.js` (plus CityBasket barcode fixtures in `DemoBusinessesSeeder` and MFA reset in `BrowserAcceptanceSeeder`).
+- Local verification:
+  - `php artisan test --compact`: 509 tests, 507 passed, 0 failed, 2 skipped (row-lock concurrency tests on SQLite), 4,584 assertions.
+  - `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors); `npm run build` passed; isolated `npm run test:e2e` passed (12/12 Playwright tests).
+- Status: Ready for push and full CI/CD verification on `codex/mpesa-integration-hardening`.
+---

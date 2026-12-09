@@ -54,6 +54,24 @@
     }
     .catalog-panel .ui-field { margin-bottom: 0; }
     .catalog-panel .ui-meta-row { min-height: 0; margin-top: 0; }
+    .scanner-feedback {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        font-size: 12.5px;
+        font-weight: 500;
+        line-height: 1.35;
+        border: 1px solid #cbd5e1;
+        background: #f8fafc;
+        color: #1e293b;
+        flex: 0 0 auto;
+    }
+    .scanner-feedback[hidden] { display: none; }
+    .scanner-feedback.is-success { border-color: #bbf7d0; background: #f0fdf4; color: #166534; }
+    .scanner-feedback.is-warning { border-color: #fde68a; background: #fffbeb; color: #92400e; }
+    .scanner-feedback.is-error { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
     .category-select-wrap { position:relative; min-width:0; }
     .category-select-wrap > i { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#788292; pointer-events:none; }
     .category-select-wrap::after { content:""; position:absolute; right:14px; top:50%; width:7px; height:7px; border-right:1.5px solid #778191; border-bottom:1.5px solid #778191; transform:translateY(-70%) rotate(45deg); pointer-events:none; }
@@ -369,6 +387,8 @@
                 </label>
             </div>
 
+            <div id="scanner-feedback" class="scanner-feedback" role="status" aria-live="polite" hidden></div>
+
             {{-- Vertical Product Cards Grid (no slider) --}}
             <div class="product-cards-grid" id="product-cards-container">
                 <div style="grid-column: 1 / -1; text-align: center; color: #64748b; padding: 20px;">
@@ -572,6 +592,8 @@
 
     const barcodeInput = document.getElementById('barcode-scan-input');
     const searchInput = barcodeInput;
+    const scannerFeedback = document.getElementById('scanner-feedback');
+    let scannerFeedbackTimer = null;
     const categoryFilterSelect = document.getElementById('category-filter-select');
     const cardsContainer = document.getElementById('product-cards-container');
     const cartRows = document.getElementById('cart-rows');
@@ -903,43 +925,78 @@
         });
     }
 
+    function showScannerFeedback(message, tone = 'info') {
+        if (!scannerFeedback) return;
+        clearTimeout(scannerFeedbackTimer);
+        scannerFeedback.textContent = message;
+        scannerFeedback.className = `scanner-feedback is-${tone}`;
+        scannerFeedback.hidden = false;
+        scannerFeedbackTimer = setTimeout(() => {
+            scannerFeedback.hidden = true;
+        }, 4500);
+    }
+
+    function clearScannerInput() {
+        barcodeInput.value = '';
+        searchQuery = '';
+        barcodeInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
     async function lookupBarcode(code) {
-        if (!code.trim()) return;
+        const trimmedCode = String(code ?? '').trim();
+        if (!trimmedCode) return;
         try {
             const salonServiceFilter = @json($mode === 'salon' ? '&salon_services=1' : '');
-            const res = await fetch(`{{ route('tenant.products.lookup') }}?barcode=${encodeURIComponent(code.trim())}&shop_id=${shopId}${salonServiceFilter}`);
+            const res = await fetch(`{{ route('tenant.products.lookup') }}?code=${encodeURIComponent(trimmedCode)}&shop_id=${shopId}${salonServiceFilter}`, {
+                headers: { 'Accept': 'application/json' },
+            });
+            if (!res.ok) {
+                throw new Error(`HTTP ${res.status}`);
+            }
             const data = await res.json();
-            const matchedBarcode = String(data.product?.barcode ?? '').trim() === code.trim();
-            const matchedSku = String(data.product?.sku ?? '').trim().toLowerCase() === code.trim().toLowerCase();
-            if (data.found && (matchedBarcode || matchedSku)) {
-                addToCart(data.product);
-                barcodeInput.value = '';
-                searchQuery = '';
-                barcodeInput.dispatchEvent(new Event('input', { bubbles: true }));
+            const matchedBarcode = String(data.product?.barcode ?? '').trim() === trimmedCode;
+            const matchedSku = String(data.product?.sku ?? '').trim().toLowerCase() === trimmedCode.toLowerCase();
+            if (data.found && data.product && (matchedBarcode || matchedSku)) {
+                const added = addToCart(data.product);
+                clearScannerInput();
                 fetchCatalog();
                 barcodeInput.focus();
+                if (added) {
+                    showScannerFeedback(`Added ${data.product.name} to order.`, 'success');
+                }
+                return;
+            }
+
+            clearScannerInput();
+            fetchCatalog();
+            barcodeInput.focus();
+            if (data.reason === 'out_of_stock') {
+                showScannerFeedback(`${data.product_name || trimmedCode} is out of stock at this shop.`, 'warning');
+            } else {
+                showScannerFeedback(`No product found for code "${trimmedCode}".`, 'error');
             }
         } catch (e) {
-            alert('Barcode lookup failed.');
+            barcodeInput.focus();
+            showScannerFeedback('Barcode lookup failed. Please check connection and try again.', 'error');
         }
     }
 
     function addToCart(product) {
         if (product.track_stock && Number(product.available_quantity || 0) <= 0) {
-            alert('This product is out of stock.');
+            showScannerFeedback(`${product.name} is out of stock.`, 'warning');
             fetchCatalog();
-            return;
+            return false;
         }
         const prescriptionId = product.requires_prescription ? prompt('Enter the active prescription ID for ' + product.name + ':') : null;
-        if (product.requires_prescription && !prescriptionId) return;
+        if (product.requires_prescription && !prescriptionId) return false;
         const pharmacistUserId = product.is_controlled_substance ? prompt('Enter the verifying pharmacist user ID:') : null;
-        if (product.is_controlled_substance && !pharmacistUserId) return;
+        if (product.is_controlled_substance && !pharmacistUserId) return false;
         resetCheckoutIdempotencyKey();
         const existing = cart.find(i => i.id === product.id);
         if (existing) {
             if (existing.track_stock && existing.qty + 1 > existing.available_quantity) {
-                alert(`Only ${existing.available_quantity} ${existing.unit_of_measure} available for ${existing.name}.`);
-                return;
+                showScannerFeedback(`Only ${existing.available_quantity} ${existing.unit_of_measure} available for ${existing.name}.`, 'warning');
+                return false;
             }
             existing.qty += 1;
         } else {
@@ -960,6 +1017,7 @@
             });
         }
         renderCart();
+        return true;
     }
     window.addToCart = addToCart;
 
@@ -1243,12 +1301,100 @@
         fetchCatalog();
     });
 
+    const SCAN_MAX_KEY_INTERVAL_MS = 65;
+    const SCAN_MIN_BURST_LENGTH = 3;
+    let directInputBurstCount = 0;
+    let directInputLastKeyAt = 0;
+    let globalScanBuffer = '';
+    let globalScanBurstStartAt = 0;
+    let globalScanLastKeyAt = 0;
+    let globalScanResetTimer = null;
+
+    function isPosModalOpen() {
+        if (document.body.classList.contains('motion-modal-open')) return true;
+        if (modal && getComputedStyle(modal).display !== 'none') return true;
+        return Boolean(document.querySelector('[role="dialog"][aria-modal="true"]')?.closest('.modal-overlay.motion-open'));
+    }
+
+    function isEditableElement(target) {
+        if (!(target instanceof HTMLElement)) return false;
+        return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable;
+    }
+
+    function resetGlobalScanBuffer() {
+        globalScanBuffer = '';
+        globalScanBurstStartAt = 0;
+        globalScanLastKeyAt = 0;
+        clearTimeout(globalScanResetTimer);
+    }
+
     barcodeInput.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const now = performance.now();
+        if (e.key.length === 1) {
+            directInputBurstCount = (directInputLastKeyAt > 0 && (now - directInputLastKeyAt) <= SCAN_MAX_KEY_INTERVAL_MS)
+                ? directInputBurstCount + 1
+                : 1;
+            directInputLastKeyAt = now;
+            return;
+        }
+
+        const isScannerTab = e.key === 'Tab'
+            && directInputBurstCount >= SCAN_MIN_BURST_LENGTH
+            && (now - directInputLastKeyAt) <= 80;
+        if (e.key === 'Enter' || isScannerTab) {
             e.preventDefault();
+            directInputBurstCount = 0;
+            directInputLastKeyAt = 0;
             if (barcodeInput.value.trim()) lookupBarcode(barcodeInput.value);
+        } else {
+            directInputBurstCount = 0;
         }
     });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.ctrlKey || e.metaKey || e.altKey || isPosModalOpen()) {
+            resetGlobalScanBuffer();
+            return;
+        }
+        const activeTarget = document.activeElement;
+        if (activeTarget === barcodeInput || isEditableElement(activeTarget)) {
+            resetGlobalScanBuffer();
+            return;
+        }
+
+        const now = performance.now();
+        if (e.key.length === 1) {
+            if (globalScanBuffer === '' || (now - globalScanLastKeyAt) > SCAN_MAX_KEY_INTERVAL_MS) {
+                globalScanBuffer = e.key;
+                globalScanBurstStartAt = now;
+            } else {
+                globalScanBuffer += e.key;
+            }
+            globalScanLastKeyAt = now;
+            clearTimeout(globalScanResetTimer);
+            globalScanResetTimer = setTimeout(resetGlobalScanBuffer, 150);
+            return;
+        }
+
+        if (e.key === 'Enter' || e.key === 'Tab') {
+            const trimmed = globalScanBuffer.trim();
+            const keyIntervals = Math.max(1, globalScanBuffer.length - 1);
+            const avgInterval = (globalScanLastKeyAt - globalScanBurstStartAt) / keyIntervals;
+            const looksLikeScanner = trimmed.length >= SCAN_MIN_BURST_LENGTH
+                && (now - globalScanLastKeyAt) <= 80
+                && avgInterval <= SCAN_MAX_KEY_INTERVAL_MS;
+            resetGlobalScanBuffer();
+            if (looksLikeScanner) {
+                e.preventDefault();
+                barcodeInput.focus();
+                lookupBarcode(trimmed);
+            }
+            return;
+        }
+
+        resetGlobalScanBuffer();
+    }, true);
 
     categoryFilterSelect.addEventListener('change', function () {
         activeCategoryId = this.value;

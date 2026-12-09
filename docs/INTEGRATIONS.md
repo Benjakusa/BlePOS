@@ -28,6 +28,6 @@ KRA eTIMS is the mandatory fiscalization system enforced by the Kenya Revenue Au
 ## 3. POS Peripherals & Hardware Integration
 
 - **ESC/POS Thermal Receipt Printers**: High-speed direct printing to 80mm and 58mm thermal printers via USB, Network (TCP/IP Port 9100), and Bluetooth.
-- **Barcode & QR Scanners**: Standard HID keyboard emulation scanners and serial 2D scanners.
+- **Barcode & QR Scanners**: Supported: USB or Bluetooth barcode scanners in **HID/keyboard-emulation mode**, with **Enter, Tab, or CR+LF suffix**, scanning **EAN/UPC barcodes** and internal **SKU codes**. Camera scanning, proprietary modes, and serial/COM-port scanners are not supported. If a scan does not register, confirm the scanner is in keyboard mode and the POS tab is focused (scans while a modal or another text input is active are intentionally ignored).
 - **Electronic Cash Drawers**: Standard 12V/24V pulse kick via the thermal printer RJ11/RJ12 drawer kick port.
 - **Customer Facing Displays (CFD)**: Dual-screen support rendering live cart totals and promotional media.

@@ -53,7 +53,7 @@ class BrowserAcceptanceSeeder extends Seeder
             'recovery_code_hashes' => null,
         ])->save();
 
-        foreach (['hotel.owner@blepos.co.ke', 'frontdesk@liftlab.test'] as $email) {
+        foreach (['hotel.owner@blepos.co.ke', 'frontdesk@liftlab.test', 'cashier@citybasket.test'] as $email) {
             $e2eUser = User::withoutGlobalScopes()->where('email', $email)->firstOrFail();
             $e2eUser->forceFill([
                 'totp_secret' => null,
