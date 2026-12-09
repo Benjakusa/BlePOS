@@ -136,12 +136,16 @@
 
                         <div id="renew-mpesa-box-{{ $s->id }}" style="display: none; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; background: transparent; box-shadow: var(--shadow-sm);">
                             <x-input type="tel" id="renew-phone-{{ $s->id }}" name="mpesa_phone" label="M-Pesa Phone Number" value="{{ $s->member?->phone }}" placeholder="07XXXXXXXX" />
-                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                                 <button type="button" class="btn btn-sm btn-primary" id="renew-stk-btn-{{ $s->id }}"
                                         onclick="sendRenewStkPush({{ $s->id }}, '{{ route('tenant.gym.subscriptions.mpesa.stk-push', $s) }}')">
                                     Send STK Push
                                 </button>
-                                <span id="renew-stk-status-{{ $s->id }}" style="font-size: 12px; color: var(--clr-muted);"></span>
+                                <button type="button" class="btn btn-sm btn-secondary" id="renew-fetch-btn-{{ $s->id }}"
+                                        onclick="fetchRenewStkStatus({{ $s->id }})">
+                                    Fetch Status
+                                </button>
+                                <span id="renew-stk-status-{{ $s->id }}" style="font-size: 12px; color: var(--clr-muted); flex: 1 1 100%;"></span>
                             </div>
                         </div>
 
@@ -165,11 +169,13 @@
 
 <script>
 const renewPollTimers = {};
+const renewActiveTxIds = {};
 const renewStatusTemplate = @json(route('tenant.gym.subscriptions.mpesa.status', ['transaction' => '__TX__']));
 const renewCsrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || @json(csrf_token());
+@php $gymRenewTenantId = $tenant?->id ?? \App\Services\TenantContext::getTenantId() ?? auth()->user()?->tenant_id; @endphp
 
 function renewStkKeyStorage(subId) {
-    return `blepos:gym-renew-stk:{{ $tenant->id }}:${subId}`;
+    return `blepos:gym-renew-stk:{{ $gymRenewTenantId }}:${subId}`;
 }
 
 function renewStkIdempotencyKey(subId) {
@@ -289,22 +295,73 @@ async function sendRenewStkPush(subId, url) {
         if (!data.transaction_id || !['initiated', 'unknown', 'confirmed'].includes(data.status)) {
             if (data.status === 'failed' || (res.status === 422 && !data.transaction_id)) sessionStorage.removeItem(renewStkKeyStorage(subId));
             statusEl.textContent = data.customer_message || data.message || 'STK Push failed.';
-            statusEl.style.color = 'var(--industry-primary)';
+            statusEl.style.color = '#991b1b';
+            btn.textContent = 'Resend STK Prompt';
             btn.disabled = false;
             return;
         }
 
+        renewActiveTxIds[subId] = data.transaction_id;
         statusEl.textContent = data.customer_message || 'STK Push sent. Waiting for PIN confirmation...';
         statusEl.style.color = 'var(--industry-secondary)';
         pollRenewStkStatus(subId, data.transaction_id);
     } catch (e) {
         statusEl.textContent = 'Network error sending STK Push.';
-        statusEl.style.color = 'var(--industry-primary)';
+        statusEl.style.color = '#991b1b';
         btn.disabled = false;
     }
 }
 
+async function fetchRenewStkStatus(subId) {
+    const txId = renewActiveTxIds[subId];
+    const statusEl = document.getElementById('renew-stk-status-' + subId);
+    const btn = document.getElementById('renew-stk-btn-' + subId);
+    const fetchBtn = document.getElementById('renew-fetch-btn-' + subId);
+    const txInput = document.getElementById('renew-mpesa-tx-' + subId);
+    const refInput = document.getElementById('renew-ref-' + subId);
+    const form = document.getElementById('renew-form-' + subId);
+    if (!txId) {
+        statusEl.textContent = 'Send an STK Push first, or enter an M-Pesa receipt in the Reference field below.';
+        statusEl.style.color = '#92400e';
+        return;
+    }
+    if (fetchBtn) fetchBtn.disabled = true;
+    statusEl.textContent = 'Checking M-Pesa status with Safaricom...';
+    statusEl.style.color = 'var(--clr-muted)';
+    try {
+        const res = await fetch(renewStatusTemplate.replace('__TX__', txId) + '?fetch=1', { headers: { 'Accept': 'application/json' } });
+        const data = await res.json();
+        if (data.transaction_status === 'confirmed') {
+            if (renewPollTimers[subId]) clearInterval(renewPollTimers[subId]);
+            sessionStorage.removeItem(renewStkKeyStorage(subId));
+            txInput.value = txId;
+            if (data.provider_receipt && refInput && !refInput.value) refInput.value = data.provider_receipt;
+            statusEl.textContent = 'Payment confirmed' + (data.provider_receipt ? ' (M-Pesa Ref: ' + data.provider_receipt + ')' : '') + '! Completing renewal...';
+            statusEl.style.color = '#166534';
+            form.submit();
+            return;
+        }
+        if (data.transaction_status === 'failed') {
+            if (renewPollTimers[subId]) clearInterval(renewPollTimers[subId]);
+            sessionStorage.removeItem(renewStkKeyStorage(subId));
+            statusEl.textContent = data.message || ('M-Pesa payment failed' + (data.result_description ? ': ' + data.result_description : '') + '. Click Resend STK Prompt.');
+            statusEl.style.color = '#991b1b';
+            btn.textContent = 'Resend STK Prompt';
+            btn.disabled = false;
+            return;
+        }
+        statusEl.textContent = data.message || 'Still waiting for M-Pesa confirmation.';
+        statusEl.style.color = '#92400e';
+    } catch (e) {
+        statusEl.textContent = 'Could not check M-Pesa status right now.';
+        statusEl.style.color = '#991b1b';
+    } finally {
+        if (fetchBtn) fetchBtn.disabled = false;
+    }
+}
+
 function pollRenewStkStatus(subId, txId) {
+    renewActiveTxIds[subId] = txId;
     if (renewPollTimers[subId]) {
         clearInterval(renewPollTimers[subId]);
     }
@@ -320,9 +377,8 @@ function pollRenewStkStatus(subId, txId) {
         attempts++;
         if (attempts > 40) {
             clearInterval(renewPollTimers[subId]);
-            statusEl.textContent = 'Timed out waiting for M-Pesa confirmation. You can enter the receipt manually or retry.';
-            statusEl.style.color = 'var(--industry-highlight)';
-            btn.disabled = false;
+            statusEl.textContent = 'Timed out waiting for M-Pesa confirmation. Click Fetch Status before retrying.';
+            statusEl.style.color = '#92400e';
             return;
         }
         try {
@@ -336,15 +392,22 @@ function pollRenewStkStatus(subId, txId) {
                 if (data.provider_receipt && refInput && !refInput.value) {
                     refInput.value = data.provider_receipt;
                 }
-                statusEl.textContent = 'Payment confirmed! Completing renewal...';
-                statusEl.style.color = 'var(--industry-supporting)';
+                statusEl.textContent = 'Payment confirmed' + (data.provider_receipt ? ' (M-Pesa Ref: ' + data.provider_receipt + ')' : '') + '! Completing renewal...';
+                statusEl.style.color = '#166534';
                 form.submit();
             } else if (data.transaction_status === 'failed' || data.transaction_status === 'timed_out') {
                 clearInterval(renewPollTimers[subId]);
-                if (data.transaction_status === 'failed') sessionStorage.removeItem(renewStkKeyStorage(subId));
-                statusEl.textContent = 'M-Pesa payment was cancelled or failed. Try again.';
-                statusEl.style.color = 'var(--industry-primary)';
-                btn.disabled = false;
+                const detail = data.result_description ? ' (' + data.result_description + ')' : '';
+                if (data.transaction_status === 'failed') {
+                    sessionStorage.removeItem(renewStkKeyStorage(subId));
+                    statusEl.textContent = 'M-Pesa payment failed' + detail + '. Click Resend STK Prompt to try again.';
+                    statusEl.style.color = '#991b1b';
+                    btn.textContent = 'Resend STK Prompt';
+                    btn.disabled = false;
+                } else {
+                    statusEl.textContent = 'M-Pesa confirmation timed out' + detail + '. Click Fetch Status to query Safaricom.';
+                    statusEl.style.color = '#92400e';
+                }
             }
         } catch (e) {
             // Keep polling on transient network errors

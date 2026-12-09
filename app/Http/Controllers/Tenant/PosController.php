@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tenant;
 
 use App\Enums\ConsumptionPolicy;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\MpesaCallbackController;
 use App\Models\CashierShift;
 use App\Models\Category;
 use App\Models\DiningTable;
@@ -22,6 +23,7 @@ use App\Models\GymPayment;
 use App\Models\GymPlan;
 use App\Models\GymSubscription;
 use App\Models\InventoryStock;
+use App\Models\MpesaCredential;
 use App\Models\MpesaTransaction;
 use App\Models\Parcel;
 use App\Models\ParcelEvent;
@@ -30,8 +32,10 @@ use App\Models\Product;
 use App\Models\Register;
 use App\Models\Sale;
 use App\Models\Shop;
+use App\Models\UnmatchedMpesaCallback;
 use App\Services\ModuleService;
 use App\Services\MpesaStkPushService;
+use App\Services\PlatformBillingService;
 use App\Services\RecipeService;
 use App\Services\SaleService;
 use App\Services\TenantContext;
@@ -43,6 +47,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -1172,27 +1177,282 @@ class PosController extends Controller
         abort_if($tenant === null, 403);
         abort_unless((int) $transaction->tenant_id === (int) $tenant->id, 404);
 
-        if ($transaction->sale_id === null && $transaction->operation_type !== null) {
-            abort_unless($transaction->shop_id && $request->user()->canAccessShop((int) $transaction->shop_id), 403);
+        return response()->json($this->serializeMpesaStatus($transaction, $request->user()));
+    }
 
-            return response()->json([
+    /**
+     * Actively fetch/query Safaricom STK status or match an arriving callback / manual receipt code.
+     */
+    public function fetchMpesaPayment(
+        Request $request,
+        MpesaStkPushService $stkPush,
+        PlatformBillingService $billing
+    ): JsonResponse {
+        $tenant = TenantContext::getTenant();
+        abort_if($tenant === null, 403);
+        abort_unless($request->user()?->hasPermission('pos.sale.create'), 403);
+
+        $validated = $request->validate([
+            'transaction_id' => ['nullable', 'integer'],
+            'sale_id' => ['nullable', 'integer'],
+            'operation' => ['nullable', 'string', 'max:64'],
+            'amount' => ['nullable', 'numeric', 'min:0'],
+            'reference' => ['nullable', 'string', 'max:64'],
+        ]);
+
+        $openShift = CashierShift::query()
+            ->where('user_id', $request->user()->id)
+            ->where('status', 'open')
+            ->latest()
+            ->first();
+        abort_if(! $openShift, 422, 'Cashier shift is not open.');
+        abort_unless($request->user()->canAccessShop((int) $openShift->shop_id), 403, 'You are not assigned to this shop.');
+
+        $transactionId = isset($validated['transaction_id']) ? (int) $validated['transaction_id'] : 0;
+        $reference = strtoupper(trim((string) ($validated['reference'] ?? '')));
+
+        abort_if($transactionId < 1 && $reference === '', 422, 'Send an STK Push first or enter a customer M-Pesa receipt reference to fetch.');
+
+        $transaction = null;
+        if ($transactionId > 0) {
+            $transaction = MpesaTransaction::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('shop_id', $openShift->shop_id)
+                ->findOrFail($transactionId);
+        } elseif ($reference !== '') {
+            $receiptHash = hash('sha256', $reference);
+            $matched = MpesaTransaction::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('shop_id', $openShift->shop_id)
+                ->where('receipt_hash', $receiptHash)
+                ->first();
+
+            if (! $matched) {
+                $this->replayPendingCallbacksForReceipt((int) $tenant->id, $reference, $billing);
+                $matched = MpesaTransaction::query()
+                    ->where('tenant_id', $tenant->id)
+                    ->where('shop_id', $openShift->shop_id)
+                    ->where('receipt_hash', $receiptHash)
+                    ->first();
+            }
+
+            if (! $matched) {
+                return response()->json([
+                    'success' => false,
+                    'found' => false,
+                    'transaction_status' => null,
+                    'retry_allowed' => true,
+                    'message' => "No verified M-Pesa payment found yet for receipt '{$reference}'. Wait for M-Pesa confirmation or resend the STK prompt.",
+                ]);
+            }
+
+            if ($matched->status === MpesaTransaction::STATUS_CONFIRMED) {
+                if (! empty($validated['operation'])) {
+                    if ($matched->operation_completed_at !== null) {
+                        return response()->json([
+                            'success' => false,
+                            'found' => true,
+                            'transaction_status' => $matched->status,
+                            'message' => "M-Pesa receipt '{$reference}' has already been applied to a completed order.",
+                        ], 409);
+                    }
+                    if ($matched->operation_type !== $validated['operation']) {
+                        return response()->json([
+                            'success' => false,
+                            'found' => true,
+                            'transaction_status' => $matched->status,
+                            'message' => "M-Pesa receipt '{$reference}' belongs to a different operation type.",
+                        ], 409);
+                    }
+                    if (isset($validated['amount']) && bccomp((string) $matched->amount, number_format(ceil((float) $validated['amount']), 2, '.', ''), 2) !== 0) {
+                        return response()->json([
+                            'success' => false,
+                            'found' => true,
+                            'transaction_status' => $matched->status,
+                            'message' => "M-Pesa receipt '{$reference}' amount (KES {$matched->amount}) does not match the checkout amount.",
+                        ], 409);
+                    }
+                } elseif (! empty($validated['sale_id']) && (int) $matched->sale_id !== (int) $validated['sale_id']) {
+                    return response()->json([
+                        'success' => false,
+                        'found' => true,
+                        'transaction_status' => $matched->status,
+                        'message' => "M-Pesa receipt '{$reference}' belongs to another sale.",
+                    ], 409);
+                }
+            }
+
+            $transaction = $matched;
+        }
+
+        // First replay any matching pending unmatched callbacks for this transaction before hitting Daraja Query
+        if ($transaction->checkout_request_id && in_array($transaction->status, [
+            MpesaTransaction::STATUS_PENDING,
+            MpesaTransaction::STATUS_UNKNOWN,
+            MpesaTransaction::STATUS_TIMED_OUT,
+            MpesaTransaction::STATUS_SUCCEEDED_PENDING_RECEIPT,
+        ], true)) {
+            $this->replayPendingCallbacksForTransaction($transaction, $billing);
+            $transaction->refresh();
+        }
+
+        $queryMessage = null;
+        if (in_array($transaction->status, [
+            MpesaTransaction::STATUS_PENDING,
+            MpesaTransaction::STATUS_UNKNOWN,
+            MpesaTransaction::STATUS_TIMED_OUT,
+        ], true)) {
+            $queryMessage = $stkPush->reconcileLiveStatus($transaction, $this->saleService);
+            $transaction->refresh();
+            if ($transaction->status === MpesaTransaction::STATUS_SUCCEEDED_PENDING_RECEIPT) {
+                $this->replayPendingCallbacksForTransaction($transaction, $billing);
+                $transaction->refresh();
+                if ($transaction->status === MpesaTransaction::STATUS_CONFIRMED) {
+                    $queryMessage = "Payment confirmed! M-Pesa Ref: {$transaction->provider_receipt}.";
+                }
+            }
+        }
+
+        $payload = $this->serializeMpesaStatus($transaction, $request->user());
+        $payload['success'] = $transaction->status === MpesaTransaction::STATUS_CONFIRMED;
+        $payload['found'] = true;
+        $payload['message'] = $queryMessage ?? match ($transaction->status) {
+            MpesaTransaction::STATUS_CONFIRMED => 'Payment confirmed'.($transaction->provider_receipt ? " (M-Pesa Ref: {$transaction->provider_receipt})" : '').'.',
+            MpesaTransaction::STATUS_FAILED => 'Payment failed'.($transaction->result_description ? ": {$transaction->result_description}" : '').'. Click Resend STK Prompt to try again.',
+            MpesaTransaction::STATUS_SUCCEEDED_PENDING_RECEIPT => 'Safaricom confirms payment succeeded; awaiting receipt callback. Do not resend.',
+            MpesaTransaction::STATUS_MANUAL_REVIEW => 'This payment is flagged for manual review. Do not resend.',
+            MpesaTransaction::STATUS_REFUND_REQUIRED => 'This payment arrived too late and is flagged for refund review.',
+            default => 'Still awaiting M-Pesa confirmation from the customer phone.',
+        };
+
+        return response()->json($payload);
+    }
+
+    /** @return array<string, mixed> */
+    private function serializeMpesaStatus(MpesaTransaction $transaction, mixed $user): array
+    {
+        if ($transaction->sale_id === null && $transaction->operation_type !== null) {
+            abort_unless($transaction->shop_id && $user->canAccessShop((int) $transaction->shop_id), 403);
+
+            return [
+                'transaction_id' => $transaction->id,
                 'transaction_status' => $transaction->status,
+                'provider_receipt' => $transaction->provider_receipt,
+                'result_description' => $transaction->result_description,
+                'retry_allowed' => $transaction->status === MpesaTransaction::STATUS_FAILED,
                 'sale_status' => null,
                 'receipt_url' => null,
                 'operation_type' => $transaction->operation_type,
-            ]);
+            ];
         }
 
         abort_unless($transaction->sale_id, 404);
         $sale = Sale::withoutGlobalScopes()->findOrFail($transaction->sale_id);
-        abort_unless((int) $sale->user_id === (int) $request->user()->id || $request->user()->hasPermission('pos.sales.view'), 403);
+        abort_unless((int) $sale->user_id === (int) $user->id || $user->hasPermission('pos.sales.view'), 403);
 
-        return response()->json([
+        return [
+            'transaction_id' => $transaction->id,
             'transaction_status' => $transaction->status,
+            'provider_receipt' => $transaction->provider_receipt,
             'sale_status' => $sale->status,
             'receipt_url' => $sale->status === 'completed' ? route('tenant.pos.receipt', $sale) : null,
             'retry_allowed' => $transaction->status === MpesaTransaction::STATUS_FAILED,
             'result_description' => $transaction->result_description,
+        ];
+    }
+
+    private function replayPendingCallbacksForTransaction(MpesaTransaction $transaction, PlatformBillingService $billing): void
+    {
+        $candidates = UnmatchedMpesaCallback::query()
+            ->where('mpesa_credential_id', $transaction->mpesa_credential_id)
+            ->where('processing_status', 'pending')
+            ->whereNotNull('payload_ciphertext')
+            ->orderByDesc('id')
+            ->limit(25)
+            ->get();
+
+        foreach ($candidates as $callback) {
+            try {
+                $rawPayload = Crypt::decryptString((string) $callback->payload_ciphertext);
+                $decoded = json_decode($rawPayload, true);
+                $stkCallback = $decoded['Body']['stkCallback'] ?? null;
+                if (! is_array($stkCallback)) {
+                    continue;
+                }
+                if ((string) ($stkCallback['CheckoutRequestID'] ?? '') !== (string) $transaction->checkout_request_id) {
+                    continue;
+                }
+
+                $this->replayCallbackRecord($callback, $rawPayload, $billing);
+                break;
+            } catch (\Throwable) {
+                continue;
+            }
+        }
+    }
+
+    private function replayPendingCallbacksForReceipt(int $tenantId, string $receipt, PlatformBillingService $billing): void
+    {
+        $credentialIds = MpesaCredential::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->pluck('id');
+        if ($credentialIds->isEmpty()) {
+            return;
+        }
+
+        $candidates = UnmatchedMpesaCallback::query()
+            ->whereIn('mpesa_credential_id', $credentialIds)
+            ->where('processing_status', 'pending')
+            ->whereNotNull('payload_ciphertext')
+            ->orderByDesc('id')
+            ->limit(25)
+            ->get();
+
+        foreach ($candidates as $callback) {
+            try {
+                $rawPayload = Crypt::decryptString((string) $callback->payload_ciphertext);
+                $decoded = json_decode($rawPayload, true);
+                $items = $decoded['Body']['stkCallback']['CallbackMetadata']['Item'] ?? [];
+                $cbReceipt = '';
+                foreach (is_array($items) ? $items : [] as $item) {
+                    if (($item['Name'] ?? null) === 'MpesaReceiptNumber') {
+                        $cbReceipt = strtoupper(trim((string) ($item['Value'] ?? '')));
+                    }
+                }
+                if ($cbReceipt !== $receipt) {
+                    continue;
+                }
+
+                $this->replayCallbackRecord($callback, $rawPayload, $billing);
+                break;
+            } catch (\Throwable) {
+                continue;
+            }
+        }
+    }
+
+    private function replayCallbackRecord(UnmatchedMpesaCallback $callback, string $rawPayload, PlatformBillingService $billing): void
+    {
+        $credential = MpesaCredential::withoutGlobalScopes()->find($callback->mpesa_credential_id);
+        if (! $credential) {
+            return;
+        }
+
+        $replayRequest = Request::create(
+            '/api/mpesa/callback/'.$credential->callback_token,
+            'POST',
+            [],
+            [],
+            [],
+            ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'],
+            $rawPayload,
+        );
+        $response = app(MpesaCallbackController::class)->handle($replayRequest, $credential->callback_token, $billing, $this->saleService, internalReplay: true);
+        $data = $response->getData(true);
+        $settled = $response->isSuccessful() && (string) ($data['ResultCode'] ?? '') === '0';
+        UnmatchedMpesaCallback::query()->whereKey($callback->id)->update([
+            'processing_status' => $settled ? 'processed' : 'pending',
+            'processed_at' => $settled ? now() : null,
         ]);
     }
 
@@ -1514,7 +1774,7 @@ class PosController extends Controller
     {
         $normalized = [];
         foreach ($payload as $key => $value) {
-            if (in_array((string) $key, ['_token', '_method', 'mpesa_transaction_id', 'stk_phone'], true)) {
+            if (in_array((string) $key, ['_token', '_method', 'mpesa_transaction_id', 'stk_phone', 'manual_mpesa_ref'], true)) {
                 continue;
             }
             $normalized[$key] = is_array($value)
@@ -1565,7 +1825,7 @@ class PosController extends Controller
                 && $transaction->operation_completed_at === null, 409, 'A confirmed, unused M-Pesa payment is required.');
 
             $expectedFingerprint = $this->paymentPayloadFingerprint(
-                $request->except(['_token', '_method', 'mpesa_transaction_id', 'stk_phone'])
+                $request->except(['_token', '_method', 'mpesa_transaction_id', 'stk_phone', 'manual_mpesa_ref'])
             );
             abort_unless(hash_equals((string) $transaction->operation_fingerprint, $expectedFingerprint), 409, 'The checkout details changed after the STK request. Start a new payment prompt.');
             abort_if(abs($amount - ceil($amount)) > 0.00001, 422, 'M-Pesa STK payments must be a whole number of shillings.');

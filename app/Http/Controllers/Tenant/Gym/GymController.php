@@ -15,6 +15,7 @@ use App\Models\MpesaTransaction;
 use App\Models\Shop;
 use App\Services\ModulePaymentService;
 use App\Services\MpesaStkPushService;
+use App\Services\SaleService;
 use App\Services\ShopContext;
 use App\Services\TenantContext;
 use Carbon\Carbon;
@@ -113,6 +114,7 @@ class GymController extends Controller
     public function subscriptions(): View
     {
         return view('tenant.gym.subscriptions', [
+            'tenant' => TenantContext::getTenant(),
             'subscriptions' => GymSubscription::with(['member', 'plan'])->paginate(20),
         ]);
     }
@@ -120,6 +122,7 @@ class GymController extends Controller
     public function createSubscription(): View
     {
         return view('tenant.gym.subscriptions-create', [
+            'tenant' => TenantContext::getTenant(),
             'members' => GymMember::all(),
             'plans' => GymPlan::where('is_active', true)->get(),
         ]);
@@ -564,16 +567,32 @@ class GymController extends Controller
         ]);
     }
 
-    public function renewalMpesaStkStatus(MpesaTransaction $transaction): JsonResponse
-    {
+    public function renewalMpesaStkStatus(
+        Request $r,
+        MpesaTransaction $transaction,
+        MpesaStkPushService $stkPush,
+        SaleService $sales,
+    ): JsonResponse {
         $tenant = TenantContext::getTenant();
         abort_if($tenant === null, 403);
         abort_unless((int) $transaction->tenant_id === (int) $tenant->id, 404);
         abort_unless(in_array($transaction->operation_type, ['gym_subscription_renew', 'gym_subscription_create'], true), 404);
 
+        $message = null;
+        if ($r->boolean('fetch') && in_array($transaction->status, [
+            MpesaTransaction::STATUS_PENDING,
+            MpesaTransaction::STATUS_UNKNOWN,
+            MpesaTransaction::STATUS_TIMED_OUT,
+        ], true)) {
+            $message = $stkPush->reconcileLiveStatus($transaction, $sales);
+            $transaction->refresh();
+        }
+
         return response()->json([
             'transaction_status' => $transaction->status,
             'provider_receipt' => $transaction->provider_receipt,
+            'result_description' => $transaction->result_description,
+            'message' => $message,
         ]);
     }
 

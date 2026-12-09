@@ -583,6 +583,7 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.pas
     Route::post('/pos/mpesa/stk-push', [PosController::class, 'initiateMpesaStkPush'])->middleware(['tenant.permission:pos.sale.create', 'throttle:mpesa-stk'])->name('pos.mpesa.stk-push');
     Route::post('/pos/mpesa/module-stk-push', [PosController::class, 'initiateModuleMpesaStkPush'])->middleware(['tenant.permission:pos.sale.create', 'throttle:mpesa-stk'])->name('pos.mpesa.module-stk-push');
     Route::get('/pos/mpesa/transactions/{transaction}/status', [PosController::class, 'mpesaStkStatus'])->middleware('tenant.permission:pos.sale.create')->name('pos.mpesa.status');
+    Route::post('/pos/mpesa/fetch', [PosController::class, 'fetchMpesaPayment'])->middleware(['tenant.permission:pos.sale.create', 'throttle:30,1'])->name('pos.mpesa.fetch');
     Route::get('/pos/receipt/{sale}', [PosController::class, 'receipt'])->middleware('tenant.permission:pos.sales.view')->name('pos.receipt');
     Route::get('/pos/sales', [PosController::class, 'sales'])->middleware('tenant.permission:pos.sales.view')->name('pos.sales');
     Route::post('/pos/sales/{sale}/void', [PosController::class, 'voidSale'])->middleware(['tenant.permission:pos.sale.void', 'tenant.step-up'])->name('pos.void');

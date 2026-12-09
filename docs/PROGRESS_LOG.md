@@ -1857,3 +1857,13 @@
 - Verification: `php artisan test --compact` — 504 tests, 502 passed, 2 skipped, 4,512 assertions; `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors); `npm run build` passed; `npm run test:e2e` passed (11/11 Playwright tests on isolated SQLite).
 - Status: Complete and pushed to `codex/mpesa-integration-hardening`.
 ---
+
+## L-0160 | 2026-12-09 10:57 UTC | 2026-12-09 13:57 EAT | agent: Antigravity | tier/phase: Unified POS/Gym/Printing M-Pesa status/resend/fetch UX & Gym subscriptions view fix
+- Activity type: IMPLEMENTATION + FIX + TEST + DOCUMENTATION
+- Added live `Fetch Status` endpoint (`POST /tenant/pos/mpesa/fetch`, `PosController::fetchMpesaPayment`) and shared `MpesaStkPushService::reconcileLiveStatus()` Daraja STK Query + `UnmatchedMpesaCallback` replay across Standard POS (`retail`, `salon`, `restaurant`, `hotel`, `pharmacy`, `agrovet`, etc.), Module POS (`gym`, `parcels`, `fleet`, `garage`), Gym Subscriptions (`?fetch=1`), and Printing Work Orders (`?fetch=1`), including manual M-Pesa receipt lookup in POS.
+- Updated POS checkout, Gym subscriptions, and Printing work order UIs to surface green M-Pesa receipt confirmation, exact Safaricom `result_description` errors on failures/timeouts, automatic `Resend STK Prompt` relabeling/reset on failure, and clickable `Fetch Status` controls.
+- Fixed `Undefined variable $tenant` crash on `/tenant/gym/subscriptions` and `/tenant/gym/subscriptions/create` by passing `tenant` from `GymController` and adding fallback guards in both views.
+- Added regressions in `PosMpesaSettlementTest`, `GymModuleTest`, and `tests/e2e/mobile-tablet-responsive.spec.js`.
+- Verification: `php artisan test --compact` — 506 tests, 504 passed, 2 skipped, 4,545 assertions; `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors); `npm run test:e2e` passed (11/11 Playwright tests on isolated SQLite).
+- Status: Complete and pushed to `codex/mpesa-integration-hardening`.
+---

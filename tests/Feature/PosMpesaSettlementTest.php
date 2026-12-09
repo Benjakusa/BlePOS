@@ -30,6 +30,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -996,6 +997,71 @@ class PosMpesaSettlementTest extends TestCase
             ->assertJsonPath('status', 'initiated');
 
         $this->assertSame('CustomerPayBillOnline', $capturedTransactionType);
+    }
+
+    public function test_pos_operator_can_fetch_daraja_failure_status_to_resend_or_fetch_confirmed_manual_callback(): void
+    {
+        $transaction = $this->startStkSale('0.00', 'pos-fetch-test-001');
+
+        Http::fake([
+            'https://sandbox.safaricom.co.ke/oauth/v1/generate*' => Http::response(['access_token' => 'tok-fetch', 'expires_in' => '3599'], 200),
+            'https://sandbox.safaricom.co.ke/mpesa/stkpushquery/v1/query' => Http::response([
+                'ResponseCode' => '0',
+                'ResponseDescription' => 'The service request has been accepted successsfully',
+                'MerchantRequestID' => $transaction->merchant_request_id,
+                'CheckoutRequestID' => $transaction->checkout_request_id,
+                'ResultCode' => '1032',
+                'ResultDesc' => 'Request cancelled by user',
+            ], 200),
+        ]);
+
+        // 1. Fetching an active transaction that Daraja reports failed updates status cleanly so operator sees reason and can resend
+        $this->actingAs($this->cashier, 'web')
+            ->postJson(route('tenant.pos.mpesa.fetch'), [
+                'transaction_id' => $transaction->id,
+                'sale_id' => $transaction->sale_id,
+            ])
+            ->assertOk()
+            ->assertJsonPath('transaction_status', MpesaTransaction::STATUS_FAILED)
+            ->assertJsonPath('retry_allowed', true)
+            ->assertJsonPath('result_description', 'Request cancelled by user');
+
+        // 2. Resending against the same sale settles via callback; manual receipt fetch also verifies unmatched or confirmed receipts safely
+        $secondTx = $this->startStkSale('0.00', 'pos-fetch-test-002', 10.0, $transaction->sale_id);
+
+        // Unverified manual receipt reference must never confirm
+        $this->actingAs($this->cashier, 'web')
+            ->postJson(route('tenant.pos.mpesa.fetch'), [
+                'sale_id' => $secondTx->sale_id,
+                'reference' => 'FAKE12345',
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('found', false);
+
+        // Once verified callback arrives (even if stored as unmatched first), Fetch by receipt settles/returns confirmed
+        $rawPayload = json_encode($this->callbackPayload(500, $secondTx), JSON_THROW_ON_ERROR);
+        UnmatchedMpesaCallback::query()->create([
+            'mpesa_credential_id' => $this->credential->id,
+            'callback_hash' => hash('sha256', $rawPayload),
+            'reason' => 'transient_retry_test',
+            'result_code' => '0',
+            'payload_ciphertext' => Crypt::encryptString($rawPayload),
+            'processing_status' => 'pending',
+            'received_at' => now(),
+        ]);
+        $receiptCode = 'QWE'.str_pad((string) $secondTx->id, 8, '0', STR_PAD_LEFT);
+
+        $this->actingAs($this->cashier, 'web')
+            ->postJson(route('tenant.pos.mpesa.fetch'), [
+                'sale_id' => $secondTx->sale_id,
+                'reference' => $receiptCode,
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('transaction_status', MpesaTransaction::STATUS_CONFIRMED)
+            ->assertJsonPath('provider_receipt', $receiptCode)
+            ->assertJsonPath('sale_status', 'completed');
     }
 
     private function startStkSale(string $cashAmount = '0.00', string $idempotencyKey = 'pos-stk-test-001', float $expectedOnHand = 10.0, ?int $saleId = null): MpesaTransaction

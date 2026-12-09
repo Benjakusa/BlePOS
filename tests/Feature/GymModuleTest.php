@@ -584,4 +584,77 @@ class GymModuleTest extends TestCase
         $this->assertDatabaseHas('gym_payments', ['tenant_id' => $tenant->id, 'method' => 'cash', 'amount' => '200.00']);
         $this->assertDatabaseHas('gym_payments', ['tenant_id' => $tenant->id, 'method' => 'mpesa', 'amount' => '300.00', 'reference' => 'SPLITGYM01']);
     }
+
+    public function test_gym_subscriptions_pages_render_and_support_fetch_status(): void
+    {
+        [$tenant, $shop] = $this->makeTenantAndShop('Gym Render');
+        $tenant->update(['industry' => 'gym-fitness', 'status' => 'active']);
+        $user = $this->makeGymManagerUser($tenant, $shop);
+
+        $plan = GymPlan::create([
+            'name' => 'Monthly',
+            'billing_cycle' => 'monthly',
+            'price' => 3000,
+            'session_credits' => 10,
+            'is_active' => true,
+        ]);
+        $member = GymMember::create(['name' => 'View Member', 'phone' => '0722000111']);
+        GymSubscription::create([
+            'member_id' => $member->id,
+            'plan_id' => $plan->id,
+            'status' => 'active',
+            'start_date' => today(),
+            'end_date' => today()->addMonth(),
+            'session_credits_remaining' => 10,
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['tenant_id' => $tenant->id, 'active_shop_id' => $shop->id])
+            ->get(route('tenant.gym.subscriptions'))
+            ->assertOk()
+            ->assertSee('Fetch Status');
+
+        $this->actingAs($user)
+            ->withSession(['tenant_id' => $tenant->id, 'active_shop_id' => $shop->id])
+            ->get(route('tenant.gym.subscriptions.create'))
+            ->assertOk()
+            ->assertSee('Fetch Status');
+
+        $cred = MpesaCredential::create([
+            'owner_type' => 'tenant',
+            'owner_id' => $tenant->id,
+            'tenant_id' => $tenant->id,
+            'environment' => 'sandbox',
+            'shortcode' => '174379',
+            'consumer_key' => 'enc_k',
+            'consumer_secret' => 'enc_s',
+            'passkey' => 'enc_p',
+            'callback_token_hash' => hash('sha256', 'tok-gym-fetch'),
+            'callback_url' => 'https://example.test/cb',
+            'is_active' => true,
+            'is_default' => true,
+        ]);
+        $tx = MpesaTransaction::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'mpesa_credential_id' => $cred->id,
+            'operation_type' => 'gym_subscription_create',
+            'operation_fingerprint' => hash('sha256', 'gym-create-fetch'),
+            'account_reference' => 'GYMSUB-'.$member->id,
+            'phone_hash' => hash('sha256', '254722000111'),
+            'amount' => '3000.00',
+            'status' => 'confirmed',
+            'provider_receipt' => 'GYMFETCH01',
+            'confirmed_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['tenant_id' => $tenant->id, 'active_shop_id' => $shop->id])
+            ->getJson(route('tenant.gym.subscriptions.mpesa.status', $tx).'?fetch=1')
+            ->assertOk()
+            ->assertJson([
+                'transaction_status' => 'confirmed',
+                'provider_receipt' => 'GYMFETCH01',
+            ]);
+    }
 }

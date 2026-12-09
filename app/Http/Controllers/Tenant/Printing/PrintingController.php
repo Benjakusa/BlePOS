@@ -15,12 +15,14 @@ use App\Models\PrintJob;
 use App\Models\PrintJobItem;
 use App\Models\PrintPricingRule;
 use App\Models\Product;
+use App\Services\MpesaStkPushService;
 use App\Services\Printing\Exceptions\PricingRuleNotFoundException;
 use App\Services\Printing\Exceptions\PrintJobTransitionException;
 use App\Services\Printing\PrintJobPaymentService;
 use App\Services\Printing\PrintJobService;
 use App\Services\Printing\PrintPricingService;
 use App\Services\Printing\PrintReportingService;
+use App\Services\SaleService;
 use App\Services\ShopContext;
 use App\Services\TenantContext;
 use Carbon\Carbon;
@@ -437,16 +439,32 @@ class PrintingController extends Controller
         }
     }
 
-    public function jobMpesaStkStatus(MpesaTransaction $transaction): JsonResponse
-    {
+    public function jobMpesaStkStatus(
+        Request $r,
+        MpesaTransaction $transaction,
+        MpesaStkPushService $stkPush,
+        SaleService $sales,
+    ): JsonResponse {
         $tenant = TenantContext::getTenant();
         abort_if($tenant === null, 403);
         abort_unless((int) $transaction->tenant_id === (int) $tenant->id, 404);
         abort_unless(is_string($transaction->operation_type) && str_starts_with($transaction->operation_type, 'print_job_'), 404);
 
+        $message = null;
+        if ($r->boolean('fetch') && in_array($transaction->status, [
+            MpesaTransaction::STATUS_PENDING,
+            MpesaTransaction::STATUS_UNKNOWN,
+            MpesaTransaction::STATUS_TIMED_OUT,
+        ], true)) {
+            $message = $stkPush->reconcileLiveStatus($transaction, $sales);
+            $transaction->refresh();
+        }
+
         return response()->json([
             'transaction_status' => $transaction->status,
             'provider_receipt' => $transaction->provider_receipt,
+            'result_description' => $transaction->result_description,
+            'message' => $message,
         ]);
     }
 

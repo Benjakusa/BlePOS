@@ -180,7 +180,7 @@ test.describe.serial('Mobile and tablet responsive layout', () => {
 
             await assertNoHorizontalOverflow(page, `${vp.name} pos-payment-modal`);
             await assertNoOverlap(
-                [page.locator('#mpesa-phone'), page.locator('#send-stk-btn')],
+                [page.locator('#mpesa-phone'), page.locator('#send-stk-btn'), page.locator('#fetch-stk-btn')],
                 `${vp.name} mpesa-stk-row`
             );
             await assertNoOverlap(
@@ -224,6 +224,7 @@ test.describe.serial('Mobile and tablet responsive layout', () => {
         await dayPassForm.locator('[name="cash_amount"]').fill('200');
         await expect(dayPassForm.locator('[data-split-summary]')).toContainText('Cash: KES 200.00 · M-Pesa prompt: KES 300.00');
         await expect(dayPassForm.getByRole('button', { name: 'Send STK Push' })).toBeVisible();
+        await expect(dayPassForm.getByRole('button', { name: 'Fetch Status' })).toBeVisible();
         await expect(dayPassForm.locator('button[type="submit"]')).toBeDisabled();
 
         // Also check tablet width (768x1024) has zero overflow or overlap between front desk card and check-ins panel

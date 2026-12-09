@@ -365,6 +365,69 @@ class MpesaStkPushService
         return $response->json() ?? [];
     }
 
+    /**
+     * Perform a single on-demand Daraja STK Query and update transient/failure states safely.
+     */
+    public function reconcileLiveStatus(MpesaTransaction $transaction, SaleService $sales): string
+    {
+        if (! $transaction->checkout_request_id) {
+            return 'Safaricom did not return a CheckoutRequestID for this attempt; manual reconciliation is required.';
+        }
+
+        try {
+            $result = $this->queryTransaction($transaction);
+            $resultCode = $result['ResultCode'] ?? null;
+            $checkoutId = $result['CheckoutRequestID'] ?? null;
+            $merchantId = $result['MerchantRequestID'] ?? null;
+            $desc = isset($result['ResultDesc']) && is_scalar($result['ResultDesc'])
+                ? substr((string) $result['ResultDesc'], 0, 500)
+                : null;
+            $descLower = strtolower((string) $desc);
+
+            if (! is_scalar($resultCode) || ! is_numeric($resultCode)
+                || (string) $checkoutId !== (string) $transaction->checkout_request_id
+                || (string) $merchantId !== (string) $transaction->merchant_request_id) {
+                return 'Daraja status query returned an incomplete response. Try fetching again shortly.';
+            }
+
+            if ((string) $resultCode === '4999'
+                || str_contains($descLower, 'still under processing')
+                || str_contains($descLower, 'still being processed')) {
+                return 'Customer STK prompt is still awaiting PIN entry on their phone.';
+            }
+
+            if ((string) $resultCode !== '0') {
+                $sales->markMpesaAttemptFailed($transaction->id, (string) $resultCode, $desc);
+
+                return $desc
+                    ? "Payment failed ({$desc}). You can resend the STK prompt."
+                    : 'Payment failed or was cancelled by the customer. You can resend the STK prompt.';
+            }
+
+            DB::transaction(function () use ($transaction, $resultCode, $desc): void {
+                $locked = MpesaTransaction::withoutGlobalScopes()
+                    ->where('tenant_id', $transaction->tenant_id)
+                    ->lockForUpdate()
+                    ->findOrFail($transaction->id);
+                if (in_array($locked->status, [
+                    MpesaTransaction::STATUS_PENDING,
+                    MpesaTransaction::STATUS_UNKNOWN,
+                    MpesaTransaction::STATUS_TIMED_OUT,
+                ], true)) {
+                    $locked->forceFill([
+                        'status' => MpesaTransaction::STATUS_SUCCEEDED_PENDING_RECEIPT,
+                        'result_code' => (string) $resultCode,
+                        'result_description' => $desc ?? 'Daraja STK Query reported payment success; awaiting receipt callback.',
+                    ])->save();
+                }
+            });
+
+            return 'Safaricom confirms payment succeeded; awaiting the receipt callback before completing checkout.';
+        } catch (\Throwable) {
+            return 'Could not reach Safaricom STK Query right now. Wait a moment and click Fetch Status again.';
+        }
+    }
+
     private function markUnknownAfterAmbiguousRequest(MpesaTransaction $transaction, array $cred, \Throwable $exception): array
     {
         $transaction->forceFill([

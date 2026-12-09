@@ -62,11 +62,14 @@
             <div style="flex: 1 1 240px;">
                 <x-input type="tel" id="create-mpesa-phone" name="mpesa_phone" label="M-Pesa Phone Number" value="{{ old('mpesa_phone') }}" placeholder="07XXXXXXXX" />
             </div>
-            <div style="flex: 1 1 240px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div style="flex: 1 1 260px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                 <button type="button" class="btn btn-sm btn-primary" id="create-stk-btn" onclick="sendCreateStkPush()">
                     Send STK Push
                 </button>
-                <span id="create-stk-status" style="font-size: 12px; color: var(--clr-muted);"></span>
+                <button type="button" class="btn btn-sm btn-secondary" id="create-fetch-btn" onclick="fetchCreateStkStatus()">
+                    Fetch Status
+                </button>
+                <span id="create-stk-status" style="font-size: 12px; color: var(--clr-muted); flex: 1 1 100%;"></span>
             </div>
         </div>
 
@@ -83,10 +86,12 @@
 
 <script>
 let createPollTimer = null;
+let createActiveTxId = null;
 const createStkUrl = @json(route('tenant.gym.subscriptions.create.mpesa.stk-push'));
 const createStatusTemplate = @json(route('tenant.gym.subscriptions.mpesa.status', ['transaction' => '__TX__']));
 const createCsrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || @json(csrf_token());
-const createStkKeyStorage = `blepos:gym-create-stk:{{ $tenant->id }}`;
+@php $gymCreateTenantId = $tenant?->id ?? \App\Services\TenantContext::getTenantId() ?? auth()->user()?->tenant_id; @endphp
+const createStkKeyStorage = `blepos:gym-create-stk:{{ $gymCreateTenantId }}`;
 
 function createStkIdempotencyKey() {
     let key = sessionStorage.getItem(createStkKeyStorage);
@@ -214,22 +219,72 @@ async function sendCreateStkPush() {
         if (!data.transaction_id || !['initiated', 'unknown', 'confirmed'].includes(data.status)) {
             if (data.status === 'failed' || (res.status === 422 && !data.transaction_id)) clearCreateStkIdempotencyKey();
             statusEl.textContent = data.customer_message || data.message || 'STK Push failed.';
-            statusEl.style.color = 'var(--industry-primary)';
+            statusEl.style.color = '#991b1b';
+            btn.textContent = 'Resend STK Prompt';
             btn.disabled = false;
             return;
         }
 
+        createActiveTxId = data.transaction_id;
         statusEl.textContent = data.customer_message || 'STK Push sent. Waiting for PIN confirmation...';
         statusEl.style.color = 'var(--industry-secondary)';
         pollCreateStkStatus(data.transaction_id);
     } catch (e) {
         statusEl.textContent = 'Network error sending STK Push.';
-        statusEl.style.color = 'var(--industry-primary)';
+        statusEl.style.color = '#991b1b';
         btn.disabled = false;
     }
 }
 
+async function fetchCreateStkStatus() {
+    const statusEl = document.getElementById('create-stk-status');
+    const btn = document.getElementById('create-stk-btn');
+    const fetchBtn = document.getElementById('create-fetch-btn');
+    const txInput = document.getElementById('create-mpesa-tx');
+    const refInput = document.getElementById('create-ref');
+    const form = document.getElementById('create-sub-form');
+    if (!createActiveTxId) {
+        statusEl.textContent = 'Send an STK Push first, or enter an M-Pesa receipt in the Reference field below.';
+        statusEl.style.color = '#92400e';
+        return;
+    }
+    if (fetchBtn) fetchBtn.disabled = true;
+    statusEl.textContent = 'Checking M-Pesa status with Safaricom...';
+    statusEl.style.color = 'var(--clr-muted)';
+    try {
+        const res = await fetch(createStatusTemplate.replace('__TX__', createActiveTxId) + '?fetch=1', { headers: { 'Accept': 'application/json' } });
+        const data = await res.json();
+        if (data.transaction_status === 'confirmed') {
+            if (createPollTimer) clearInterval(createPollTimer);
+            clearCreateStkIdempotencyKey();
+            txInput.value = createActiveTxId;
+            if (data.provider_receipt && refInput && !refInput.value) refInput.value = data.provider_receipt;
+            statusEl.textContent = 'Payment confirmed' + (data.provider_receipt ? ' (M-Pesa Ref: ' + data.provider_receipt + ')' : '') + '! Creating subscription...';
+            statusEl.style.color = '#166534';
+            form.submit();
+            return;
+        }
+        if (data.transaction_status === 'failed') {
+            if (createPollTimer) clearInterval(createPollTimer);
+            clearCreateStkIdempotencyKey();
+            statusEl.textContent = data.message || ('M-Pesa payment failed' + (data.result_description ? ': ' + data.result_description : '') + '. Click Resend STK Prompt.');
+            statusEl.style.color = '#991b1b';
+            btn.textContent = 'Resend STK Prompt';
+            btn.disabled = false;
+            return;
+        }
+        statusEl.textContent = data.message || 'Still waiting for M-Pesa confirmation.';
+        statusEl.style.color = '#92400e';
+    } catch (e) {
+        statusEl.textContent = 'Could not check M-Pesa status right now.';
+        statusEl.style.color = '#991b1b';
+    } finally {
+        if (fetchBtn) fetchBtn.disabled = false;
+    }
+}
+
 function pollCreateStkStatus(txId) {
+    createActiveTxId = txId;
     if (createPollTimer) clearInterval(createPollTimer);
     const statusUrl = createStatusTemplate.replace('__TX__', txId);
     const statusEl = document.getElementById('create-stk-status');
@@ -243,9 +298,8 @@ function pollCreateStkStatus(txId) {
         attempts++;
         if (attempts > 40) {
             clearInterval(createPollTimer);
-            statusEl.textContent = 'Timed out waiting for M-Pesa confirmation. Enter receipt manually or retry.';
-            statusEl.style.color = 'var(--industry-highlight)';
-            btn.disabled = false;
+            statusEl.textContent = 'Timed out waiting for M-Pesa confirmation. Click Fetch Status before retrying.';
+            statusEl.style.color = '#92400e';
             return;
         }
         try {
@@ -259,15 +313,22 @@ function pollCreateStkStatus(txId) {
                 if (data.provider_receipt && refInput && !refInput.value) {
                     refInput.value = data.provider_receipt;
                 }
-                statusEl.textContent = 'Payment confirmed! Creating subscription...';
-                statusEl.style.color = 'var(--industry-supporting)';
+                statusEl.textContent = 'Payment confirmed' + (data.provider_receipt ? ' (M-Pesa Ref: ' + data.provider_receipt + ')' : '') + '! Creating subscription...';
+                statusEl.style.color = '#166534';
                 form.submit();
             } else if (data.transaction_status === 'failed' || data.transaction_status === 'timed_out') {
                 clearInterval(createPollTimer);
-                if (data.transaction_status === 'failed') clearCreateStkIdempotencyKey();
-                statusEl.textContent = 'M-Pesa payment was cancelled or failed. Try again.';
-                statusEl.style.color = 'var(--industry-primary)';
-                btn.disabled = false;
+                const detail = data.result_description ? ' (' + data.result_description + ')' : '';
+                if (data.transaction_status === 'failed') {
+                    clearCreateStkIdempotencyKey();
+                    statusEl.textContent = 'M-Pesa payment failed' + detail + '. Click Resend STK Prompt to try again.';
+                    statusEl.style.color = '#991b1b';
+                    btn.textContent = 'Resend STK Prompt';
+                    btn.disabled = false;
+                } else {
+                    statusEl.textContent = 'M-Pesa confirmation timed out' + detail + '. Click Fetch Status to query Safaricom.';
+                    statusEl.style.color = '#92400e';
+                }
             }
         } catch (e) {
             // Keep polling on transient network errors
