@@ -1,12 +1,12 @@
 # BlePOS Progress Ledger
 
 ## Session header
-- Last updated: 2026-12-09 06:51 UTC / 09:51 EAT
+- Last updated: 2026-12-09 07:06 UTC / 10:06 EAT
 - Last agent / session ID: Codex M-Pesa integration hardening
 - Current tier / phase: M-Pesa payment hardening, split tender, and release verification.
 - Build status: `npm run build` passed (2026-12-08).
 - Last full test run: 476 tests; SQLite passed 475 and skipped the database-lock concurrency test (2026-12-09).
-- Resume verification: SQLite 4,286 assertions; feature branch `codex/mpesa-integration-hardening`; local M-Pesa/billing regression set 37 passed; Pint and asset build passed. Branch CI is running; see the latest `PROGRESS_LOG.md` entry for its final result.
+- Resume verification: SQLite 4,286 assertions; feature branch `codex/mpesa-integration-hardening`; local M-Pesa/billing regression set 37 passed; Pint and asset build passed. CI and Security analysis passed on `a83fa23`; see the latest `PROGRESS_LOG.md` entry for job IDs.
 - Git working branch / checkpoint: `codex/mpesa-integration-hardening`; implementation commit `b28802d` is pushed and draft PR #2 is open.
 
 ### Current production-readiness checkpoint — 2026-12-08
@@ -65,18 +65,20 @@
 - Verification in this follow-up: `php artisan test --compact` — 243 passed, 2,491 assertions; `vendor/bin/pint --test` — passed; `npm run build` — passed; browser acceptance — 4 passed, including centered-card positioning, hidden split panel, stale Vite fallback with HTTP 200 CSS, and computed platform shell/sidebar styles.
 
 ## RESUME POINT
-- Next action (exact): Diagnose the in-progress GitHub Actions matrix for `b28802d`, repair any cross-database test failures, and verify the rerun.
-- Preconditions / what must be true first: Preserve the pushed feature branch and its open draft PR; do not claim the M-Pesa integration is production verified from mocked tests.
+- Next action (exact): Obtain review of draft PR #2 and complete deployment-side Daraja sandbox configuration before live-provider verification.
+- Preconditions / what must be true first: Preserve the pushed feature branch and open draft PR; do not claim the M-Pesa integration is production verified from mocked tests.
 - Files in flight: M-Pesa credential, STK, callback, POS split-tender, migration, documentation, and regression-test changes on `codex/mpesa-integration-hardening`.
 - First commands to run on resume: `gh api repos/Benjakusa/BlePOS/actions/runs/48246310709/jobs --jq '.jobs[]|[.name,.status,.conclusion]|@tsv'`; inspect failed logs after the workflow completes.
 
 ## Latest session verification
 | Suite | Command | Date | Passed | Failed | Skipped | Notes |
 |---|---|---|---:|---:|---:|---|
-| Current authoritative PHP suite | `php artisan test --compact` | 2026-12-09 | 475 | 0 | 1 | **CURRENT SUITE: 476 tests, 4,286 assertions**; SQLite suite, database-lock concurrency test skipped. MySQL jobs failed on an order-sensitive test assertion, now fixed; SQLite count markers were stale and are now updated. |
+| Current authoritative PHP suite | `php artisan test --compact` | 2026-12-09 | 475 | 0 | 1 | **CURRENT SUITE: 476 tests, 4,286 assertions**; SQLite suite, database-lock concurrency test skipped. |
 | Focused M-Pesa and billing regression | `php artisan test --compact tests/Feature/PosMpesaSettlementTest.php tests/Feature/MpesaCredentialVaultTest.php tests/Feature/MpesaCallbackReconciliationTest.php tests/Feature/TenantSubscriptionPaymentTest.php` | 2026-12-09 | 37 | 0 | 0 | 343 assertions; includes POS split tender, callback replay, inactive credential settlement, and platform invoice callbacks. |
 | Current PHP style | `vendor/bin/pint --test` | 2026-12-09 | Passed | — | — | Changed PHP files formatted; final style check recorded after remediation. |
 | Current frontend build | `npm run build` | 2026-12-09 | Passed | — | — | Vite production assets generated. |
+| Current remote CI matrix | GitHub Actions run `48247864055` | 2026-12-09 | 6 jobs passed | 0 | 0 | Current HEAD `a83fa232d63f94a6e1f4eb2fdda080dcc436231d`; SQLite/MySQL/PostgreSQL on PHP 8.3 and 8.4. PR-triggered duplicate run `48247872590` also passed all six jobs. |
+| Current security analysis | GitHub Actions run `48247872625` | 2026-12-09 | Passed | — | — | `static-and-dependency-analysis` succeeded on the same current HEAD. |
 | Focused release hardening | `php artisan test --compact tests/Feature/ReleaseHardeningTest.php tests/Feature/TenantCatalogTest.php tests/Feature/PosProductImageAndStkPushTest.php tests/Feature/TenantPosAndShiftTest.php tests/Feature/PharmacyCheckoutSafetyTest.php` | 2026-11-25 | 18 | 0 | 0 | 96 assertions. |
 | Current full PHP regression | php artisan test --compact | 2026-11-25 | 284 | 0 | 0 | 2,686 assertions; includes ParcelWay permissions, demo seeding, and industry-module feature suites. |
 | ParcelWay demo seed | php artisan db:seed --class=ParcelDeliveryDemoSeeder | 2026-11-25 | Passed | — | — | Idempotent seed creates ParcelWay with four offices and seven branch-assigned staff accounts. |

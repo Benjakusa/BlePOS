@@ -1763,3 +1763,13 @@
 - Remote CI: Run `48246310709` is in progress. The SQLite/PHP 8.3 job failed at `scripts/progress-check --verify-count` because README/PROGRESS still said 473/4,238; those markers are updated here. MySQL/PHP 8.3 and 8.4 jobs failed in the application suite; failure logs are unavailable until the matrix completes. Remaining SQLite/PHP 8.4 and PostgreSQL jobs are still running.
 - Status: Implementation pushed; local SQLite and focused M-Pesa tests pass. Cross-database CI remains unresolved; live Safaricom integration remains unverified.
 ---
+
+## L-0151 | 2026-12-09 07:06 UTC | 2026-12-09 10:06 EAT | agent: Codex | tier/phase: M-Pesa integration hardening — CI closure
+- Activity type: TEST + CI VERIFICATION
+- Root cause and fix: Both MySQL jobs failed only because the split-tender regression asserted JSON object key order. The test now checks method, amount, and reference fields independently while preserving tender order. README and `PROGRESS.md` test markers were updated to 476 tests / 4,286 assertions.
+- Local verification: Full `php artisan test --compact` — 476 tests, 475 passed, 1 skipped, 4,286 assertions. `php scripts/progress-check --verify-count` — passed. `vendor/bin/pint --test` and `git diff --check` — passed. `PosMpesaSettlementTest` — 15 passed, 244 assertions.
+- Delivery: Follow-up commit `a83fa232d63f94a6e1f4eb2fdda080dcc436231d` pushed to `codex/mpesa-integration-hardening`; draft PR #2 remains open.
+- Final current-HEAD CI: run `48247864055`, SHA `a83fa232d63f94a6e1f4eb2fdda080dcc436231d`, success. Jobs: MySQL/PHP 8.3 `148110711043`; SQLite/PHP 8.3 `148110711298`; MySQL/PHP 8.4 `148110711424`; PostgreSQL/PHP 8.4 `148110711443`; PostgreSQL/PHP 8.3 `148110711567`; SQLite/PHP 8.4 `148110711576` — all succeeded. PR-triggered duplicate CI run `48247872590` also passed all six jobs.
+- Security: run `48247872625`, `static-and-dependency-analysis` job `148110738775`, succeeded on the same SHA.
+- Status: Local regression, current-HEAD SQLite/MySQL/PostgreSQL CI, and static/dependency analysis are green. No live Safaricom transaction was run; sandbox/production provider configuration and callback reachability remain operational verification.
+---
