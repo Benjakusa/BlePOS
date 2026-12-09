@@ -1811,3 +1811,13 @@
 - Limitations: No Safaricom sandbox or production payment was executed. Deployment still needs the external sandbox account, registered public HTTPS callback, allowed Safaricom IPs, and trusted-proxy configuration before sandbox verification. Production readiness is not certified.
 - Status: Code, tests, documentation, branch push, and CI complete; external provider verification remains operational.
 ---
+
+## L-0156 | 2026-12-09 08:23 UTC | 2026-12-09 11:23 EAT | agent: Codex | tier/phase: M-Pesa integration hardening — final HEAD verification
+- Activity type: CI VERIFICATION + DELIVERY
+- Final code/documentation HEAD before this ledger entry: `efdba2dc49859e85aecc0ef3637fb6bd1c89feee` on `codex/mpesa-integration-hardening`; PR #2 remains open/draft.
+- CI: run `48259167562` passed on that exact SHA. All six jobs succeeded: SQLite/PHP 8.3 `148148343367`, SQLite/PHP 8.4 `148148343020`, MySQL/PHP 8.3 `148148343495`, MySQL/PHP 8.4 `148148343607`, PostgreSQL/PHP 8.3 `148148343544`, PostgreSQL/PHP 8.4 `148148343407`.
+- Security: run `48259167760`, job `148148343798`, succeeded on the same SHA.
+- Local regression evidence: 489 SQLite tests / 4,371 assertions (487 passed, 2 row-lock tests skipped); 49 focused M-Pesa/billing tests / 428 assertions; Pint and progress checks passed. The six-job CI run executes row-lock tests on MySQL/PostgreSQL.
+- Operational limitation: no sandbox credentials or registered callback configuration were available here, so no Safaricom sandbox/production transaction was attempted. Deployment-side sandbox setup, callback reachability, provider IP allowlisting, and trusted-proxy configuration remain necessary before live validation.
+- Status: repository code, tests, docs, push, PR, and exact-SHA CI are complete; operational sandbox validation remains external.
+---

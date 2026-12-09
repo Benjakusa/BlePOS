@@ -1,20 +1,20 @@
 # BlePOS Progress Ledger
 
 ## Session header
-- Last updated: 2026-12-09 08:14 UTC / 11:14 EAT
+- Last updated: 2026-12-09 08:23 UTC / 11:23 EAT
 - Last agent / session ID: Codex M-Pesa integration hardening
 - Current tier / phase: M-Pesa payment hardening, split tender, and release verification.
 - Build status: `npm run build` passed (2026-12-08).
 - Last full test run: 489 tests; SQLite passed 487 and skipped two database-lock concurrency tests (2026-12-09).
-- Resume verification: SQLite 4,371 assertions; feature branch `codex/mpesa-integration-hardening`; focused M-Pesa/billing set 49 passed / 428 assertions; Pint and progress count checks passed. CI and Security analysis passed on `a487caf`; see L-0155 for job IDs.
-- Git working branch / checkpoint: `codex/mpesa-integration-hardening`; checkpoint `a487caf` is pushed and draft PR #2 is open.
+- Resume verification: SQLite 4,371 assertions; feature branch `codex/mpesa-integration-hardening`; focused M-Pesa/billing set 49 passed / 428 assertions; Pint and progress count checks passed. CI and Security analysis passed on `efdba2d`; see L-0156 for job IDs.
+- Git working branch / checkpoint: `codex/mpesa-integration-hardening`; checkpoint `efdba2d` is pushed and draft PR #2 is open.
 
 ### Current production-readiness checkpoint — 2026-12-08
 
 - Repository fixes in this remediation: tenant-scoped case-normalized shop-code checks, industry changes blocked pending managed migration, tenant IDs carried through M-Pesa/print fiscalization jobs, deterministic concurrent pending-sale stock reservation coverage, configurable Playwright server port, and a measured 70% CI coverage floor (local PCOV result: 70.1%).
 - Remaining code work from the review: complete the tenant financial audit chain for shift, refund, price, credit, pharmacy dispense, and subscription mutations; add a general static check restricting all-tenant scope escapes; finish parcel-delivery domain workflows and other industry-specific functionality before marketing those modules as complete.
 - Not addressed — operational: live M-Pesa settlement/provider reconciliation; production-engine restore and uploads/key recovery drill; pharmacist credential verification; eTIMS approval; production deployment/rollback and host configuration checks; external alert delivery and on-call readiness.
-- Implementation SHA and per-job GitHub Actions results are recorded in `PROGRESS_LOG.md` L-0153. Code delivery and CI are complete; sandbox/provider validation remains operational.
+- Implementation SHA and final per-job GitHub Actions results are recorded in `PROGRESS_LOG.md` L-0156. Code delivery and CI are complete; sandbox/provider validation remains operational.
 
 ## POS, tenant operations, and industry-module follow-up — 2026-11-25
 
@@ -77,8 +77,8 @@
 | Focused M-Pesa and billing regression | `php artisan test --compact tests/Feature/PosMpesaSettlementTest.php tests/Feature/MpesaCredentialVaultTest.php tests/Feature/MpesaCallbackReconciliationTest.php tests/Feature/TenantSubscriptionPaymentTest.php` | 2026-12-09 | 49 | 0 | 0 | 428 assertions; includes split tender, callbacks/replay, branch/tenant credential selection, OAuth rotation, credential edit guard and reconciliation. |
 | Current PHP style | `vendor/bin/pint --test` | 2026-12-09 | Passed | — | — | Changed PHP files formatted; final style check recorded after remediation. |
 | Current frontend build | `npm run build` | 2026-12-09 | Passed | — | — | Vite production assets generated. |
-| Current remote CI matrix | GitHub Actions run `48257907789` | 2026-12-09 | 6 jobs passed | 0 | 0 | Commit `a487cafaeb4ca2f5594f3418cde407f2d860208e`; SQLite/MySQL/PostgreSQL on PHP 8.3 and 8.4, including concurrent M-Pesa initiation. |
-| Current security analysis | GitHub Actions run `48257907905` | 2026-12-09 | Passed | — | — | `static-and-dependency-analysis` succeeded on `a487caf`, including PHPStan, Composer/npm audits, build, and DAST. |
+| Current remote CI matrix | GitHub Actions run `48259167562` | 2026-12-09 | 6 jobs passed | 0 | 0 | Commit `efdba2dc49859e85aecc0ef3637fb6bd1c89feee`; SQLite/MySQL/PostgreSQL on PHP 8.3 and 8.4, including concurrent M-Pesa initiation. |
+| Current security analysis | GitHub Actions run `48259167760` | 2026-12-09 | Passed | — | — | `static-and-dependency-analysis` succeeded on `efdba2d`, including PHPStan, Composer/npm audits, build, and DAST. |
 | Focused release hardening | `php artisan test --compact tests/Feature/ReleaseHardeningTest.php tests/Feature/TenantCatalogTest.php tests/Feature/PosProductImageAndStkPushTest.php tests/Feature/TenantPosAndShiftTest.php tests/Feature/PharmacyCheckoutSafetyTest.php` | 2026-11-25 | 18 | 0 | 0 | 96 assertions. |
 | Current full PHP regression | php artisan test --compact | 2026-11-25 | 284 | 0 | 0 | 2,686 assertions; includes ParcelWay permissions, demo seeding, and industry-module feature suites. |
 | ParcelWay demo seed | php artisan db:seed --class=ParcelDeliveryDemoSeeder | 2026-11-25 | Passed | — | — | Idempotent seed creates ParcelWay with four offices and seven branch-assigned staff accounts. |
