@@ -74,6 +74,7 @@ async function loginHotelOwner(page) {
     await page.locator('#email').fill('hotel.owner@blepos.co.ke');
     await page.locator('#password').fill('Hotel@123456!');
     await page.getByRole('button', { name: 'Sign In' }).click();
+    await page.waitForURL(url => !/\/tenant\/login$/.test(url.pathname), { timeout: 15_000 });
 
     if (/\/tenant\/mfa\/setup$/.test(page.url())) {
         hotelTotpSecret = (await page.locator('code').innerText()).trim();

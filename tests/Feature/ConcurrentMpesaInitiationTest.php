@@ -3,8 +3,12 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\MpesaCallbackController;
+use App\Models\CashierShift;
+use App\Models\CatalogItem;
+use App\Models\InventoryStock;
 use App\Models\MpesaCredential;
 use App\Models\MpesaTransaction;
+use App\Models\Product;
 use App\Models\Register;
 use App\Models\Sale;
 use App\Models\SalePayment;
@@ -15,6 +19,7 @@ use App\Services\MpesaEncryptionService;
 use App\Services\MpesaStkPushService;
 use App\Services\PlatformBillingService;
 use App\Services\SaleService;
+use App\Services\TenantContext;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +43,9 @@ class ConcurrentMpesaInitiationTest extends TestCase
         $tenants = [];
         $shops = [];
         $registers = [];
+        $shifts = [];
         $users = [];
+        $products = [];
         $sales = [];
         $credentials = [];
         $childPids = [];
@@ -53,20 +60,62 @@ class ConcurrentMpesaInitiationTest extends TestCase
             $shops[1] = Shop::factory()->create(['tenant_id' => $tenants[0]->id, 'code' => 'A2-'.$suffix]);
             $shops[2] = Shop::factory()->create(['tenant_id' => $tenants[1]->id, 'code' => 'B1-'.$suffix]);
 
+            $saleService = app(SaleService::class);
             foreach ($shops as $index => $shop) {
+                $tenant = $tenants[$index === 2 ? 1 : 0];
                 $registers[$index] = Register::query()->create([
-                    'tenant_id' => $tenants[$index === 2 ? 1 : 0]->id,
+                    'tenant_id' => $tenant->id,
                     'shop_id' => $shop->id,
                     'name' => 'M-Pesa concurrency register '.$suffix.'-'.$index,
                     'code' => 'MP-'.$suffix.'-'.$index,
                     'is_active' => true,
                 ]);
-                $users[$index] = User::factory()->forTenant($tenants[$index === 2 ? 1 : 0])->create();
+                $users[$index] = User::factory()->forTenant($tenant)->create();
+                $shifts[$index] = CashierShift::query()->create([
+                    'tenant_id' => $tenant->id,
+                    'shop_id' => $shop->id,
+                    'register_id' => $registers[$index]->id,
+                    'user_id' => $users[$index]->id,
+                    'shift_number' => 'SH-'.$suffix.'-'.$index,
+                    'status' => 'open',
+                    'opening_float' => '0.00',
+                    'cash_sales' => '0.00',
+                    'mpesa_sales' => '0.00',
+                    'card_sales' => '0.00',
+                    'opened_at' => now(),
+                ]);
+                $products[$index] = Product::query()->create([
+                    'tenant_id' => $tenant->id,
+                    'name' => 'M-Pesa concurrency item '.$suffix.'-'.$index,
+                    'sku' => 'MP-SKU-'.$suffix.'-'.$index,
+                    'cost_price' => '50.00',
+                    'selling_price' => '100.00',
+                    'tax_rate' => '0.00',
+                    'tax_type' => 'none',
+                    'track_stock' => true,
+                    'is_active' => true,
+                ]);
+                CatalogItem::query()->create([
+                    'tenant_id' => $tenant->id,
+                    'product_id' => $products[$index]->id,
+                    'selling_price' => '100.00',
+                    'tax_rate' => '0.00',
+                    'tax_type' => 'none',
+                    'is_active' => true,
+                ]);
+                InventoryStock::query()->create([
+                    'tenant_id' => $tenant->id,
+                    'shop_id' => $shop->id,
+                    'product_id' => $products[$index]->id,
+                    'quantity' => '10.0000',
+                    'reserved_quantity' => '0.0000',
+                    'avg_cost' => '50.0000',
+                ]);
 
                 $credentials[$index] = MpesaCredential::create([
                     'owner_type' => 'branch',
                     'owner_id' => $shop->id,
-                    'tenant_id' => $tenants[$index === 2 ? 1 : 0]->id,
+                    'tenant_id' => $tenant->id,
                     'branch_id' => $shop->id,
                     'environment' => 'sandbox',
                     'shortcode' => '6'.str_pad((string) (10000 + (int) $index), 5, '0', STR_PAD_LEFT),
@@ -77,25 +126,20 @@ class ConcurrentMpesaInitiationTest extends TestCase
                     'is_active' => true,
                     'is_default' => true,
                 ]);
-                $sales[$index] = Sale::query()->create([
-                    'tenant_id' => $tenants[$index === 2 ? 1 : 0]->id,
-                    'shop_id' => $shop->id,
-                    'register_id' => $registers[$index]->id,
-                    'user_id' => $users[$index]->id,
-                    'sale_number' => 'MP-'.$suffix.'-'.$index,
-                    'status' => 'pending_payment',
-                    'subtotal' => '100.00',
-                    'discount_total' => '0.00',
-                    'tax_total' => '0.00',
-                    'grand_total' => '100.00',
-                    'paid_total' => '0.00',
-                    'change_due' => '0.00',
-                    'payment_status' => 'pending',
-                    'idempotency_key' => (string) Str::uuid(),
-                    'pending_checkout_data' => [
-                        'payments' => [['method' => 'mpesa', 'amount' => '100.00']],
-                    ],
-                ]);
+                $previousTenant = TenantContext::getTenant();
+                TenantContext::setTenant($tenant);
+                try {
+                    $sales[$index] = $saleService->createPendingMpesaSale(
+                        shop: $shop,
+                        register: $registers[$index],
+                        user: $users[$index],
+                        items: [['product_id' => $products[$index]->id, 'quantity' => '1.0000']],
+                        shift: $shifts[$index],
+                        idempotencyKey: 'concurrent-sale-'.$suffix.'-'.$index,
+                    );
+                } finally {
+                    TenantContext::setTenant($previousTenant);
+                }
             }
 
             // A second account can coexist at branch A1, while the active default remains deterministic.
@@ -163,6 +207,7 @@ class ConcurrentMpesaInitiationTest extends TestCase
                             amount: 100.0,
                             accountReference: $job['sale']->sale_number,
                             saleId: $job['sale']->id,
+                            idempotencyKey: 'concurrent-worker-'.$suffix.'-'.$worker,
                         );
                         file_put_contents($directory.'/result-'.$worker, implode('|', [
                             'accepted',
@@ -286,13 +331,29 @@ class ConcurrentMpesaInitiationTest extends TestCase
             DB::purge();
             $saleIds = collect($sales)->pluck('id')->all();
             $tenantIds = collect($tenants)->pluck('id')->all();
-            if ($saleIds !== []) {
-                DB::table('mpesa_transactions')->whereIn('sale_id', $saleIds)->delete();
-                DB::table('tenant_financial_audit_entries')->whereIn('tenant_id', $tenantIds)->delete();
-                DB::table('sales')->whereIn('id', $saleIds)->delete();
-            }
             if ($tenants !== []) {
+                $journalEntryIds = DB::table('journal_entries')->whereIn('tenant_id', $tenantIds)->pluck('id')->all();
+                if ($journalEntryIds !== []) {
+                    DB::table('journal_entry_lines')->whereIn('journal_entry_id', $journalEntryIds)->delete();
+                    DB::table('journal_entries')->whereIn('id', $journalEntryIds)->delete();
+                }
+                DB::table('accounts')->whereIn('tenant_id', $tenantIds)->delete();
+                DB::table('stock_movements')->whereIn('tenant_id', $tenantIds)->delete();
+                DB::table('sale_stock_reservations')->whereIn('tenant_id', $tenantIds)->delete();
+                if ($saleIds !== []) {
+                    DB::table('mpesa_transactions')->whereIn('sale_id', $saleIds)->delete();
+                    DB::table('sale_payments')->whereIn('sale_id', $saleIds)->delete();
+                    DB::table('sale_items')->whereIn('sale_id', $saleIds)->delete();
+                }
+                DB::table('tenant_financial_audit_entries')->whereIn('tenant_id', $tenantIds)->delete();
+                if ($saleIds !== []) {
+                    DB::table('sales')->whereIn('id', $saleIds)->delete();
+                }
+                DB::table('inventory_stocks')->whereIn('tenant_id', $tenantIds)->delete();
+                DB::table('catalog_items')->whereIn('tenant_id', $tenantIds)->delete();
+                DB::table('products')->whereIn('tenant_id', $tenantIds)->delete();
                 DB::table('mpesa_credentials')->whereIn('tenant_id', $tenantIds)->delete();
+                DB::table('cashier_shifts')->whereIn('tenant_id', $tenantIds)->delete();
                 DB::table('users')->whereIn('tenant_id', $tenantIds)->delete();
                 DB::table('registers')->whereIn('tenant_id', $tenantIds)->delete();
                 DB::table('shops')->whereIn('tenant_id', $tenantIds)->delete();

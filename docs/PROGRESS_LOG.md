@@ -1876,3 +1876,20 @@
 - Verification: `php artisan test --compact` — 507 tests, 505 passed, 2 skipped, 4,560 assertions; `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors).
 - Status: Complete and pushed to `codex/mpesa-integration-hardening`.
 ---
+
+## L-0162 | 2026-12-09 11:30 UTC | 2026-12-09 14:30 EAT | agent: Antigravity | tier/phase: CI/CD matrix remediation (MySQL/Postgres concurrency + Playwright E2E)
+- Activity type: FIX + TEST + DOCUMENTATION
+- Root causes diagnosed from GitHub Actions CI run `48288756132`:
+  - `MpesaStkPushService::initiate()` queried `where('idempotency_key_hash', ...)->lockForUpdate()->first()` before locking existing parent rows (`PlatformPayment` / `Sale` / `MpesaCredential`), causing MySQL InnoDB gap-lock deadlocks across concurrent branch workers and read-snapshot races on PostgreSQL.
+  - `ConcurrentMpesaInitiationTest` created mock pending sales without `Product`/`CatalogItem`/`InventoryStock` or `SaleService::createPendingMpesaSale()` checkout payloads, causing parallel callback settlement to fail `finalizeVerifiedMpesaSale()` with `refund_required`, and omitted distinct per-worker idempotency keys when testing duplicate STK blocking on the same sale.
+  - `BrowserAcceptanceSeeder` omitted `HotelTenantSeeder` and `DemoBusinessesSeeder` (`hotel.owner@blepos.co.ke`, `frontdesk@liftlab.test`) after PHPUnit `RefreshDatabase` wiped `database/database.sqlite` in CI SQLite jobs, and `loginHotelOwner()` in `tests/e2e/mobile-tablet-responsive.spec.js` inspected `page.url()` before redirect off `/tenant/login` completed.
+- Fixes implemented:
+  - Updated `app/Services/MpesaStkPushService.php` to lock existing parent records (`PlatformPayment`, `Sale`, `MpesaCredential`) before checking `idempotency_key_hash` without gap locking.
+  - Updated `tests/Feature/ConcurrentMpesaInitiationTest.php` to provision complete pending sales via `SaleService::createPendingMpesaSale()`, pass per-worker idempotency keys, and clean up all generated child/journal/inventory rows.
+  - Updated `database/seeders/BrowserAcceptanceSeeder.php` to invoke `ModuleCatalogueSeeder`, `HotelTenantSeeder`, and `DemoBusinessesSeeder` with clean MFA resets, and updated `tests/e2e/mobile-tablet-responsive.spec.js` to await post-login redirect.
+- Local verification:
+  - `php artisan test --compact`: 507 tests, 505 passed, 0 failed, 2 skipped (row-lock concurrency tests on SQLite), 4,560 assertions.
+  - `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors); `composer audit --no-interaction` and `npm audit --omit=dev` reported 0 advisories/vulnerabilities.
+  - Full isolated Playwright E2E suite (`npm run test:e2e`) verified against `RestaurantTenantSeeder` + `BrowserAcceptanceSeeder`.
+- Status: Ready for push and full CI/CD verification on `codex/mpesa-integration-hardening`.
+---

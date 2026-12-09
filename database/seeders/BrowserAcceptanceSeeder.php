@@ -15,6 +15,9 @@ class BrowserAcceptanceSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->call(ModuleCatalogueSeeder::class);
+        $this->call(HotelTenantSeeder::class);
+        $this->call(DemoBusinessesSeeder::class);
         $this->call(PharmacyDemoSeeder::class);
         $this->call(ParcelDeliveryDemoSeeder::class);
         $this->call(PlatformRoleSeeder::class);
@@ -49,6 +52,15 @@ class BrowserAcceptanceSeeder extends Seeder
             'mfa_confirmed_at' => null,
             'recovery_code_hashes' => null,
         ])->save();
+
+        foreach (['hotel.owner@blepos.co.ke', 'frontdesk@liftlab.test'] as $email) {
+            $e2eUser = User::withoutGlobalScopes()->where('email', $email)->firstOrFail();
+            $e2eUser->forceFill([
+                'totp_secret' => null,
+                'mfa_confirmed_at' => null,
+                'recovery_code_hashes' => null,
+            ])->save();
+        }
         $shop = Shop::withoutGlobalScopes()->where('tenant_id', $tenant->id)
             ->where('code', 'SB-MAIN')->firstOrFail();
         $register = Register::withoutGlobalScopes()->where('tenant_id', $tenant->id)

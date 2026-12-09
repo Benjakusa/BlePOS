@@ -96,15 +96,30 @@ class MpesaStkPushService
 
         try {
             [$transaction, $created] = DB::transaction(function () use ($tenantId, $branchId, $cred, $paymentAttempt, $saleId, $operationType, $operationFingerprint, $accountReference, $phoneHash, $amount, $idempotencyHash, $requestFingerprint): array {
-                $existing = MpesaTransaction::query()->where('idempotency_key_hash', $idempotencyHash)->lockForUpdate()->first();
+                // Acquire existing-row locks on the parent entity FIRST (PK record locks, no gap locks)
+                // before any non-locking SELECT so concurrent MySQL InnoDB workers neither gap-lock
+                // deadlock on an empty unique index nor read a stale REPEATABLE READ snapshot.
+                $lockedPayment = $paymentAttempt !== null
+                    ? PlatformPayment::query()->lockForUpdate()->findOrFail($paymentAttempt->id)
+                    : null;
+                $sale = $saleId !== null
+                    ? Sale::withoutGlobalScopes()->lockForUpdate()->findOrFail($saleId)
+                    : null;
+                if ($operationType !== null) {
+                    // Serialize attempts using the selected account so two workers cannot both
+                    // pass the active-operation check and submit separate STK prompts.
+                    MpesaCredential::query()->lockForUpdate()->findOrFail($cred['credential_id']);
+                }
+
+                $existing = MpesaTransaction::query()->where('idempotency_key_hash', $idempotencyHash)->first();
                 if ($existing) {
+                    $existing = MpesaTransaction::query()->lockForUpdate()->findOrFail($existing->id);
                     abort_unless(hash_equals((string) $existing->request_fingerprint, $requestFingerprint), 409, 'This M-Pesa idempotency key was already used for a different request.');
 
                     return [$existing, false];
                 }
 
-                if ($paymentAttempt !== null) {
-                    $lockedPayment = PlatformPayment::query()->lockForUpdate()->findOrFail($paymentAttempt->id);
+                if ($lockedPayment !== null) {
                     abort_unless($lockedPayment->status === 'pending'
                         && bccomp((string) $lockedPayment->amount, number_format($amount, 2, '.', ''), 2) === 0,
                         409,
@@ -112,8 +127,7 @@ class MpesaStkPushService
                     abort_if(MpesaTransaction::query()->where('platform_payment_id', $lockedPayment->id)->exists(), 409, 'This platform payment already has an M-Pesa transaction.');
                 }
 
-                if ($saleId !== null) {
-                    $sale = Sale::withoutGlobalScopes()->lockForUpdate()->findOrFail($saleId);
+                if ($sale !== null) {
                     abort_unless((int) $sale->tenant_id === (int) $tenantId && (int) $sale->shop_id === (int) $branchId
                         && $sale->status === 'pending_payment', 409, 'This POS checkout is no longer awaiting payment.');
                     $mpesaPayment = collect(data_get($sale->pending_checkout_data, 'payments', []))->firstWhere('method', 'mpesa');
@@ -125,9 +139,6 @@ class MpesaStkPushService
                 }
 
                 if ($operationType !== null) {
-                    // Serialize attempts using the selected account so two workers cannot both
-                    // pass the active-operation check and submit separate STK prompts.
-                    MpesaCredential::query()->lockForUpdate()->findOrFail($cred['credential_id']);
                     abort_if(MpesaTransaction::query()
                         ->where('tenant_id', $tenantId)
                         ->where('shop_id', $branchId)

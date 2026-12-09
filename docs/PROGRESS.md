@@ -1,9 +1,9 @@
 # BlePOS Progress Ledger
 
 ## Session header
-- Last updated: 2026-12-09 11:06 UTC / 14:06 EAT
-- Last agent / session ID: Antigravity Gym frozen check-in enforcement
-- Current tier / phase: Gym frozen/expired check-in gate & Stage-2 M-Pesa/UI verification.
+- Last updated: 2026-12-09 11:30 UTC / 14:30 EAT
+- Last agent / session ID: Antigravity CI/CD concurrency & E2E remediation
+- Current tier / phase: CI/CD matrix green fix (MySQL InnoDB gap-lock deadlock, Postgres concurrent callback pending sale setup, E2E seeder & login wait).
 - Build status: `npm run build` passed (2026-12-09).
 - Last full test run: 507 tests; SQLite passed 505 and skipped two MySQL/PostgreSQL database-lock concurrency tests (`PendingSaleReservationConcurrencyTest`, `ConcurrentMpesaInitiationTest`) (2026-12-09).
 - Resume verification: SQLite 4,560 assertions; feature branch `codex/mpesa-integration-hardening`; Pint (`--test`) and PHPStan (`0` errors) passed; Playwright E2E passed all 11 browser tests.
