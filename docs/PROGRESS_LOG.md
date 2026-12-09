@@ -1848,3 +1848,12 @@
 - Verification: `php artisan test --compact` — 502 tests, 500 passed, 2 skipped, 4,501 assertions; `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors).
 - Status: Complete and pushed to `codex/mpesa-integration-hardening`.
 ---
+
+## L-0159 | 2026-12-09 10:34 UTC | 2026-12-09 13:34 EAT | agent: Antigravity | tier/phase: Gym UI contrast & sandbox multi-tenant M-Pesa initiation compatibility
+- Activity type: FIX + TEST + DOCUMENTATION
+- Defined `.btn-outline`, `.btn-outline-primary`, and `.btn-outline-secondary` with explicit contrasting surface/text colors in `resources/css/app.css` and updated `resources/views/tenant/pos/modes/gym.blade.php` tab toggling to `.btn-primary` / `.btn-secondary` so inactive tab labels (`Member Check-in`, `Walk-in Day Pass`, `Sell Membership Plan`) are always visible.
+- Fixed Daraja HTTP `400.002.02 Bad Request - Invalid TransactionType` when using sandbox PayBill shortcode `174379` by coercing `174379` sandbox credentials to `CustomerPayBillOnline` in `MpesaStkPushService::initiate()`, `MpesaCredentialController::store()`/`update()`, and `tenant/mpesa/{create,edit}.blade.php` JS + defaults, trimmed pasted credential secrets/shortcodes, added single-active credential resolution fallback in `MpesaCredentialResolver`, and widened `GymController` branch fallback via `Shop::where('tenant_id', ...)`.
+- Added regression tests in `MpesaCredentialVaultTest`, `PosMpesaSettlementTest`, and `tests/e2e/mobile-tablet-responsive.spec.js`.
+- Verification: `php artisan test --compact` — 504 tests, 502 passed, 2 skipped, 4,512 assertions; `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors); `npm run build` passed; `npm run test:e2e` passed (11/11 Playwright tests on isolated SQLite).
+- Status: Complete and pushed to `codex/mpesa-integration-hardening`.
+---

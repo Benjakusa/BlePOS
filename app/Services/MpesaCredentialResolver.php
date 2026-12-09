@@ -38,16 +38,7 @@ class MpesaCredentialResolver
 
         // 1. Branch-level
         if ($branchId !== null) {
-            $credential = MpesaCredential::withoutGlobalScopes()
-                ->where('owner_type', 'branch')
-                ->where('owner_id', $branchId)
-                ->where('tenant_id', $tenantId)
-                ->where('branch_id', $branchId)
-                ->where('environment', $environment)
-                ->where('is_active', true)
-                ->where('is_default', true)
-                ->get();
-            $credential = $this->onlyDefault($credential, 'branch', $tenantId, $branchId, $environment);
+            $credential = $this->resolveScopeCredential('branch', $tenantId, $branchId, $environment);
             if ($credential) {
                 $resolvedVia = 'branch';
             }
@@ -55,16 +46,7 @@ class MpesaCredentialResolver
 
         // 2. Tenant-level
         if ($credential === null && $tenantId !== null) {
-            $credential = MpesaCredential::withoutGlobalScopes()
-                ->where('owner_type', 'tenant')
-                ->where('owner_id', $tenantId)
-                ->where('tenant_id', $tenantId)
-                ->whereNull('branch_id')
-                ->where('environment', $environment)
-                ->where('is_active', true)
-                ->where('is_default', true)
-                ->get();
-            $credential = $this->onlyDefault($credential, 'tenant', $tenantId, null, $environment);
+            $credential = $this->resolveScopeCredential('tenant', $tenantId, null, $environment);
             if ($credential) {
                 $resolvedVia = 'tenant';
             }
@@ -73,16 +55,7 @@ class MpesaCredentialResolver
         // Tenant sales may not silently collect into the platform's shortcode.
         // Platform billing passes null tenant/branch IDs and still resolves its own credential.
         if ($credential === null && ($tenantId === null || (bool) config('services.mpesa.allow_platform_fallback_for_tenant_sales', false))) {
-            $credential = MpesaCredential::withoutGlobalScopes()
-                ->where('owner_type', 'platform')
-                ->whereNull('owner_id')
-                ->whereNull('tenant_id')
-                ->whereNull('branch_id')
-                ->where('environment', $environment)
-                ->where('is_active', true)
-                ->where('is_default', true)
-                ->get();
-            $credential = $this->onlyDefault($credential, 'platform', null, null, $environment);
+            $credential = $this->resolveScopeCredential('platform', null, null, $environment);
             if ($credential) {
                 $resolvedVia = 'platform';
             }
@@ -121,17 +94,50 @@ class MpesaCredentialResolver
 
         return [
             'credential_id' => $credential->id,
-            'shortcode' => $credential->shortcode,
-            'passkey' => $this->encryption->decrypt($credential->passkey),
-            'consumer_key' => $this->encryption->decrypt($credential->consumer_key),
-            'consumer_secret' => $this->encryption->decrypt($credential->consumer_secret),
-            'initiator_name' => $credential->initiator_name ? $this->encryption->decrypt($credential->initiator_name) : null,
-            'security_credential' => $credential->security_credential ? $this->encryption->decrypt($credential->security_credential) : null,
+            'shortcode' => trim((string) $credential->shortcode),
+            'passkey' => trim((string) $this->encryption->decrypt($credential->passkey)),
+            'consumer_key' => trim((string) $this->encryption->decrypt($credential->consumer_key)),
+            'consumer_secret' => trim((string) $this->encryption->decrypt($credential->consumer_secret)),
+            'initiator_name' => $credential->initiator_name ? trim((string) $this->encryption->decrypt($credential->initiator_name)) : null,
+            'security_credential' => $credential->security_credential ? trim((string) $this->encryption->decrypt($credential->security_credential)) : null,
             'callback_token' => $credential->callback_token,
             'environment' => $credential->environment,
             'transaction_type' => $credential->transaction_type ?: 'CustomerPayBillOnline',
             'resolved_via' => $resolvedVia ?? $credential->owner_type,
         ];
+    }
+
+    private function resolveScopeCredential(string $ownerType, ?int $tenantId, ?int $branchId, string $environment): ?MpesaCredential
+    {
+        $baseQuery = MpesaCredential::withoutGlobalScopes()
+            ->where('owner_type', $ownerType)
+            ->where('environment', $environment)
+            ->where('is_active', true);
+
+        if ($ownerType === 'branch') {
+            $baseQuery->where('owner_id', $branchId)
+                ->where('tenant_id', $tenantId)
+                ->where('branch_id', $branchId);
+        } elseif ($ownerType === 'tenant') {
+            $baseQuery->where('owner_id', $tenantId)
+                ->where('tenant_id', $tenantId)
+                ->whereNull('branch_id');
+        } else {
+            $baseQuery->whereNull('owner_id')
+                ->whereNull('tenant_id')
+                ->whereNull('branch_id');
+        }
+
+        $defaults = (clone $baseQuery)->where('is_default', true)->get();
+        if ($defaults->isNotEmpty()) {
+            return $this->onlyDefault($defaults, $ownerType, $tenantId, $branchId, $environment);
+        }
+
+        // If the tenant configured exactly one active credential at this scope without explicitly
+        // toggling is_default, resolve it cleanly instead of failing closed unnecessarily.
+        $active = $baseQuery->get();
+
+        return $active->count() === 1 ? $active->first() : null;
     }
 
     /** @param Collection<int, MpesaCredential> $credentials */

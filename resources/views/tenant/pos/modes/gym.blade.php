@@ -13,13 +13,13 @@
 
         {{-- Front Desk Operation Selection Pills --}}
         <div class="pos-mode-tabs">
-            <button type="button" class="btn btn-sm" id="tab_btn_checkin" onclick="switchGymTab('checkin')" style="background: var(--industry-primary); color: var(--industry-primary-foreground);">
+            <button type="button" class="btn btn-primary btn-sm" id="tab_btn_checkin" onclick="switchGymTab('checkin')">
                 <i class="bi bi-qr-code-scan"></i> Member Check-in
             </button>
-            <button type="button" class="btn btn-outline btn-sm" id="tab_btn_daypass" onclick="switchGymTab('daypass')">
+            <button type="button" class="btn btn-secondary btn-sm" id="tab_btn_daypass" onclick="switchGymTab('daypass')">
                 <i class="bi bi-ticket-perforated"></i> Walk-in Day Pass
             </button>
-            <button type="button" class="btn btn-outline btn-sm" id="tab_btn_plan" onclick="switchGymTab('plan')">
+            <button type="button" class="btn btn-secondary btn-sm" id="tab_btn_plan" onclick="switchGymTab('plan')">
                 <i class="bi bi-card-checklist"></i> Sell Membership Plan
             </button>
         </div>
@@ -182,16 +182,15 @@ function switchGymTab(tab) {
     tabs.forEach(t => {
         const sec = document.getElementById('gym_section_' + t);
         const btn = document.getElementById('tab_btn_' + t);
+        if (!sec || !btn) return;
         if (t === tab) {
             sec.style.display = 'flex';
-            btn.style.background = 'var(--industry-primary)';
-            btn.style.color = 'var(--industry-primary-foreground)';
-            btn.classList.remove('btn-outline');
+            btn.classList.add('btn-primary');
+            btn.classList.remove('btn-secondary', 'btn-outline');
         } else {
             sec.style.display = 'none';
-            btn.style.background = 'transparent';
-            btn.style.color = 'inherit';
-            btn.classList.add('btn-outline');
+            btn.classList.remove('btn-primary');
+            btn.classList.add('btn-secondary');
         }
     });
 }

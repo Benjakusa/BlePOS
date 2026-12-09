@@ -1222,15 +1222,33 @@ button:active, .btn:active {
 }
 
 /* Primary actions inherit the active tenant industry signature colour. */
-.btn-primary, .btn:not(.btn-secondary):not(.btn-danger):not(.btn-ghost):not(.btn-icon):not(.secondary) {
+.btn-primary, .btn:not(.btn-secondary):not(.btn-danger):not(.btn-ghost):not(.btn-icon):not(.secondary):not(.btn-outline):not(.btn-outline-primary):not(.btn-outline-secondary) {
   background-color: var(--clr-green);
   color: var(--industry-primary-foreground, #FFFFFF) !important;
   box-shadow: 0 1px 3px color-mix(in srgb, var(--clr-green) 24%, transparent);
 }
-.btn-primary:hover, .btn:not(.btn-secondary):not(.btn-danger):not(.btn-ghost):not(.btn-icon):not(.secondary):hover {
+.btn-primary:hover, .btn:not(.btn-secondary):not(.btn-danger):not(.btn-ghost):not(.btn-icon):not(.secondary):not(.btn-outline):not(.btn-outline-primary):not(.btn-outline-secondary):hover {
   background-color: var(--clr-green-hover);
   box-shadow: 0 4px 14px color-mix(in srgb, var(--clr-green) 40%, transparent);
   color: var(--industry-primary-foreground, #FFFFFF) !important;
+}
+
+/* Outline buttons remain legible in both light and dark surfaces */
+.btn-outline, .btn-outline-primary, .btn-outline-secondary {
+  background-color: var(--clr-surface) !important;
+  color: var(--clr-text) !important;
+  border: 1px solid var(--clr-border) !important;
+  box-shadow: var(--shadow-sm);
+}
+.btn-outline-primary {
+  color: var(--clr-blue) !important;
+  border-color: color-mix(in srgb, var(--clr-blue) 45%, var(--clr-border)) !important;
+}
+.btn-outline:hover, .btn-outline-primary:hover, .btn-outline-secondary:hover {
+  background-color: var(--clr-surface-raised, var(--clr-surface)) !important;
+  color: var(--clr-blue) !important;
+  border-color: var(--clr-blue) !important;
+  box-shadow: var(--shadow-md);
 }
 
 /* Secondary = white/transparent with blue text and shadow outline */

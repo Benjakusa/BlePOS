@@ -14,6 +14,8 @@ use App\Models\Register;
 use App\Models\Sale;
 use App\Models\Shop;
 use App\Models\Tenant;
+use App\Models\TenantPermission;
+use App\Models\TenantRole;
 use App\Models\UnmatchedMpesaCallback;
 use App\Models\User;
 use App\Services\InventoryService;
@@ -904,6 +906,96 @@ class PosMpesaSettlementTest extends TestCase
         )->assertStatus(409);
 
         $this->assertSame('350.00', (string) $this->shift->fresh()->mpesa_sales);
+    }
+
+    public function test_sandbox_174379_coerces_buy_goods_to_paybill_and_allows_any_configured_tenant_to_initiate(): void
+    {
+        $gymTenant = Tenant::factory()->create(['industry' => 'gym-fitness', 'status' => 'active']);
+        $gymShop = Shop::factory()->create(['tenant_id' => $gymTenant->id]);
+        $gymRegister = Register::create([
+            'tenant_id' => $gymTenant->id,
+            'shop_id' => $gymShop->id,
+            'name' => 'Gym Desk',
+            'code' => 'GYM-01',
+            'is_active' => true,
+        ]);
+        $gymOwner = User::factory()->forTenant($gymTenant)->create();
+        $gymRole = TenantRole::query()->create([
+            'tenant_id' => $gymTenant->id,
+            'name' => 'Owner',
+            'slug' => 'owner-gym-'.uniqid(),
+            'description' => 'Owner',
+        ]);
+        $perm = TenantPermission::firstOrCreate(
+            ['name' => 'pos.sale.create'],
+            ['group' => 'pos', 'description' => 'Create POS sale']
+        );
+        $gymRole->permissions()->attach($perm->id);
+        $gymOwner->roles()->attach($gymRole->id);
+        $gymOwner->shops()->attach($gymShop->id, ['is_primary' => true]);
+        CashierShift::create([
+            'tenant_id' => $gymTenant->id,
+            'shop_id' => $gymShop->id,
+            'register_id' => $gymRegister->id,
+            'user_id' => $gymOwner->id,
+            'shift_number' => 'SHF-GYM-99',
+            'status' => 'open',
+            'opening_float' => 0,
+            'expected_cash' => 0,
+            'opened_at' => now(),
+        ]);
+
+        // Legacy/misconfigured sandbox 174379 row with CustomerBuyGoodsOnline & is_default = false
+        $enc = app(MpesaEncryptionService::class);
+        MpesaCredential::create([
+            'owner_type' => 'tenant',
+            'owner_id' => $gymTenant->id,
+            'tenant_id' => $gymTenant->id,
+            'branch_id' => null,
+            'environment' => 'sandbox',
+            'shortcode' => '174379',
+            'transaction_type' => 'CustomerBuyGoodsOnline',
+            'passkey' => $enc->encrypt('gym-passkey'),
+            'consumer_key' => $enc->encrypt('gym-ck'),
+            'consumer_secret' => $enc->encrypt('gym-cs'),
+            'callback_url' => 'https://example.test/gym-cb',
+            'is_active' => true,
+            'is_default' => false,
+        ]);
+
+        $capturedTransactionType = null;
+        Http::fake([
+            'https://sandbox.safaricom.co.ke/oauth/v1/generate*' => Http::response(['access_token' => 'gym-tok', 'expires_in' => '3599'], 200),
+            'https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest' => function ($request) use (&$capturedTransactionType) {
+                $capturedTransactionType = $request->data()['TransactionType'] ?? null;
+
+                return Http::response([
+                    'MerchantRequestID' => 'mr_gym_fix_1',
+                    'CheckoutRequestID' => 'ws_CO_gym_fix_1',
+                    'ResponseCode' => '0',
+                    'ResponseDescription' => 'Success',
+                    'CustomerMessage' => 'Success. Request accepted for processing',
+                ], 200);
+            },
+        ]);
+
+        $this->actingAs($gymOwner, 'web')
+            ->withSession(['tenant_id' => $gymTenant->id, 'active_shop_id' => $gymShop->id])
+            ->postJson(route('tenant.pos.mpesa.module-stk-push'), [
+                'operation' => 'gym_day_pass',
+                'phone_number' => '0722839617',
+                'payload' => [
+                    'action_type' => 'day_pass',
+                    'name' => 'Benard',
+                    'phone' => '0722839617',
+                    'amount' => '300',
+                    'payment_method' => 'mpesa',
+                ],
+            ], ['Idempotency-Key' => 'gym-sandbox-fix-1'])
+            ->assertStatus(202)
+            ->assertJsonPath('status', 'initiated');
+
+        $this->assertSame('CustomerPayBillOnline', $capturedTransactionType);
     }
 
     private function startStkSale(string $cashAmount = '0.00', string $idempotencyKey = 'pos-stk-test-001', float $expectedOnHand = 10.0, ?int $saleId = null): MpesaTransaction

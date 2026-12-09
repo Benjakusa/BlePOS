@@ -12,6 +12,7 @@ use App\Models\GymPlan;
 use App\Models\GymSubscription;
 use App\Models\GymTrainer;
 use App\Models\MpesaTransaction;
+use App\Models\Shop;
 use App\Services\ModulePaymentService;
 use App\Services\MpesaStkPushService;
 use App\Services\ShopContext;
@@ -195,7 +196,9 @@ class GymController extends Controller
         );
         abort_if(abs($amount - ceil($amount)) > 0.00001, 422, 'M-Pesa STK payments must be a whole number of shillings.');
 
-        $branchId = ShopContext::getShopId() ?? $r->user()->shops()->value('id');
+        $branchId = ShopContext::getShopId()
+            ?? $r->user()->shops()->value('shops.id')
+            ?? Shop::query()->where('tenant_id', $tenant->id)->value('id');
         abort_if(! $branchId, 422, 'Select a branch before initiating M-Pesa STK Push.');
 
         $fingerprint = hash('sha256', implode('|', [
@@ -351,7 +354,10 @@ class GymController extends Controller
         );
         abort_if(abs($amount - ceil($amount)) > 0.00001, 422, 'M-Pesa STK payments must be a whole number of shillings.');
 
-        $branchId = ShopContext::getShopId() ?? $subscription->shop_id ?? $r->user()->shops()->value('id');
+        $branchId = ShopContext::getShopId()
+            ?? $subscription->shop_id
+            ?? $r->user()->shops()->value('shops.id')
+            ?? Shop::query()->where('tenant_id', $tenant->id)->value('id');
         abort_if(! $branchId, 422, 'Select a branch before initiating M-Pesa STK Push.');
 
         $fingerprint = hash('sha256', implode('|', [

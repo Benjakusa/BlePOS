@@ -460,4 +460,35 @@ class MpesaCredentialVaultTest extends TestCase
         $cashier = User::where('email', 'restaurant.cashier@blepos.co.ke')->firstOrFail();
         $this->actingAs($cashier, 'web')->get(route('tenant.mpesa.index'))->assertStatus(403);
     }
+
+    public function test_sandbox_174379_normalizes_to_paybill_trims_secrets_and_single_active_resolves(): void
+    {
+        $owner = User::where('email', 'restaurant.owner@blepos.co.ke')->firstOrFail();
+        $tenant = Tenant::findOrFail($owner->tenant_id);
+        $shop = Shop::withoutGlobalScopes()->where('tenant_id', $tenant->id)->firstOrFail();
+
+        $this->actingAs($owner, 'web')->post(route('tenant.mpesa.store'), [
+            'owner_type' => 'tenant',
+            'environment' => 'sandbox',
+            'shortcode' => ' 174379 ',
+            'transaction_type' => 'CustomerBuyGoodsOnline',
+            'passkey' => '  sandbox-passkey  ',
+            'consumer_key' => '  sandbox-ck  ',
+            'consumer_secret' => '  sandbox-cs  ',
+            'is_active' => '1',
+            'is_default' => '0',
+        ])->assertRedirect(route('tenant.mpesa.index'));
+
+        $cred = MpesaCredential::where('tenant_id', $tenant->id)->where('shortcode', '174379')->firstOrFail();
+        $this->assertSame('CustomerPayBillOnline', $cred->transaction_type);
+        $this->assertTrue((bool) $cred->is_default);
+
+        // Even if is_default is false on the sole active credential, resolver resolves it cleanly
+        $cred->forceFill(['is_default' => false])->save();
+        $resolved = app(MpesaCredentialResolver::class)->resolve($tenant->id, $shop->id, 'sandbox');
+        $this->assertSame($cred->id, $resolved['credential_id']);
+        $this->assertSame('sandbox-passkey', $resolved['passkey']);
+        $this->assertSame('sandbox-ck', $resolved['consumer_key']);
+        $this->assertSame('sandbox-cs', $resolved['consumer_secret']);
+    }
 }

@@ -193,25 +193,38 @@ class MpesaStkPushService
             throw $exception;
         }
 
+        $shortcode = trim((string) $cred['shortcode']);
+        $passkey = trim((string) $cred['passkey']);
+        $transactionType = (string) ($cred['transaction_type'] ?: 'CustomerPayBillOnline');
+        if ($cred['environment'] === 'sandbox' && $shortcode === '174379' && $transactionType !== 'CustomerPayBillOnline') {
+            Log::warning('Normalizing Daraja sandbox shortcode 174379 transaction type to CustomerPayBillOnline.', [
+                'credential_id' => $cred['credential_id'],
+                'configured_transaction_type' => $transactionType,
+            ]);
+            $transactionType = 'CustomerPayBillOnline';
+        }
+
         $timestamp = now()->format('YmdHis');
-        $password = base64_encode($cred['shortcode'].$cred['passkey'].$timestamp);
+        $password = base64_encode($shortcode.$passkey.$timestamp);
         $callbackPath = route('mpesa.callback', ['token' => $cred['callback_token']], false);
         $callbackBaseUrl = trim((string) config('services.mpesa.callback_base_url', ''));
         $callbackUrl = $callbackBaseUrl === ''
             ? route('mpesa.callback', ['token' => $cred['callback_token']])
             : rtrim($callbackBaseUrl, '/').'/'.ltrim($callbackPath, '/');
+        $sanitizedReference = substr(preg_replace('/[^A-Za-z0-9_-]/', '', $accountReference) ?: 'POS', 0, 12);
+        $sanitizedDescription = substr(trim($description) !== '' ? trim($description) : 'Payment', 0, 13);
         $payload = [
-            'BusinessShortCode' => $cred['shortcode'],
+            'BusinessShortCode' => $shortcode,
             'Password' => $password,
             'Timestamp' => $timestamp,
-            'TransactionType' => $cred['transaction_type'],
+            'TransactionType' => $transactionType,
             'Amount' => (int) round($amount),
             'PartyA' => $formattedPhone,
-            'PartyB' => $cred['shortcode'],
+            'PartyB' => $shortcode,
             'PhoneNumber' => $formattedPhone,
             'CallBackURL' => $callbackUrl,
-            'AccountReference' => substr($accountReference, 0, 12),
-            'TransactionDesc' => substr($description, 0, 13),
+            'AccountReference' => $sanitizedReference,
+            'TransactionDesc' => $sanitizedDescription,
         ];
 
         try {

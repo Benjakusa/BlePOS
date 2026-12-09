@@ -206,6 +206,15 @@ test.describe.serial('Mobile and tablet responsive layout', () => {
         await expect(page.getByRole('heading', { name: 'Gym Front Desk Terminal' })).toBeVisible();
         expect(pageErrors, 'Gym POS must not throw uncaught JS errors').toEqual([]);
 
+        // Verify inactive Gym tab buttons have contrasting visible text (not white-on-white)
+        for (const tabSelector of ['#tab_btn_checkin', '#tab_btn_daypass', '#tab_btn_plan']) {
+            const colors = await page.locator(tabSelector).evaluate(el => {
+                const cs = getComputedStyle(el);
+                return { color: cs.color, bg: cs.backgroundColor };
+            });
+            expect(colors.color, `${tabSelector} text color must differ from background`).not.toBe(colors.bg);
+        }
+
         await assertNoHorizontalOverflow(page, 'gym-mobile-390');
         await page.locator('#tab_btn_daypass').click();
 
