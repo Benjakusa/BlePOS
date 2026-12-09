@@ -60,6 +60,13 @@ class ReconcileMpesaTransactionJob implements ShouldQueue
             throw new RuntimeException('Daraja STK Query returned request identifiers that do not match the stored attempt.');
         }
 
+        $resultDescription = strtolower(is_scalar($result['ResultDesc'] ?? null) ? (string) $result['ResultDesc'] : '');
+        if ((string) $resultCode === '4999'
+            || str_contains($resultDescription, 'still under processing')
+            || str_contains($resultDescription, 'still being processed')) {
+            throw new RuntimeException('Daraja STK Query still reports an in-progress payment.');
+        }
+
         $description = isset($result['ResultDesc']) && is_scalar($result['ResultDesc'])
             ? substr((string) $result['ResultDesc'], 0, 5000)
             : null;

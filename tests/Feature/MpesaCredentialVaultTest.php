@@ -235,6 +235,79 @@ class MpesaCredentialVaultTest extends TestCase
         $this->assertEquals('platform', $platformResolved['resolved_via']);
     }
 
+    public function test_branch_resolver_isolates_tenants_and_selects_default_among_multiple_branch_accounts(): void
+    {
+        $encryption = app(MpesaEncryptionService::class);
+        $tenantA = Tenant::where('slug', 'savanna-bistro-grill')->firstOrFail();
+        $tenantB = Tenant::where('slug', 'grand-horizon-hotel')->firstOrFail();
+        $branchA1 = Shop::withoutGlobalScopes()->where('tenant_id', $tenantA->id)->firstOrFail();
+        $branchA2 = Shop::withoutGlobalScopes()->create([
+            'tenant_id' => $tenantA->id,
+            'name' => 'Karen Branch',
+            'code' => 'BR-KAREN',
+            'is_active' => true,
+        ]);
+        $branchB1 = Shop::withoutGlobalScopes()->where('tenant_id', $tenantB->id)->firstOrFail();
+
+        $makeCredential = function (Tenant $tenant, Shop $branch, string $shortcode, bool $default, string $environment = 'sandbox') use ($encryption): MpesaCredential {
+            return MpesaCredential::create([
+                'owner_type' => 'branch',
+                'owner_id' => $branch->id,
+                'tenant_id' => $tenant->id,
+                'branch_id' => $branch->id,
+                'environment' => $environment,
+                'shortcode' => $shortcode,
+                'passkey' => $encryption->encrypt('passkey-'.$shortcode),
+                'consumer_key' => $encryption->encrypt('consumer-key-'.$shortcode),
+                'consumer_secret' => $encryption->encrypt('consumer-secret-'.$shortcode),
+                'callback_url' => 'https://example.test/mpesa/'.$shortcode,
+                'is_active' => true,
+                'is_default' => $default,
+            ]);
+        };
+
+        $branchASelected = $makeCredential($tenantA, $branchA1, '311111', true);
+        $branchAAlternate = $makeCredential($tenantA, $branchA1, '311112', false);
+        $branchAProduction = $makeCredential($tenantA, $branchA1, '311113', true, 'production');
+        $branchASecond = $makeCredential($tenantA, $branchA2, '322222', true);
+        $branchBSelected = $makeCredential($tenantB, $branchB1, '433333', true);
+        $resolver = app(MpesaCredentialResolver::class);
+
+        $this->assertSame($branchASelected->id, $resolver->resolve($tenantA->id, $branchA1->id, 'sandbox')['credential_id']);
+        $this->assertSame($branchAProduction->id, $resolver->resolve($tenantA->id, $branchA1->id, 'production')['credential_id']);
+        $this->assertSame($branchASecond->id, $resolver->resolve($tenantA->id, $branchA2->id, 'sandbox')['credential_id']);
+        $this->assertSame($branchBSelected->id, $resolver->resolve($tenantB->id, $branchB1->id, 'sandbox')['credential_id']);
+        $this->assertNotSame($branchAAlternate->id, $resolver->resolve($tenantA->id, $branchA1->id, 'sandbox')['credential_id']);
+
+        $this->expectException(\RuntimeException::class);
+        $resolver->resolve($tenantA->id, $branchB1->id, 'sandbox');
+    }
+
+    public function test_tenant_branch_without_credential_does_not_fall_back_to_platform_account(): void
+    {
+        config()->set('services.mpesa.allow_platform_fallback_for_tenant_sales', false);
+        $encryption = app(MpesaEncryptionService::class);
+        $tenant = Tenant::factory()->create();
+        $branch = Shop::factory()->create(['tenant_id' => $tenant->id]);
+        MpesaCredential::create([
+            'owner_type' => 'platform',
+            'owner_id' => null,
+            'tenant_id' => null,
+            'branch_id' => null,
+            'environment' => 'sandbox',
+            'shortcode' => '599999',
+            'passkey' => $encryption->encrypt('platform-passkey'),
+            'consumer_key' => $encryption->encrypt('platform-consumer-key'),
+            'consumer_secret' => $encryption->encrypt('platform-consumer-secret'),
+            'callback_url' => 'https://example.test/platform-callback',
+            'is_active' => true,
+            'is_default' => true,
+        ]);
+
+        $this->expectException(\RuntimeException::class);
+        app(MpesaCredentialResolver::class)->resolve($tenant->id, $branch->id, 'sandbox');
+    }
+
     public function test_resolver_never_logs_decrypted_secrets(): void
     {
         $enc = app(MpesaEncryptionService::class);

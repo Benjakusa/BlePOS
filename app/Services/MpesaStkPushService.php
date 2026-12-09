@@ -148,6 +148,14 @@ class MpesaStkPushService
             return $this->markUnknownAfterAmbiguousRequest($transaction, $cred, $exception);
         }
 
+        if ($stkResponse->serverError()) {
+            return $this->markUnknownAfterAmbiguousRequest(
+                $transaction,
+                $cred,
+                new RuntimeException('Daraja STK endpoint returned HTTP '.$stkResponse->status().'.')
+            );
+        }
+
         $data = $stkResponse->json() ?? [];
         $accepted = $stkResponse->successful() && (string) ($data['ResponseCode'] ?? '') === '0';
         $checkoutRequestId = isset($data['CheckoutRequestID']) ? (string) $data['CheckoutRequestID'] : null;
@@ -307,8 +315,10 @@ class MpesaStkPushService
     private function tokenCacheKey(array $cred): string
     {
         $fingerprint = hash('sha256', implode("\0", [
+            (string) $cred['credential_id'],
             (string) $cred['environment'],
             (string) $cred['consumer_key'],
+            (string) $cred['consumer_secret'],
             (string) $cred['shortcode'],
         ]));
 
@@ -317,6 +327,8 @@ class MpesaStkPushService
 
     private function normalizePhone(string $phone): string
     {
+        $phone = trim($phone);
+        abort_unless(preg_match('/^\+?[0-9\s().-]+$/', $phone) === 1, 422, 'Enter a valid Kenyan M-Pesa phone number.');
         $digits = preg_replace('/\D+/', '', $phone) ?? '';
         $normalized = str_starts_with($digits, '0')
             ? '254'.substr($digits, 1)

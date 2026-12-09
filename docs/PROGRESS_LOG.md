@@ -1773,3 +1773,12 @@
 - Security: run `48247872625`, `static-and-dependency-analysis` job `148110738775`, succeeded on the same SHA.
 - Status: Local regression, current-HEAD SQLite/MySQL/PostgreSQL CI, and static/dependency analysis are green. No live Safaricom transaction was run; sandbox/production provider configuration and callback reachability remain operational verification.
 ---
+
+## L-0152 | 2026-12-09 07:47 UTC | 2026-12-09 10:47 EAT | agent: Codex | tier/phase: M-Pesa integration hardening — concurrency and failure safety
+- Activity type: IMPLEMENTATION + TEST
+- What changed: STK HTTP 5xx responses now preserve an `unknown` attempt and its stock reservation for reconciliation; Kenyan phone input rejects alphabetic characters before normalization; OAuth token cache keys change when credential identity or consumer secret changes. Added tests for in-progress STK Query responses, network and gateway uncertainty, OAuth rejection/refresh, credential rotation, invalid phone/fractional split amounts, branch/tenant/environment selection with multiple accounts per branch, and no platform fallback for tenant sales. Added a MySQL/PostgreSQL process-concurrency test that starts branch payments across two tenants while preventing two STK attempts for the same sale.
+- Local verification: `php artisan test --compact` — 487 tests, 485 passed, 2 skipped, 4,358 assertions; skipped tests are the two DB row-lock concurrency tests under SQLite. Focused M-Pesa/billing set — 47 passed, 415 assertions. Pint passed; `php scripts/progress-check --verify-count` passed and validated all progress entries; `git diff --check` passed.
+- Limitations: the M-Pesa process-concurrency test still requires execution on MySQL/PostgreSQL CI. No Safaricom sandbox credentials/public callback configuration were available in this worktree, so no real sandbox or production transaction was attempted.
+- Delivery: implementation, test markers, and integration-guide updates are prepared for the existing `codex/mpesa-integration-hardening` branch; remote CI for these changes is pending.
+- Status: Partial until the cross-database CI run passes and the branch push is verified; operational provider validation remains external.
+---

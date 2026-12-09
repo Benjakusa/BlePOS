@@ -15,6 +15,7 @@ use App\Models\Shop;
 use App\Models\UnmatchedMpesaCallback;
 use App\Models\User;
 use App\Services\InventoryService;
+use App\Services\MpesaEncryptionService;
 use App\Services\MpesaStkPushService;
 use App\Services\SaleService;
 use App\Services\ShopContext;
@@ -22,6 +23,9 @@ use App\Services\TenantContext;
 use Database\Seeders\MpesaSandboxSeeder;
 use Database\Seeders\RestaurantTenantSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -276,6 +280,242 @@ class PosMpesaSettlementTest extends TestCase
         $this->assertSame('0.0000', (string) $stock->fresh()->reserved_quantity);
     }
 
+    public function test_stk_query_still_processing_keeps_attempt_and_stock_reservation_open(): void
+    {
+        $transaction = $this->startStkSale();
+        Http::fake([
+            'https://sandbox.safaricom.co.ke/oauth/v1/generate*' => Http::response(['access_token' => 'stk-test-token'], 200),
+            'https://sandbox.safaricom.co.ke/mpesa/stkpushquery/v1/query' => Http::response([
+                'ResponseCode' => '0',
+                'ResultCode' => '4999',
+                'ResultDesc' => 'The transaction is still under processing.',
+                'MerchantRequestID' => $transaction->merchant_request_id,
+                'CheckoutRequestID' => $transaction->checkout_request_id,
+            ], 200),
+        ]);
+
+        try {
+            (new ReconcileMpesaTransactionJob($transaction->id, $transaction->tenant_id))->handle(
+                app(MpesaStkPushService::class),
+                app(SaleService::class),
+            );
+            $this->fail('An in-progress STK Query result must retry instead of marking the payment failed.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('still reports an in-progress payment', $exception->getMessage());
+        }
+
+        $this->assertSame('pending', $transaction->fresh()->status);
+        $this->assertSame('pending_payment', Sale::withoutGlobalScopes()->findOrFail($transaction->sale_id)->status);
+        $this->assertSame('1.0000', (string) InventoryStock::withoutGlobalScopes()
+            ->where('shop_id', $this->shop->id)->where('product_id', $this->product->id)->value('reserved_quantity'));
+    }
+
+    public function test_ambiguous_stk_network_failure_keeps_attempt_unknown_and_stock_reserved(): void
+    {
+        Http::fake([
+            'https://sandbox.safaricom.co.ke/oauth/v1/generate*' => Http::response(['access_token' => 'stk-test-token'], 200),
+            'https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest' => fn () => throw new ConnectionException('Simulated network timeout.'),
+        ]);
+
+        $response = $this->actingAs($this->cashier, 'web')->postJson(route('tenant.pos.mpesa.stk-push'), [
+            'shift_id' => $this->shift->id,
+            'shop_id' => $this->shop->id,
+            'register_id' => $this->register->id,
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
+            'phone_number' => '0712345678',
+        ], ['Idempotency-Key' => 'pos-stk-ambiguous-timeout']);
+        $response->assertAccepted()->assertJsonPath('status', 'unknown');
+        $transaction = MpesaTransaction::query()->where('sale_id', $response->json('sale_id'))->firstOrFail();
+
+        $this->assertSame('unknown', $transaction->fresh()->status);
+        $this->assertSame('pending_payment', Sale::withoutGlobalScopes()->findOrFail($transaction->sale_id)->status);
+        $this->assertSame('1.0000', (string) InventoryStock::withoutGlobalScopes()
+            ->where('shop_id', $this->shop->id)->where('product_id', $this->product->id)->value('reserved_quantity'));
+    }
+
+    public function test_stk_gateway_server_error_keeps_attempt_unknown_and_stock_reserved(): void
+    {
+        Http::swap(new HttpFactory);
+        Http::fake([
+            'https://sandbox.safaricom.co.ke/oauth/v1/generate*' => Http::response(['access_token' => 'stk-server-error-token'], 200),
+            'https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest' => Http::response(['errorMessage' => 'Upstream timeout'], 503),
+        ]);
+
+        $response = $this->actingAs($this->cashier, 'web')->postJson(route('tenant.pos.mpesa.stk-push'), [
+            'shift_id' => $this->shift->id,
+            'shop_id' => $this->shop->id,
+            'register_id' => $this->register->id,
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
+            'phone_number' => '0712345678',
+        ], ['Idempotency-Key' => 'pos-stk-server-error']);
+
+        $response->assertAccepted()->assertJsonPath('status', 'unknown');
+        $transaction = MpesaTransaction::query()->where('sale_id', $response->json('sale_id'))->firstOrFail();
+        $this->assertSame('unknown', $transaction->status);
+        $this->assertSame('pending_payment', Sale::withoutGlobalScopes()->findOrFail($transaction->sale_id)->status);
+        $this->assertSame('1.0000', (string) InventoryStock::withoutGlobalScopes()
+            ->where('shop_id', $this->shop->id)->where('product_id', $this->product->id)->value('reserved_quantity'));
+    }
+
+    public function test_stk_provider_rejection_marks_attempt_failed_and_releases_reservation(): void
+    {
+        Http::swap(new HttpFactory);
+        Http::fake([
+            'https://sandbox.safaricom.co.ke/oauth/v1/generate*' => Http::response(['access_token' => 'stk-rejection-token'], 200),
+            'https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest' => Http::response([
+                'ResponseCode' => '1',
+                'ResponseDescription' => 'Invalid passkey or shortcode.',
+            ], 400),
+        ]);
+
+        $response = $this->actingAs($this->cashier, 'web')->postJson(route('tenant.pos.mpesa.stk-push'), [
+            'shift_id' => $this->shift->id,
+            'shop_id' => $this->shop->id,
+            'register_id' => $this->register->id,
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
+            'phone_number' => '0712345678',
+        ], ['Idempotency-Key' => 'pos-stk-provider-rejection']);
+
+        $response->assertStatus(422)->assertJsonPath('status', 'failed');
+        $transaction = MpesaTransaction::query()->where('sale_id', $response->json('sale_id'))->firstOrFail();
+        $this->assertSame('failed', $transaction->status);
+        $this->assertSame('pending_payment', Sale::withoutGlobalScopes()->findOrFail($transaction->sale_id)->status);
+        $this->assertSame('0.0000', (string) InventoryStock::withoutGlobalScopes()
+            ->where('shop_id', $this->shop->id)->where('product_id', $this->product->id)->value('reserved_quantity'));
+    }
+
+    public function test_oauth_rejection_marks_attempt_failed_and_releases_pos_reservation(): void
+    {
+        Cache::flush();
+        Http::swap(new HttpFactory);
+        Http::fake(fn ($request) => str_contains($request->url(), '/oauth/v1/generate')
+            ? Http::response(['error' => 'invalid_client'], 401)
+            : Http::response(['unexpected' => true], 500));
+
+        $response = $this->actingAs($this->cashier, 'web')->postJson(route('tenant.pos.mpesa.stk-push'), [
+            'shift_id' => $this->shift->id,
+            'shop_id' => $this->shop->id,
+            'register_id' => $this->register->id,
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
+            'phone_number' => '0712345678',
+        ], ['Idempotency-Key' => 'pos-stk-oauth-rejection']);
+
+        $response->assertStatus(422);
+        $transaction = MpesaTransaction::query()->firstOrFail();
+        $this->assertSame('failed', $transaction->status);
+        $this->assertSame('0.0000', (string) InventoryStock::withoutGlobalScopes()
+            ->where('shop_id', $this->shop->id)->where('product_id', $this->product->id)->value('reserved_quantity'));
+    }
+
+    public function test_expired_oauth_token_is_refreshed_before_safe_stk_retry(): void
+    {
+        $this->credential->forceFill([
+            'consumer_key' => app(MpesaEncryptionService::class)->encrypt('refresh-test-'.$this->credential->uuid),
+        ])->save();
+        Cache::flush();
+        Http::swap(new HttpFactory);
+        $oauthRequests = 0;
+        $stkRequests = 0;
+        Http::fake(function ($request) use (&$oauthRequests, &$stkRequests) {
+            if (str_contains($request->url(), '/oauth/v1/generate')) {
+                $oauthRequests++;
+
+                return Http::response(['access_token' => $oauthRequests === 1 ? 'expired-test-token' : 'fresh-test-token'], 200);
+            }
+            if (str_contains($request->url(), '/mpesa/stkpush/v1/processrequest')) {
+                $stkRequests++;
+
+                return $stkRequests === 1
+                    ? Http::response(['errorCode' => '401.001.01'], 401)
+                    : Http::response([
+                        'MerchantRequestID' => 'merchant-refreshed-token',
+                        'CheckoutRequestID' => 'checkout-refreshed-token',
+                        'ResponseCode' => '0',
+                        'CustomerMessage' => 'STK sent',
+                    ], 200);
+            }
+
+            return Http::response(['unexpected' => true], 500);
+        });
+
+        $transaction = $this->startStkSale();
+
+        $this->assertSame('pending', $transaction->fresh()->status);
+        $oauthRequests = Http::recorded(fn ($request) => str_contains($request->url(), '/oauth/v1/generate'));
+        $stkRequests = Http::recorded(fn ($request) => str_contains($request->url(), '/mpesa/stkpush/v1/processrequest'));
+        $this->assertCount(2, $oauthRequests);
+        $this->assertCount(2, $stkRequests);
+        $this->assertSame('Bearer expired-test-token', $stkRequests->first()[0]->header('Authorization')[0]);
+        $this->assertSame('Bearer fresh-test-token', $stkRequests->last()[0]->header('Authorization')[0]);
+    }
+
+    public function test_rotating_consumer_secret_uses_a_new_oauth_cache_entry(): void
+    {
+        Http::swap(new HttpFactory);
+        $oauthRequests = 0;
+        $stkRequests = 0;
+        Http::fake(function ($request) use (&$oauthRequests, &$stkRequests) {
+            if (str_contains($request->url(), '/oauth/v1/generate')) {
+                $oauthRequests++;
+
+                return Http::response(['access_token' => 'rotation-token-'.$oauthRequests], 200);
+            }
+            if (str_contains($request->url(), '/mpesa/stkpush/v1/processrequest')) {
+                $stkRequests++;
+
+                return Http::response([
+                    'MerchantRequestID' => 'merchant-rotation-'.$stkRequests,
+                    'CheckoutRequestID' => 'checkout-rotation-'.$stkRequests,
+                    'ResponseCode' => '0',
+                    'CustomerMessage' => 'STK sent',
+                ], 200);
+            }
+
+            return Http::response(['unexpected' => true], 500);
+        });
+
+        $first = $this->startStkSale(idempotencyKey: 'pos-stk-rotation-first');
+        $this->postJson(route('mpesa.callback', $this->credential->callback_token), $this->callbackPayload(500, $first))
+            ->assertOk()->assertJsonPath('ResultCode', 0);
+
+        $this->credential->forceFill([
+            'consumer_secret' => app(MpesaEncryptionService::class)->encrypt('rotated-secret-'.$this->credential->uuid),
+        ])->save();
+        $this->startStkSale(idempotencyKey: 'pos-stk-rotation-second', expectedOnHand: 9.0);
+
+        $this->assertSame(2, $oauthRequests);
+        $this->assertSame(2, $stkRequests);
+    }
+
+    public function test_invalid_phone_and_fractional_mpesa_split_are_rejected_without_charge(): void
+    {
+        $fractionalSplit = $this->actingAs($this->cashier, 'web')->postJson(route('tenant.pos.mpesa.stk-push'), [
+            'shift_id' => $this->shift->id,
+            'shop_id' => $this->shop->id,
+            'register_id' => $this->register->id,
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
+            'cash_amount' => '199.50',
+            'phone_number' => '0712345678',
+        ], ['Idempotency-Key' => 'pos-stk-fractional-split']);
+        $fractionalSplit->assertStatus(422);
+        $this->assertSame(0, Sale::withoutGlobalScopes()->count());
+        $this->assertSame(0, MpesaTransaction::query()->count());
+
+        Http::fake([
+            'https://sandbox.safaricom.co.ke/oauth/v1/generate*' => Http::response(['access_token' => 'stk-test-token'], 200),
+        ]);
+        $invalidPhone = $this->actingAs($this->cashier, 'web')->postJson(route('tenant.pos.mpesa.stk-push'), [
+            'shift_id' => $this->shift->id,
+            'shop_id' => $this->shop->id,
+            'register_id' => $this->register->id,
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
+            'phone_number' => 'call 0712345678',
+        ], ['Idempotency-Key' => 'pos-stk-invalid-phone']);
+        $invalidPhone->assertStatus(422);
+        $this->assertSame(0, MpesaTransaction::query()->count());
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), '/mpesa/stkpush/v1/processrequest'));
+    }
+
     public function test_reconciliation_job_cannot_load_a_transaction_from_another_tenant(): void
     {
         $transaction = $this->startStkSale();
@@ -460,7 +700,7 @@ class PosMpesaSettlementTest extends TestCase
         $this->assertSame(1, MpesaTransaction::query()->where('sale_id', $transaction->sale_id)->count());
     }
 
-    private function startStkSale(string $cashAmount = '0.00'): MpesaTransaction
+    private function startStkSale(string $cashAmount = '0.00', string $idempotencyKey = 'pos-stk-test-001', float $expectedOnHand = 10.0): MpesaTransaction
     {
         $payload = [
             'shift_id' => $this->shift->id,
@@ -472,12 +712,12 @@ class PosMpesaSettlementTest extends TestCase
         if (bccomp($cashAmount, '0.00', 2) > 0) {
             $payload['cash_amount'] = $cashAmount;
         }
-        $response = $this->actingAs($this->cashier, 'web')->postJson(route('tenant.pos.mpesa.stk-push'), $payload, ['Idempotency-Key' => 'pos-stk-test-001']);
+        $response = $this->actingAs($this->cashier, 'web')->postJson(route('tenant.pos.mpesa.stk-push'), $payload, ['Idempotency-Key' => $idempotencyKey]);
 
         $response->assertStatus(202, $response->getContent())->assertJsonPath('success', true);
         $transaction = MpesaTransaction::query()->where('sale_id', $response->json('sale_id'))->latest('id')->firstOrFail();
         $this->assertDatabaseHas('sales', ['id' => $response->json('sale_id'), 'status' => 'pending_payment']);
-        $this->assertSame(10.0, $this->product->fresh()->getStockInShop($this->shop));
+        $this->assertSame($expectedOnHand, $this->product->fresh()->getStockInShop($this->shop));
         $this->assertSame('1.0000', (string) InventoryStock::withoutGlobalScopes()->where('shop_id', $this->shop->id)->where('product_id', $this->product->id)->value('reserved_quantity'));
         $this->assertNull($this->credential->fresh()->getRawOriginal('callback_token'));
         $this->assertSame(hash('sha256', $this->credential->callback_token), $this->credential->fresh()->callback_token_hash);

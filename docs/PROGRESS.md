@@ -1,13 +1,13 @@
 # BlePOS Progress Ledger
 
 ## Session header
-- Last updated: 2026-12-09 07:06 UTC / 10:06 EAT
+- Last updated: 2026-12-09 07:47 UTC / 10:47 EAT
 - Last agent / session ID: Codex M-Pesa integration hardening
 - Current tier / phase: M-Pesa payment hardening, split tender, and release verification.
 - Build status: `npm run build` passed (2026-12-08).
-- Last full test run: 476 tests; SQLite passed 475 and skipped the database-lock concurrency test (2026-12-09).
-- Resume verification: SQLite 4,286 assertions; feature branch `codex/mpesa-integration-hardening`; local M-Pesa/billing regression set 37 passed; Pint and asset build passed. CI and Security analysis passed on `a83fa23`; see the latest `PROGRESS_LOG.md` entry for job IDs.
-- Git working branch / checkpoint: `codex/mpesa-integration-hardening`; implementation commit `b28802d` is pushed and draft PR #2 is open.
+- Last full test run: 487 tests; SQLite passed 485 and skipped two database-lock concurrency tests (2026-12-09).
+- Resume verification: SQLite 4,358 assertions; feature branch `codex/mpesa-integration-hardening`; focused M-Pesa/billing set 47 passed / 415 assertions; Pint passed. CI and Security analysis passed on `e39fb9e`; local follow-up changes are awaiting CI.
+- Git working branch / checkpoint: `codex/mpesa-integration-hardening`; branch checkpoint `e39fb9e` is pushed and draft PR #2 is open.
 
 ### Current production-readiness checkpoint — 2026-12-08
 
@@ -33,7 +33,7 @@
 
 ## App review remediation — 2026-11-25
 
-- Status: **IMPLEMENTED within the requested scope; M-Pesa requirements excluded per user instruction.** This does not certify production readiness or live provider/regulatory behavior.
+- Status at this review's 2026-11-25 checkpoint: **IMPLEMENTED within that review's scope; M-Pesa requirements were deferred then.** M-Pesa implementation and mocked regression evidence were added later in `PROGRESS_LOG.md` L-0150/L-0151; provider/live verification remains operational work.
 - Implemented in the worktree: server-derived product prices and tax, permission-gated discounts, exact paid-or-authorized-credit settlement, provider-payment blocking until verified, sale idempotency fingerprinting, pending subscription payment attempts, pharmacy batch/expiry/quarantine/prescription checks in checkout with dispensing records, fail-closed tenant/shop scopes and context cleanup, tenant MFA enrollment/challenge/recovery, production boot assertions, trusted-proxy configuration, CI workflow, and corrected industry/API docs.
 - Additional hardening in this session: duplicate checkout keys are bound to a request fingerprint; controlled-substance authorization cannot name another user; tenant MFA markers are cleared at login and expire; backup snapshots use a consistent SQLite snapshot and compare checksums to stored bytes; restore integrity checks require `ok`; recovery-readiness and queue-backlog probes are recorded; daily backup and retention commands are scheduled, with expired artifact bytes removed while audit metadata remains; stale Vite hot files are ignored unless the Vite client endpoint is reachable, so compiled platform styles remain available after server restarts.
 - Backup/restore limits: MySQL/PostgreSQL snapshot creation requires `mysqldump`/`pg_dump`; isolated restore currently supports SQLite only. Tenant-only snapshots and asset snapshots remain unavailable; the host must run Laravel's scheduler and set off-host storage/retention policies. Production-engine restore drills remain an operator task. The console never claims production recovery.
@@ -42,7 +42,7 @@
 
 ## P0/P1 Remediation — 2026-11-25
 
-- Current suite: **CURRENT SUITE: 476 tests, 4,286 assertions** (`php artisan test --compact` on SQLite; the concurrency test is explicitly skipped because SQLite does not model row locks). `README.md` and this ledger use the same marker; `scripts/progress-check --verify-count` compares it with a fresh suite run.
+- Current suite: **CURRENT SUITE: 487 tests, 4,358 assertions** (`php artisan test --compact` on SQLite; both MySQL/PostgreSQL row-lock concurrency tests are skipped because SQLite does not model those locks). `README.md` and this ledger use the same marker; `scripts/progress-check --verify-count` compares it with a fresh suite run.
 - P0-1 POS: **PARTIAL**. Server DB prices/tax, discount permission/cap, required idempotency key, duplicate fingerprint, transaction stock lock, and payment/credit balance checks are covered. `PendingSaleReservationConcurrencyTest` exercises two independent workers contending on one pending sale against MySQL and PostgreSQL; SQLite skips it because SQLite does not model row locks.
 - P0-2 billing: **PARTIAL**. STK creates pending payment attempts and activation is only in verified settlement/reconciliation paths; arbitrary service payment recording now requires source, evidence, and a platform reconciler. `test_billing_service_rejects_payment_without_verified_reconciliation_source` and tenant payment tests pass. Subscription `awaiting_payment` lifecycle and the full route-level step-up audit scenario still need coverage.
 - P0-3 callbacks: **CODE PATH WIRED; PROVIDER VALIDATION OPERATIONAL**. A valid callback now calls the POS sale finalizer and reserves/settles stock atomically; callback reconciliation tests cover duplicate and mismatched events. No live provider callback or settlement was exercised.
@@ -65,20 +65,20 @@
 - Verification in this follow-up: `php artisan test --compact` — 243 passed, 2,491 assertions; `vendor/bin/pint --test` — passed; `npm run build` — passed; browser acceptance — 4 passed, including centered-card positioning, hidden split panel, stale Vite fallback with HTTP 200 CSS, and computed platform shell/sidebar styles.
 
 ## RESUME POINT
-- Next action (exact): Obtain review of draft PR #2 and complete deployment-side Daraja sandbox configuration before live-provider verification.
-- Preconditions / what must be true first: Preserve the pushed feature branch and open draft PR; do not claim the M-Pesa integration is production verified from mocked tests.
-- Files in flight: M-Pesa credential, STK, callback, POS split-tender, migration, documentation, and regression-test changes on `codex/mpesa-integration-hardening`.
-- First commands to run on resume: `gh api repos/Benjakusa/BlePOS/actions/runs/48246310709/jobs --jq '.jobs[]|[.name,.status,.conclusion]|@tsv'`; inspect failed logs after the workflow completes.
+- Next action (exact): Commit and push the tested M-Pesa concurrency/failure-safety follow-up to the existing feature branch, then verify its CI and Security jobs.
+- Preconditions / what must be true first: Preserve unrelated work and the open draft PR; do not claim live provider validation from mocked tests or CI.
+- Files in flight: STK/reconciliation safety, credential cache isolation, concurrent initiation coverage, and updated test markers/integration documentation on `codex/mpesa-integration-hardening`.
+- First commands to run on resume: `git status --short`; after the push, inspect the newest CI and Security workflow runs for the feature branch.
 
 ## Latest session verification
 | Suite | Command | Date | Passed | Failed | Skipped | Notes |
 |---|---|---|---:|---:|---:|---|
-| Current authoritative PHP suite | `php artisan test --compact` | 2026-12-09 | 475 | 0 | 1 | **CURRENT SUITE: 476 tests, 4,286 assertions**; SQLite suite, database-lock concurrency test skipped. |
-| Focused M-Pesa and billing regression | `php artisan test --compact tests/Feature/PosMpesaSettlementTest.php tests/Feature/MpesaCredentialVaultTest.php tests/Feature/MpesaCallbackReconciliationTest.php tests/Feature/TenantSubscriptionPaymentTest.php` | 2026-12-09 | 37 | 0 | 0 | 343 assertions; includes POS split tender, callback replay, inactive credential settlement, and platform invoice callbacks. |
+| Current authoritative PHP suite | `php artisan test --compact` | 2026-12-09 | 485 | 0 | 2 | **CURRENT SUITE: 487 tests, 4,358 assertions**; SQLite skips the pending-sale and M-Pesa initiation row-lock concurrency tests. |
+| Focused M-Pesa and billing regression | `php artisan test --compact tests/Feature/PosMpesaSettlementTest.php tests/Feature/MpesaCredentialVaultTest.php tests/Feature/MpesaCallbackReconciliationTest.php tests/Feature/TenantSubscriptionPaymentTest.php` | 2026-12-09 | 47 | 0 | 0 | 415 assertions; includes split tender, callbacks/replay, branch/tenant credential selection, OAuth rotation and reconciliation. |
 | Current PHP style | `vendor/bin/pint --test` | 2026-12-09 | Passed | — | — | Changed PHP files formatted; final style check recorded after remediation. |
 | Current frontend build | `npm run build` | 2026-12-09 | Passed | — | — | Vite production assets generated. |
-| Current remote CI matrix | GitHub Actions run `48247864055` | 2026-12-09 | 6 jobs passed | 0 | 0 | Current HEAD `a83fa232d63f94a6e1f4eb2fdda080dcc436231d`; SQLite/MySQL/PostgreSQL on PHP 8.3 and 8.4. PR-triggered duplicate run `48247872590` also passed all six jobs. |
-| Current security analysis | GitHub Actions run `48247872625` | 2026-12-09 | Passed | — | — | `static-and-dependency-analysis` succeeded on the same current HEAD. |
+| Current remote CI matrix | GitHub Actions run `48249239244` | 2026-12-09 | 6 jobs passed | 0 | 0 | Committed HEAD `e39fb9e57538bfde517e9956a5c0a20cc76d9705`; SQLite/MySQL/PostgreSQL on PHP 8.3 and 8.4. Follow-up code changes are not covered yet. |
+| Current security analysis | GitHub Actions run `48249239229` | 2026-12-09 | Passed | — | — | `static-and-dependency-analysis` succeeded on committed HEAD `e39fb9e5`; follow-up code changes are not covered yet. |
 | Focused release hardening | `php artisan test --compact tests/Feature/ReleaseHardeningTest.php tests/Feature/TenantCatalogTest.php tests/Feature/PosProductImageAndStkPushTest.php tests/Feature/TenantPosAndShiftTest.php tests/Feature/PharmacyCheckoutSafetyTest.php` | 2026-11-25 | 18 | 0 | 0 | 96 assertions. |
 | Current full PHP regression | php artisan test --compact | 2026-11-25 | 284 | 0 | 0 | 2,686 assertions; includes ParcelWay permissions, demo seeding, and industry-module feature suites. |
 | ParcelWay demo seed | php artisan db:seed --class=ParcelDeliveryDemoSeeder | 2026-11-25 | Passed | — | — | Idempotent seed creates ParcelWay with four offices and seven branch-assigned staff accounts. |
