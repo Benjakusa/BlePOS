@@ -1885,7 +1885,8 @@
   - `BrowserAcceptanceSeeder` omitted `HotelTenantSeeder` and `DemoBusinessesSeeder` (`hotel.owner@blepos.co.ke`, `frontdesk@liftlab.test`) after PHPUnit `RefreshDatabase` wiped `database/database.sqlite` in CI SQLite jobs, and `loginHotelOwner()` in `tests/e2e/mobile-tablet-responsive.spec.js` inspected `page.url()` before redirect off `/tenant/login` completed.
 - Fixes implemented:
   - Updated `app/Services/MpesaStkPushService.php` to lock existing parent records (`PlatformPayment`, `Sale`, `MpesaCredential`) before checking `idempotency_key_hash` without gap locking.
-  - Updated `tests/Feature/ConcurrentMpesaInitiationTest.php` to provision complete pending sales via `SaleService::createPendingMpesaSale()`, pass per-worker idempotency keys, and clean up all generated child/journal/inventory rows.
+  - Updated `app/Services/SaleService.php` (`finalizeVerifiedMpesaSale`) to bind both `TenantContext` and `ShopContext` (restoring `allowsAllTenants`/`allowsAllShops` cleanly in `finally`) and query tenant/shop-scoped `User`/`Register`/`CashierShift` records safely in unauthenticated webhook/forked contexts.
+  - Updated `tests/Feature/ConcurrentMpesaInitiationTest.php` to provision complete pending sales via `SaleService::createPendingMpesaSale(..., notes: null, diningTableId: null, ...)`, pass per-worker idempotency keys, and clean up all generated child/journal/inventory rows.
   - Updated `database/seeders/BrowserAcceptanceSeeder.php` to invoke `ModuleCatalogueSeeder`, `HotelTenantSeeder`, and `DemoBusinessesSeeder` with clean MFA resets, and updated `tests/e2e/mobile-tablet-responsive.spec.js` to await post-login redirect.
 - Local verification:
   - `php artisan test --compact`: 507 tests, 505 passed, 0 failed, 2 skipped (row-lock concurrency tests on SQLite), 4,560 assertions.

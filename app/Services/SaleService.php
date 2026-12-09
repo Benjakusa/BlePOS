@@ -712,21 +712,30 @@ class SaleService
 
             abort_unless(is_array($payload) && isset($payload['items'], $payload['payments']), 409, 'Pending checkout details are unavailable.');
             $previousTenant = TenantContext::getTenant();
+            $previousShop = ShopContext::getShop();
+            $previousAllowAllTenants = TenantContext::allowsAllTenants();
+            $previousAllowAllShops = ShopContext::allowsAllShops();
+            $saleShop = Shop::withoutGlobalScopes()->where('tenant_id', $sale->tenant_id)->findOrFail($sale->shop_id);
             TenantContext::setTenant($sale->tenant);
+            ShopContext::setShop($saleShop);
             try {
-                $user = User::query()->findOrFail($sale->user_id);
+                $user = User::withoutGlobalScopes()->where('tenant_id', $sale->tenant_id)->findOrFail($sale->user_id);
+                $register = Register::withoutGlobalScopes()->where('tenant_id', $sale->tenant_id)->where('shop_id', $saleShop->id)->findOrFail($sale->register_id);
+                $shift = $sale->cashier_shift_id
+                    ? CashierShift::withoutGlobalScopes()->where('tenant_id', $sale->tenant_id)->find($sale->cashier_shift_id)
+                    : null;
                 // A callback may arrive after the timeout job released the reservation.
                 // Reacquire atomically; if unavailable the paid attempt is flagged for refund.
                 $this->inventory->reserveForPendingSale($sale, $payload['items'], $user);
                 $this->inventory->settlePendingSaleReservation($sale, 'consumed');
 
                 $completedSale = $this->createSale(
-                    shop: Shop::query()->findOrFail($sale->shop_id),
-                    register: Register::query()->findOrFail($sale->register_id),
+                    shop: $saleShop,
+                    register: $register,
                     user: $user,
                     items: $payload['items'],
                     payments: $payload['payments'],
-                    shift: $sale->cashierShift,
+                    shift: $shift,
                     notes: $payload['notes'] ?? $sale->notes,
                     diningTableId: $sale->dining_table_id ? (int) $sale->dining_table_id : null,
                     idempotencyKey: (string) $sale->idempotency_key,
@@ -744,7 +753,16 @@ class SaleService
 
                 return $completedSale;
             } finally {
-                TenantContext::setTenant($previousTenant);
+                if ($previousAllowAllTenants) {
+                    TenantContext::allowAllTenants();
+                } else {
+                    TenantContext::setTenant($previousTenant);
+                }
+                if ($previousAllowAllShops) {
+                    ShopContext::allowAllShops();
+                } else {
+                    ShopContext::setShop($previousShop);
+                }
             }
         });
     }

@@ -135,6 +135,8 @@ class ConcurrentMpesaInitiationTest extends TestCase
                         user: $users[$index],
                         items: [['product_id' => $products[$index]->id, 'quantity' => '1.0000']],
                         shift: $shifts[$index],
+                        notes: null,
+                        diningTableId: null,
                         idempotencyKey: 'concurrent-sale-'.$suffix.'-'.$index,
                     );
                 } finally {
