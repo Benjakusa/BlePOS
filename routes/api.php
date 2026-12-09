@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\PublicSite\ContactSubmissionController;
+use App\Http\Controllers\SmsWebhookController;
 use App\Http\Controllers\Tenant\EtimsCallbackController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,3 +20,8 @@ Route::post('/digitax/callback/{token}', EtimsCallbackController::class)
     ->where('token', '[a-f0-9]{48}')
     ->middleware('throttle:120,1')
     ->name('digitax.callback');
+
+Route::post('/sms/webhooks/status', [SmsWebhookController::class, 'status'])
+    ->middleware('throttle:120,1')->name('sms.webhook.status');
+Route::post('/sms/webhooks/inbound', [SmsWebhookController::class, 'inbound'])
+    ->middleware('throttle:120,1')->name('sms.webhook.inbound');

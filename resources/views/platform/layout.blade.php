@@ -119,6 +119,14 @@
                     <i class="bi bi-phone"></i>
                     <span class="nav-label">M-Pesa Integrations</span>
                 </a>
+                @if(auth('platform')->user()->hasPermission('platform.sms.manage'))
+                <a href="{{ route('platform.sms.index') }}"
+                   class="nav-link {{ request()->routeIs('platform.sms.*') ? 'active' : '' }}"
+                   aria-label="SMS Management">
+                    <i class="bi bi-chat-dots"></i>
+                    <span class="nav-label">SMS Management</span>
+                </a>
+                @endif
             @endif
             @if(auth('platform')->user()->hasPermission('platform.compliance.view'))
                 <a href="{{ route('platform.etims-settings.index') }}"

@@ -49,6 +49,7 @@ class PlatformRolePermissionMatrixTest extends TestCase
                 'platform.provisioning.abort',
                 'platform.infrastructure.view',
                 'platform.tenants.update',
+                'platform.sms.manage',
             ],
             'security-officer' => [
                 'platform.dashboard.view',

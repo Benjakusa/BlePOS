@@ -41,6 +41,7 @@ class PlatformRoleSeeder extends Seeder
             'platform.compliance.view' => ['compliance', 'view'],
             'platform.etims.manage' => ['compliance', 'etims.manage'],
             'platform.integrations.mpesa.manage' => ['integrations', 'mpesa.manage'],
+            'platform.sms.manage' => ['integrations', 'sms.manage'],
             'platform.integrations.etims.manage' => ['integrations', 'etims.manage'],
             'platform.infrastructure.view' => ['infrastructure', 'view'],
         ];
@@ -56,7 +57,7 @@ class PlatformRoleSeeder extends Seeder
         $allPermissionIds = PlatformPermission::query()->pluck('id')->all();
         $roleDefinitions = [
             'super-administrator' => ['Super Administrator', 'Full platform control plane administration; tenant business data remains restricted.', $allPermissionIds],
-            'platform-operations-administrator' => ['Platform Operations Administrator', 'Tenant lifecycle, provisioning and infrastructure operations.', ['platform.dashboard.view', 'platform.tenants.view', 'platform.tenants.update', 'platform.tenants.suspend', 'platform.tenants.reactivate', 'platform.provisioning.view', 'platform.provisioning.retry', 'platform.provisioning.abort', 'platform.infrastructure.view']],
+            'platform-operations-administrator' => ['Platform Operations Administrator', 'Tenant lifecycle, provisioning and infrastructure operations.', ['platform.dashboard.view', 'platform.tenants.view', 'platform.tenants.update', 'platform.tenants.suspend', 'platform.tenants.reactivate', 'platform.provisioning.view', 'platform.provisioning.retry', 'platform.provisioning.abort', 'platform.infrastructure.view', 'platform.sms.manage']],
             'billing-administrator' => ['Billing Administrator', 'Plans, subscriptions and platform billing.', ['platform.dashboard.view', 'platform.tenants.view', 'platform.billing.view', 'platform.billing.plans.manage', 'platform.billing.subscriptions.manage']],
             'support-agent' => ['Support Agent', 'Tenant metadata and support workflows.', ['platform.dashboard.view', 'platform.tenants.view', 'platform.support.view']],
             'compliance-etims-officer' => ['Compliance / eTIMS Officer', 'Compliance metadata and eTIMS oversight.', ['platform.dashboard.view', 'platform.tenants.view', 'platform.compliance.view', 'platform.etims.manage', 'platform.integrations.etims.manage']],
