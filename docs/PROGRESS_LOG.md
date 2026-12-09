@@ -1840,3 +1840,11 @@
 - Operational limits: No real production credentials, Safaricom sandbox API calls, or real-money transactions were executed; all automated M-Pesa tests mock Daraja HTTP responses.
 - Status: Ready for final `progress-check --verify-count`, commit, and push to `codex/mpesa-integration-hardening`.
 ---
+
+## L-0158 | 2026-12-09 10:17 UTC | 2026-12-09 13:17 EAT | agent: Antigravity | tier/phase: MFA setup/challenge wrong-code validation handling
+- Activity type: FIX + TEST + DOCUMENTATION
+- Replaced `abort_unless(..., 422, 'Authenticator code is invalid.')` in `TenantMfaController::confirmSetup()` with `back()->withErrors(['code' => 'Wrong code.'])` and standardized wrong-code errors across `TenantMfaController::verify()` and `Platform\MfaController`, with styled responsive alert rendering on `resources/views/tenant/auth/mfa-setup.blade.php`.
+- Added regression coverage `test_invalid_mfa_code_redirects_back_with_wrong_code_error` in `tests/Feature/TenantAuthTest.php`.
+- Verification: `php artisan test --compact` — 502 tests, 500 passed, 2 skipped, 4,501 assertions; `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors).
+- Status: Complete and pushed to `codex/mpesa-integration-hardening`.
+---
