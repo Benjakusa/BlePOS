@@ -1,12 +1,12 @@
 # BlePOS Progress Ledger
 
 ## Session header
-- Last updated: 2026-12-10 11:44 UTC / 14:44 EAT
-- Last agent / session ID: Codex Twilio SMS queue safety follow-up
-- Current tier / phase: Twilio SMS reliability, consent revalidation, and CI verification.
+- Last updated: 2026-12-10 12:11 UTC / 15:11 EAT
+- Last agent / session ID: Codex SMS cross-database CI remediation
+- Current tier / phase: Twilio SMS reliability, MySQL migration compatibility, and CI verification.
 - Build status: `npm run build` passed (2026-12-10).
 - Last full test run: 520 tests; SQLite passed 518 and skipped two MySQL/PostgreSQL database-lock concurrency tests (`PendingSaleReservationConcurrencyTest`, `ConcurrentMpesaInitiationTest`) (2026-12-10).
-- Resume verification: SQLite 4,658 assertions; feature branch `codex/mpesa-integration-hardening`; Pint (`--test`) passed. Coverage could not run locally because PCOV/Xdebug is unavailable; GitHub CI coverage remains to be verified.
+- Resume verification: SQLite 4,658 assertions; feature branch `codex/mpesa-integration-hardening`; Pint (`--test`) passed. GitHub CI found an overlong generated MySQL SMS event index name; explicit short-name fix is in progress. Coverage could not run locally because PCOV/Xdebug is unavailable.
 - Git working branch / checkpoint: `codex/mpesa-integration-hardening`; updates committed and pushed to existing feature branch.
 
 ### Current production-readiness checkpoint — 2026-12-08
@@ -61,6 +61,7 @@
 - Status: **PARTIAL; core queued-send safeguards added.** Campaign recipients are now claimed atomically so duplicate queue deliveries cannot send twice. Workers recheck current account-scoped consent before submitting to Twilio and release reserved segments when consent is missing or opted out.
 - Validation: `php artisan test --compact` — 520 tests, 518 passed, 2 skipped, 4,658 assertions; focused SMS suite — 11 passed; full Pint — passed; `npm run build` — passed. Local coverage could not run because the PHP runtime has no PCOV/Xdebug driver. The GitHub matrix and coverage floor still require the remote CI result.
 - Known SMS gaps remain documented in `docs/TWILIO_SMS.md`: scheduled/cancelable campaigns, country and currency price-based billing, automatic provider usage reconciliation, tenant business verification workflow, and full platform contact import/segmentation are not implemented.
+- Remote CI follow-up: run `48541313529` exposed MySQL error 1059 on the generated unique index for SMS delivery events. The migration now supplies the explicit short index name `sms_delivery_callback_unique`; this fix must pass the rerun matrix before marking CI green.
 
 ## Platform styling restart follow-up — 2026-11-25
 

@@ -158,7 +158,7 @@ return new class extends Migration
             $table->string('error_code', 80)->nullable();
             $table->timestamp('received_at');
             $table->timestamps();
-            $table->unique(['account_sid', 'message_sid', 'message_status']);
+            $table->unique(['account_sid', 'message_sid', 'message_status'], 'sms_delivery_callback_unique');
         });
     }
 

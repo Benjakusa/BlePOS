@@ -1916,3 +1916,13 @@
 - Status label(s) after this activity: PARTIAL; remote matrix, coverage, Playwright, audit, and push verification pending.
 - Follow-ups / next action: Finish locally available CI checks, commit only SMS changes plus required test-count docs, push current branch, then inspect GitHub Actions results and address any CI failures.
 ---
+## L-0165 | 2026-12-10 12:11 UTC | 2026-12-10 15:11 EAT | agent: Codex | tier/phase: SMS MySQL CI migration fix
+- Activity type: FIX + TEST
+- What and why: GitHub CI caught MySQL identifier error 1059 because the generated SMS delivery-event unique index name exceeded MySQL's 64-character limit. Set the index's explicit name to `sms_delivery_callback_unique`.
+- Files created / modified: `database/migrations/2026_12_09_000001_create_sms_module_tables.php`, `docs/PROGRESS.md`, `docs/PROGRESS_LOG.md`.
+- Migrations: Corrected the explicit unique index identifier in the SMS migration; schema and uniqueness semantics are unchanged.
+- Commands run (secrets redacted): Queried the failed MySQL GitHub Actions log for `48541313529`; rerun pending.
+- Actual results (exit codes, counts, error summaries): Remote MySQL PHP 8.3 and 8.4 migration jobs failed with SQLSTATE 42000 / MySQL 1059 on `sms_delivery_events_account_sid_message_sid_message_status_unique`. Fix applied; no post-fix validation yet.
+- Status label(s) after this activity: PARTIAL; CI rerun and GitHub Actions results pending.
+- Follow-ups / next action: Run SQLite migration/tests locally, commit and push the short index-name fix, then monitor all DB/PHP CI jobs and security analysis to completion.
+---
