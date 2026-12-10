@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\PlatformSmsSetting;
 use App\Models\SmsCampaignRecipient;
+use App\Models\SmsContact;
 use App\Models\TenantSmsAccount;
 use App\Services\SmsWalletService;
 use App\Services\TwilioSmsException;
@@ -29,14 +30,38 @@ class SendSmsCampaignRecipient implements ShouldQueue
 
     public function handle(TwilioSmsService $twilio): void
     {
-        $recipient = SmsCampaignRecipient::query()->with('campaign')->find($this->recipientId);
-        if (! $recipient || $recipient->status !== 'queued') {
+        // Claim the recipient with a conditional update so duplicate queue deliveries
+        // cannot both pass a read-then-write check and submit the same SMS.
+        $claimed = SmsCampaignRecipient::query()
+            ->whereKey($this->recipientId)
+            ->where('status', 'queued')
+            ->update(['status' => 'processing', 'updated_at' => now()]);
+        if ($claimed !== 1) {
             return;
         }
 
-        $recipient->update(['status' => 'processing']);
+        $recipient = SmsCampaignRecipient::query()->with('campaign')->find($this->recipientId);
+        if (! $recipient) {
+            return;
+        }
         $campaign = $recipient->campaign;
         try {
+            // Consent may have changed while the campaign was waiting in the queue.
+            // Recheck the owning account and message purpose immediately before sending.
+            $contact = SmsContact::query()
+                ->whereKey($recipient->contact_id)
+                ->where('phone_e164', $recipient->phone_e164)
+                ->where('account_type', $campaign->scope)
+                ->when($campaign->scope === 'tenant', fn ($query) => $query->where('tenant_id', $campaign->tenant_id), fn ($query) => $query->whereNull('tenant_id'))
+                ->first();
+            $consentIsValid = $contact && $contact->consent_status === 'opted_in'
+                && ($campaign->purpose !== 'marketing' || in_array($contact->consent_purpose, ['marketing', 'both'], true));
+            if (! $consentIsValid) {
+                $this->cancelWithoutSending($recipient, $campaign);
+
+                return;
+            }
+
             if ($campaign->scope === 'platform') {
                 $account = PlatformSmsSetting::query()->firstOrFail();
             } else {
@@ -120,6 +145,19 @@ class SendSmsCampaignRecipient implements ShouldQueue
                 'error_code' => substr(class_basename($exception), 0, 80),
             ])->save();
             app(SmsWalletService::class)->release($locked, 'Twilio rejected SMS before submission');
+            $this->completeCampaignIfFinished($campaign->id);
+        });
+    }
+
+    private function cancelWithoutSending(SmsCampaignRecipient $recipient, $campaign): void
+    {
+        DB::transaction(function () use ($recipient, $campaign): void {
+            $locked = SmsCampaignRecipient::query()->whereKey($recipient->id)->lockForUpdate()->first();
+            if (! $locked || $locked->status !== 'processing') {
+                return;
+            }
+            $locked->forceFill(['status' => 'cancelled', 'error_code' => 'consent_not_valid'])->save();
+            app(SmsWalletService::class)->release($locked, 'Recipient consent was not valid at send time');
             $this->completeCampaignIfFinished($campaign->id);
         });
     }

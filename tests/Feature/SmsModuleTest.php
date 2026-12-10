@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendSmsCampaignRecipient;
 use App\Models\PlatformSmsSetting;
 use App\Models\SmsCampaign;
 use App\Models\SmsCampaignRecipient;
@@ -234,5 +235,71 @@ class SmsModuleTest extends TestCase
 
         $this->assertTrue($verifier->verify($url, $parameters, $signature, 'auth-token'));
         $this->assertFalse($verifier->verify($url, $parameters, $signature, 'different-token'));
+    }
+
+    public function test_duplicate_queue_delivery_cannot_submit_a_recipient_twice(): void
+    {
+        Http::fake(['api.twilio.com/*' => Http::response(['sid' => 'SM'.str_repeat('d', 32), 'status' => 'queued'], 201)]);
+        $tenant = Tenant::factory()->create();
+        TenantSmsAccount::query()->create([
+            'tenant_id' => $tenant->id, 'account_sid' => 'AC'.str_repeat('a', 32), 'auth_token' => 'child-auth-token',
+            'api_key_sid' => 'SK'.str_repeat('b', 32), 'api_key_secret' => 'child-api-secret',
+            'status' => 'active', 'sender_number' => '+254700000001',
+        ]);
+        SmsWallet::query()->create(['tenant_id' => $tenant->id, 'available_segments' => 0, 'reserved_segments' => 1]);
+        $contact = SmsContact::query()->create([
+            'tenant_id' => $tenant->id, 'account_type' => 'tenant', 'name' => 'Amina', 'phone_e164' => '+254700000002',
+            'consent_status' => 'opted_in', 'consent_purpose' => 'transactional', 'consent_source' => 'Signed form', 'consented_at' => now(),
+        ]);
+        $campaign = SmsCampaign::query()->create([
+            'scope' => 'tenant', 'tenant_id' => $tenant->id, 'name' => 'Notice', 'purpose' => 'transactional',
+            'body' => 'Hello', 'status' => 'queued', 'idempotency_key' => '66666666-6666-4666-8666-666666666666',
+            'recipient_count' => 1, 'estimated_segments' => 1,
+        ]);
+        $recipient = SmsCampaignRecipient::query()->create([
+            'campaign_id' => $campaign->id, 'tenant_id' => $tenant->id, 'contact_id' => $contact->id,
+            'phone_e164' => $contact->phone_e164, 'body' => 'Hello', 'segments' => 1, 'status' => 'queued',
+        ]);
+
+        $job = new SendSmsCampaignRecipient($recipient->id);
+        $job->handle(app(TwilioSmsService::class));
+        $job->handle(app(TwilioSmsService::class));
+
+        Http::assertSentCount(1);
+        $this->assertSame('submitted', $recipient->fresh()->status);
+        $this->assertSame(1, SmsWalletTransaction::query()->where('type', 'consume')->count());
+    }
+
+    public function test_worker_releases_reservation_if_contact_opts_out_before_send(): void
+    {
+        Http::fake();
+        $tenant = Tenant::factory()->create();
+        TenantSmsAccount::query()->create([
+            'tenant_id' => $tenant->id, 'account_sid' => 'AC'.str_repeat('a', 32), 'auth_token' => 'child-auth-token',
+            'api_key_sid' => 'SK'.str_repeat('b', 32), 'api_key_secret' => 'child-api-secret',
+            'status' => 'active', 'sender_number' => '+254700000001',
+        ]);
+        $wallet = SmsWallet::query()->create(['tenant_id' => $tenant->id, 'available_segments' => 0, 'reserved_segments' => 1]);
+        $contact = SmsContact::query()->create([
+            'tenant_id' => $tenant->id, 'account_type' => 'tenant', 'name' => 'Amina', 'phone_e164' => '+254700000003',
+            'consent_status' => 'opted_out', 'consent_purpose' => 'transactional', 'consent_source' => 'Signed form', 'consented_at' => now(), 'opted_out_at' => now(),
+        ]);
+        $campaign = SmsCampaign::query()->create([
+            'scope' => 'tenant', 'tenant_id' => $tenant->id, 'name' => 'Notice', 'purpose' => 'transactional',
+            'body' => 'Hello', 'status' => 'queued', 'idempotency_key' => '77777777-7777-4777-8777-777777777777',
+            'recipient_count' => 1, 'estimated_segments' => 1,
+        ]);
+        $recipient = SmsCampaignRecipient::query()->create([
+            'campaign_id' => $campaign->id, 'tenant_id' => $tenant->id, 'contact_id' => $contact->id,
+            'phone_e164' => $contact->phone_e164, 'body' => 'Hello', 'segments' => 1, 'status' => 'queued',
+        ]);
+
+        (new SendSmsCampaignRecipient($recipient->id))->handle(app(TwilioSmsService::class));
+
+        Http::assertNothingSent();
+        $this->assertSame('cancelled', $recipient->fresh()->status);
+        $this->assertSame(1, $wallet->fresh()->available_segments);
+        $this->assertSame(0, $wallet->fresh()->reserved_segments);
+        $this->assertSame(1, SmsWalletTransaction::query()->where('type', 'release')->count());
     }
 }

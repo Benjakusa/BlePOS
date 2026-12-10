@@ -1,12 +1,12 @@
 # BlePOS Progress Ledger
 
 ## Session header
-- Last updated: 2026-12-09 13:20 UTC / 16:20 EAT
-- Last agent / session ID: Antigravity POS barcode/SKU scanner & CI/CD verification
-- Current tier / phase: POS HID barcode/SKU scanner hardening, suffix tolerance, global scan buffer, failure feedback, and E2E/feature verification.
-- Build status: `npm run build` passed (2026-12-09).
-- Last full test run: 509 tests; SQLite passed 507 and skipped two MySQL/PostgreSQL database-lock concurrency tests (`PendingSaleReservationConcurrencyTest`, `ConcurrentMpesaInitiationTest`) (2026-12-09).
-- Resume verification: SQLite 4,584 assertions; feature branch `codex/mpesa-integration-hardening`; Pint (`--test`) and PHPStan (`0` errors) passed; Playwright E2E passed all 12 browser tests.
+- Last updated: 2026-12-10 11:44 UTC / 14:44 EAT
+- Last agent / session ID: Codex Twilio SMS queue safety follow-up
+- Current tier / phase: Twilio SMS reliability, consent revalidation, and CI verification.
+- Build status: `npm run build` passed (2026-12-10).
+- Last full test run: 520 tests; SQLite passed 518 and skipped two MySQL/PostgreSQL database-lock concurrency tests (`PendingSaleReservationConcurrencyTest`, `ConcurrentMpesaInitiationTest`) (2026-12-10).
+- Resume verification: SQLite 4,658 assertions; feature branch `codex/mpesa-integration-hardening`; Pint (`--test`) passed. Coverage could not run locally because PCOV/Xdebug is unavailable; GitHub CI coverage remains to be verified.
 - Git working branch / checkpoint: `codex/mpesa-integration-hardening`; updates committed and pushed to existing feature branch.
 
 ### Current production-readiness checkpoint — 2026-12-08
@@ -42,7 +42,7 @@
 
 ## P0/P1 Remediation — 2026-11-25
 
-- Current suite: **CURRENT SUITE: 509 tests, 4,584 assertions** (`php artisan test --compact` on SQLite; both MySQL/PostgreSQL row-lock concurrency tests are skipped because SQLite does not model those locks). `README.md` and this ledger use the same marker; `scripts/progress-check --verify-count` compares it with a fresh suite run.
+- Current suite: **CURRENT SUITE: 520 tests, 4,658 assertions** (`php artisan test --compact` on SQLite; both MySQL/PostgreSQL row-lock concurrency tests are skipped because SQLite does not model those locks). `README.md` and this ledger use the same marker; `scripts/progress-check --verify-count` compares it with a fresh suite run.
 - P0-1 POS: **PARTIAL**. Server DB prices/tax, discount permission/cap, required idempotency key, duplicate fingerprint, transaction stock lock, and payment/credit balance checks are covered. `PendingSaleReservationConcurrencyTest` exercises two independent workers contending on one pending sale against MySQL and PostgreSQL; SQLite skips it because SQLite does not model row locks.
 - P0-2 billing: **PARTIAL**. STK creates pending payment attempts and activation is only in verified settlement/reconciliation paths; arbitrary service payment recording now requires source, evidence, and a platform reconciler. `test_billing_service_rejects_payment_without_verified_reconciliation_source` and tenant payment tests pass. Subscription `awaiting_payment` lifecycle and the full route-level step-up audit scenario still need coverage.
 - P0-3 callbacks: **CODE PATH WIRED; PROVIDER VALIDATION OPERATIONAL**. A valid callback now calls the POS sale finalizer and reserves/settles stock atomically; callback reconciliation tests cover duplicate and mismatched events. No live provider callback or settlement was exercised.
@@ -55,6 +55,12 @@
 - P1-5 production configuration: **PARTIAL**. Shared production assertions and `platform:production-check` report APP_ENV/debug/key, secure cookies/HTTPS, DB, object storage, queue/cache, and trusted-proxy requirements. The command was discovered and violation reporting tested; production boot against a documented production environment was not run.
 - P1-6 tenant audit: **PARTIAL**. Per-tenant SHA-256 chains record sale creation/void and inventory movements and can be verified with `platform:audit-verify`. Shift, price, refund, credit-limit, pharmacy dispense, and subscription mutation coverage remains incomplete.
 - Full PHP test suite, frontend build, focused hardening tests, and cross-database reservation concurrency test passed locally. Live provider reconciliation and real deployment checks remain operational.
+
+## Twilio SMS reliability follow-up — 2026-12-10
+
+- Status: **PARTIAL; core queued-send safeguards added.** Campaign recipients are now claimed atomically so duplicate queue deliveries cannot send twice. Workers recheck current account-scoped consent before submitting to Twilio and release reserved segments when consent is missing or opted out.
+- Validation: `php artisan test --compact` — 520 tests, 518 passed, 2 skipped, 4,658 assertions; focused SMS suite — 11 passed; full Pint — passed; `npm run build` — passed. Local coverage could not run because the PHP runtime has no PCOV/Xdebug driver. The GitHub matrix and coverage floor still require the remote CI result.
+- Known SMS gaps remain documented in `docs/TWILIO_SMS.md`: scheduled/cancelable campaigns, country and currency price-based billing, automatic provider usage reconciliation, tenant business verification workflow, and full platform contact import/segmentation are not implemented.
 
 ## Platform styling restart follow-up — 2026-11-25
 
@@ -73,7 +79,7 @@
 ## Latest session verification
 | Suite | Command | Date | Passed | Failed | Skipped | Notes |
 |---|---|---|---:|---:|---:|---|
-| Current authoritative PHP suite | `php artisan test --compact` | 2026-12-09 | 507 | 0 | 2 | **CURRENT SUITE: 509 tests, 4,584 assertions**; SQLite skips `PendingSaleReservationConcurrencyTest` and `ConcurrentMpesaInitiationTest` row-lock tests. |
+| Current authoritative PHP suite | `php artisan test --compact` | 2026-12-10 | 518 | 0 | 2 | **CURRENT SUITE: 520 tests, 4,658 assertions**; SQLite skips `PendingSaleReservationConcurrencyTest` and `ConcurrentMpesaInitiationTest` row-lock tests. |
 | Stage-2 Gym, POS terminals & M-Pesa settlement | `php artisan test --compact tests/Feature/GymModuleTest.php tests/Feature/IndustryPosTerminalsTest.php tests/Feature/PosMpesaSettlementTest.php` | 2026-12-09 | 46 | 0 | 0 | 526 assertions; includes Gym POS Day Pass split tender & clean validation redirect, split-tender POS, module STK idempotency & settlement. |
 | Current browser E2E suite (incl. POS scanner, mobile/tablet & Gym STK) | `npm run test:e2e` | 2026-12-09 | 12 | 0 | 0 | Fresh SQLite acceptance seed; verifies POS HID barcode/SKU scanning, global scan buffer, manual search, zero overlap/overflow at `360x740`, `768x1024`, `1024x768`, and Gym split billing & STK controls. |
 | Current PHP style & static analysis | `./vendor/bin/pint --test && ./vendor/bin/phpstan analyse --no-progress` | 2026-12-09 | Passed | — | — | Pint clean and PHPStan 0 errors after all PHP edits. |

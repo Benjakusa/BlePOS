@@ -1906,3 +1906,13 @@
   - `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors); `npm run build` passed; isolated `npm run test:e2e` passed (12/12 Playwright tests).
 - Status: Ready for push and full CI/CD verification on `codex/mpesa-integration-hardening`.
 ---
+## L-0164 | 2026-12-10 11:44 UTC | 2026-12-10 14:44 EAT | agent: Codex | tier/phase: Twilio SMS reliability and CI verification
+- Activity type: FIX + TEST + DOCUMENTATION
+- What and why: Prevent duplicate SMS queue deliveries from submitting the same recipient twice by atomically claiming queued recipients. Revalidate consent and tenant/platform ownership immediately before send; cancel and release the reserved tenant credits if consent is no longer valid. Added regression tests and synchronized the required authoritative suite count.
+- Files created / modified: `app/Jobs/SendSmsCampaignRecipient.php`, `tests/Feature/SmsModuleTest.php`, `README.md`, `docs/PROGRESS.md`, `docs/PROGRESS_LOG.md`.
+- Migrations: None.
+- Commands run (secrets redacted): Focused SMS/unit tests; full PHP suite; full Pint; `npm run build`; `scripts/progress-check --verify-count`; coverage-enabled PHPUnit.
+- Actual results (exit codes, counts, error summaries): Focused SMS suite passed (11 tests, 49 assertions); full PHP suite passed (520 tests, 518 passed, 2 skipped, 4,658 assertions); full Pint passed; Vite production build passed. Coverage-enabled PHPUnit could not start because neither PCOV nor Xdebug is installed. Progress count check initially found stale README/ledger markers; those markers are now synchronized and the check will be rerun.
+- Status label(s) after this activity: PARTIAL; remote matrix, coverage, Playwright, audit, and push verification pending.
+- Follow-ups / next action: Finish locally available CI checks, commit only SMS changes plus required test-count docs, push current branch, then inspect GitHub Actions results and address any CI failures.
+---
