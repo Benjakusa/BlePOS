@@ -111,14 +111,16 @@
             @endif
 
             {{-- Integrations --}}
-            @if(auth('platform')->user()->hasPermission('platform.tenants.view'))
+            @if(auth('platform')->user()->hasPermission('platform.tenants.view') || auth('platform')->user()->hasPermission('platform.sms.manage'))
                 <span class="nav-section">Integrations</span>
+                @if(auth('platform')->user()->hasPermission('platform.tenants.view'))
                 <a href="{{ route('platform.mpesa.index') }}"
                    class="nav-link {{ request()->routeIs('platform.mpesa.*') ? 'active' : '' }}"
                    aria-label="M-Pesa Integrations">
                     <i class="bi bi-phone"></i>
                     <span class="nav-label">M-Pesa Integrations</span>
                 </a>
+                @endif
                 @if(auth('platform')->user()->hasPermission('platform.sms.manage'))
                 <a href="{{ route('platform.sms.index') }}"
                    class="nav-link {{ request()->routeIs('platform.sms.*') ? 'active' : '' }}"

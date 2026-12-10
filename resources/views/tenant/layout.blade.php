@@ -166,13 +166,6 @@
                data-tooltip="Platform Announcements" aria-label="Platform Announcements">
                 <i class="bi bi-megaphone"></i><span class="nav-label">Announcements</span>
             </a>
-            @if(auth()->user()->isTenantOwner() || auth()->user()->hasPermission('users.manage'))
-            <a href="{{ route('tenant.sms.index') }}"
-               class="nav-link {{ request()->routeIs('tenant.sms.*') ? 'active' : '' }}"
-               data-tooltip="SMS Messaging" aria-label="SMS Messaging">
-                <i class="bi bi-chat-dots"></i><span class="nav-label">SMS Messaging</span>
-            </a>
-            @endif
             <a href="{{ route('tenant.legal.index') }}"
                class="nav-link {{ request()->routeIs('tenant.legal.*') ? 'active' : '' }}"
                data-tooltip="Legal & Compliance" aria-label="Legal & Compliance">
@@ -348,6 +341,15 @@
                 <i class="bi bi-phone"></i>
                 <span class="nav-label">M-Pesa Settings</span>
             </a>
+            @if(auth()->user()->isTenantOwner() || auth()->user()->hasPermission('users.manage'))
+            <a href="{{ route('tenant.sms.index') }}"
+               class="nav-link {{ request()->routeIs('tenant.sms.*') ? 'active' : '' }}"
+               data-tooltip="SMS Messaging"
+               aria-label="SMS Messaging">
+                <i class="bi bi-chat-dots"></i>
+                <span class="nav-label">SMS Messaging</span>
+            </a>
+            @endif
             <a href="{{ route('tenant.settings.etims.edit') }}"
                class="nav-link {{ request()->routeIs('tenant.settings.etims.*') ? 'active' : '' }}"
                data-tooltip="KRA eTIMS & DigiTax"
