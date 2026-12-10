@@ -47,6 +47,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if ($this->app->runningInConsole()) {
+            $command = \\Illuminate\\Console\\Application::getArtisan()->getCommandName();
+            if ($command === 'package:discover') {
+                return;
+            }
+        }
         Gate::policy(PrintJob::class, PrintJobPolicy::class);
         if (app()->isProduction()) {
             $problems = app(ProductionConfiguration::class)->violations();
