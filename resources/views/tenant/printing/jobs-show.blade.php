@@ -142,9 +142,10 @@
         <div style="flex: 1 1 200px;">
             <x-input type="tel" id="pj-mpesa-phone" label="M-Pesa Number for STK Push" value="{{ $job->client?->phone }}" placeholder="07XXXXXXXX" required />
         </div>
-        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <button type="button" id="pj-stk-btn" class="btn btn-primary" onclick="sendJobStkPush()">Send STK Push</button>
-            <span id="pj-stk-status" style="font-size: 12.5px; font-weight: 600; color: var(--clr-muted);"></span>
+            <button type="button" id="pj-fetch-btn" class="btn btn-secondary" onclick="fetchJobStkStatus()">Fetch Status</button>
+            <span id="pj-stk-status" style="font-size: 12.5px; font-weight: 600; color: var(--clr-muted); flex: 1 1 100%;"></span>
         </div>
     </div>
 </div>
@@ -213,6 +214,21 @@ const pjCsrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('
 const pjDepositDueKes = {{ round(max(0, $job->deposit_required - $job->deposit_paid) / 100, 2) }};
 const pjBalanceDueKes = {{ round(max(0, $job->balance_due) / 100, 2) }};
 let pjPollTimer = null;
+let pjActiveTxId = null;
+function pjIdempotencyStorageKey() {
+    const kind = document.getElementById('pj-pay-kind')?.value || 'deposit';
+    return `blepos:print-job-stk:{{ $job->id }}:${kind}`;
+}
+
+function pjIdempotencyKey() {
+    const storageKey = pjIdempotencyStorageKey();
+    let key = sessionStorage.getItem(storageKey);
+    if (!key) {
+        key = crypto.randomUUID();
+        sessionStorage.setItem(storageKey, key);
+    }
+    return key;
+}
 
 function syncPayAmount() {
     const kind = document.getElementById('pj-pay-kind')?.value;
@@ -257,16 +273,19 @@ async function sendJobStkPush() {
     try {
         const res = await fetch(pjStkUrl, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': pjCsrf },
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': pjCsrf, 'Idempotency-Key': pjIdempotencyKey() },
             body: JSON.stringify({ kind: kind, amount_kes: amount, phone_number: phone }),
         });
         const data = await res.json();
-        if (!res.ok || !data.success) {
+        if (!data.transaction_id || !['initiated', 'unknown', 'confirmed'].includes(data.status)) {
+            if (data.status === 'failed' || (res.status === 422 && !data.transaction_id)) sessionStorage.removeItem(pjIdempotencyStorageKey());
             statusEl.textContent = data.customer_message || 'STK Push failed.';
             statusEl.style.color = 'var(--clr-red)';
+            btn.textContent = 'Resend STK Prompt';
             btn.disabled = false;
             return;
         }
+        pjActiveTxId = data.transaction_id;
         statusEl.textContent = data.customer_message || 'STK Push sent. Waiting for PIN confirmation...';
         statusEl.style.color = 'var(--clr-blue)';
         pollJobStkStatus(data.transaction_id);
@@ -277,7 +296,51 @@ async function sendJobStkPush() {
     }
 }
 
+async function fetchJobStkStatus() {
+    const statusEl = document.getElementById('pj-stk-status');
+    const btn = document.getElementById('pj-stk-btn');
+    const fetchBtn = document.getElementById('pj-fetch-btn');
+    if (!pjActiveTxId) {
+        statusEl.textContent = 'Send an STK Push first before clicking Fetch Status.';
+        statusEl.style.color = 'var(--clr-warning)';
+        return;
+    }
+    if (fetchBtn) fetchBtn.disabled = true;
+    statusEl.textContent = 'Checking M-Pesa status with Safaricom...';
+    statusEl.style.color = 'var(--clr-muted)';
+    try {
+        const res = await fetch(pjStatusTpl.replace('__TX__', pjActiveTxId) + '?fetch=1', { headers: { 'Accept': 'application/json' } });
+        const data = await res.json();
+        if (data.transaction_status === 'confirmed') {
+            if (pjPollTimer) clearInterval(pjPollTimer);
+            sessionStorage.removeItem(pjIdempotencyStorageKey());
+            statusEl.textContent = 'Payment confirmed (M-Pesa Ref: ' + (data.provider_receipt || 'OK') + ').';
+            statusEl.style.color = 'var(--clr-green)';
+            btn.disabled = true;
+            btn.textContent = 'Payment confirmed';
+            return;
+        }
+        if (data.transaction_status === 'failed') {
+            if (pjPollTimer) clearInterval(pjPollTimer);
+            sessionStorage.removeItem(pjIdempotencyStorageKey());
+            statusEl.textContent = data.message || ('M-Pesa payment failed' + (data.result_description ? ': ' + data.result_description : '') + '. Click Resend STK Prompt.');
+            statusEl.style.color = 'var(--clr-red)';
+            btn.textContent = 'Resend STK Prompt';
+            btn.disabled = false;
+            return;
+        }
+        statusEl.textContent = data.message || 'Still awaiting M-Pesa confirmation.';
+        statusEl.style.color = 'var(--clr-warning)';
+    } catch (e) {
+        statusEl.textContent = 'Could not check M-Pesa status right now.';
+        statusEl.style.color = 'var(--clr-red)';
+    } finally {
+        if (fetchBtn) fetchBtn.disabled = false;
+    }
+}
+
 function pollJobStkStatus(txId) {
+    pjActiveTxId = txId;
     if (pjPollTimer) clearInterval(pjPollTimer);
     const url = pjStatusTpl.replace('__TX__', txId);
     const statusEl = document.getElementById('pj-stk-status');
@@ -288,9 +351,8 @@ function pollJobStkStatus(txId) {
         attempts++;
         if (attempts > 40) {
             clearInterval(pjPollTimer);
-            statusEl.textContent = 'Timed out waiting for M-Pesa confirmation.';
+            statusEl.textContent = 'Timed out waiting for M-Pesa confirmation. Click Fetch Status before retrying.';
             statusEl.style.color = 'var(--clr-warning)';
-            btn.disabled = false;
             return;
         }
         try {
@@ -299,15 +361,24 @@ function pollJobStkStatus(txId) {
             const data = await res.json();
             if (data.transaction_status === 'confirmed') {
                 clearInterval(pjPollTimer);
-                statusEl.textContent = 'Payment confirmed (' + (data.provider_receipt || 'OK') + ').';
+                sessionStorage.removeItem(pjIdempotencyStorageKey());
+                statusEl.textContent = 'Payment confirmed (M-Pesa Ref: ' + (data.provider_receipt || 'OK') + ').';
                 statusEl.style.color = 'var(--clr-green)';
                 btn.disabled = true;
                 btn.textContent = 'Payment confirmed';
             } else if (data.transaction_status === 'failed' || data.transaction_status === 'timed_out') {
                 clearInterval(pjPollTimer);
-                statusEl.textContent = 'M-Pesa payment cancelled or failed.';
-                statusEl.style.color = 'var(--clr-red)';
-                btn.disabled = false;
+                const detail = data.result_description ? ' (' + data.result_description + ')' : '';
+                if (data.transaction_status === 'failed') {
+                    sessionStorage.removeItem(pjIdempotencyStorageKey());
+                    statusEl.textContent = 'M-Pesa payment failed' + detail + '. Click Resend STK Prompt to try again.';
+                    statusEl.style.color = 'var(--clr-red)';
+                    btn.textContent = 'Resend STK Prompt';
+                    btn.disabled = false;
+                } else {
+                    statusEl.textContent = 'M-Pesa confirmation timed out' + detail + '. Click Fetch Status to query Safaricom.';
+                    statusEl.style.color = 'var(--clr-warning)';
+                }
             }
         } catch (e) {}
     }, 2500);

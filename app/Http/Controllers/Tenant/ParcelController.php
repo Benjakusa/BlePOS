@@ -7,6 +7,7 @@ use App\Models\Parcel;
 use App\Models\ParcelEvent;
 use App\Models\Shop;
 use App\Services\ShopContext;
+use App\Services\SmsAutomationDispatcher;
 use App\Services\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -82,7 +83,7 @@ class ParcelController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, SmsAutomationDispatcher $sms): RedirectResponse
     {
         abort_unless($request->user()?->hasPermission('parcel.receive'), 403);
         $tenant = TenantContext::getTenant();
@@ -134,6 +135,13 @@ class ParcelController extends Controller
             return $parcel;
         });
 
+        $sms->dispatch($tenant, 'parcel_received', $parcel->id, (string) $parcel->recipient_phone, [
+            'name' => (string) $parcel->recipient_name,
+            'tracking_number' => (string) $parcel->tracking_number,
+            'parcel_status' => 'received at origin office',
+            'arrival_office' => (string) $destination->name,
+        ], $request->user()->id);
+
         return redirect()->route('tenant.parcels.show', $parcel)->with('success', "Parcel {$parcel->tracking_number} received.");
     }
 
@@ -181,7 +189,7 @@ class ParcelController extends Controller
         return back()->with('success', 'Parcel dispatched to '.$parcel->destinationOffice()->value('name').'.');
     }
 
-    public function receiveAtDestination(Request $request, Parcel $parcel): RedirectResponse
+    public function receiveAtDestination(Request $request, Parcel $parcel, SmsAutomationDispatcher $sms): RedirectResponse
     {
         abort_unless($request->user()?->hasPermission('parcel.receive'), 403);
         $this->authorizeParcel($parcel, $request);
@@ -199,6 +207,15 @@ class ParcelController extends Controller
             ]);
             $this->recordEvent($locked, $request, 'office_received', 'in_transit', 'arrived', $request->input('note') ?: 'Parcel received at destination office.', $shopId);
         });
+
+        $parcel->refresh();
+        $tenant = TenantContext::getTenant();
+        $sms->dispatch($tenant, 'parcel_arrived', $parcel->id, (string) $parcel->recipient_phone, [
+            'name' => (string) $parcel->recipient_name,
+            'tracking_number' => (string) $parcel->tracking_number,
+            'parcel_status' => 'ready at destination office',
+            'arrival_office' => (string) $parcel->destinationOffice()->value('name'),
+        ], $request->user()->id);
 
         return back()->with('success', 'Parcel received at this destination office.');
     }

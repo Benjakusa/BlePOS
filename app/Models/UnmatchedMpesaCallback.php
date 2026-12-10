@@ -11,7 +11,10 @@ class UnmatchedMpesaCallback extends Model
 
     protected function casts(): array
     {
-        return ['received_at' => 'datetime'];
+        return [
+            'received_at' => 'datetime',
+            'processed_at' => 'datetime',
+        ];
     }
 
     public function credential(): BelongsTo

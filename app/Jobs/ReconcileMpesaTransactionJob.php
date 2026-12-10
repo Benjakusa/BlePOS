@@ -6,6 +6,7 @@ use App\Models\MpesaTransaction;
 use App\Services\MpesaStkPushService;
 use App\Services\SaleService;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
-class ReconcileMpesaTransactionJob implements ShouldQueue
+class ReconcileMpesaTransactionJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;
@@ -26,6 +27,11 @@ class ReconcileMpesaTransactionJob implements ShouldQueue
     public array $backoff = [30, 60, 120, 300];
 
     public function __construct(public readonly int $transactionId, public readonly ?int $tenantId) {}
+
+    public function uniqueId(): string
+    {
+        return (string) $this->transactionId;
+    }
 
     public function handle(MpesaStkPushService $stkPush, SaleService $sales): void
     {
@@ -58,6 +64,13 @@ class ReconcileMpesaTransactionJob implements ShouldQueue
         if ((string) $checkoutRequestId !== (string) $transaction->checkout_request_id
             || (string) $merchantRequestId !== (string) $transaction->merchant_request_id) {
             throw new RuntimeException('Daraja STK Query returned request identifiers that do not match the stored attempt.');
+        }
+
+        $resultDescription = strtolower(is_scalar($result['ResultDesc'] ?? null) ? (string) $result['ResultDesc'] : '');
+        if ((string) $resultCode === '4999'
+            || str_contains($resultDescription, 'still under processing')
+            || str_contains($resultDescription, 'still being processed')) {
+            throw new RuntimeException('Daraja STK Query still reports an in-progress payment.');
         }
 
         $description = isset($result['ResultDesc']) && is_scalar($result['ResultDesc'])

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Tenant;
 use App\Http\Controllers\Controller;
 use App\Models\MpesaCredential;
 use App\Models\MpesaCredentialAudit;
+use App\Models\MpesaTransaction;
 use App\Models\Shop;
 use App\Services\MpesaEncryptionService;
 use App\Services\TenantContext;
@@ -69,6 +70,7 @@ class MpesaCredentialController extends Controller
             'branch_id' => ['nullable', 'required_if:owner_type,branch', 'integer', Rule::exists('shops', 'id')->where('tenant_id', $tenant->id)],
             'environment' => ['required', Rule::in(['sandbox', 'production'])],
             'shortcode' => ['required', 'string', 'max:20'],
+            'transaction_type' => ['nullable', Rule::in(['CustomerPayBillOnline', 'CustomerBuyGoodsOnline'])],
             'passkey' => ['required', 'string', 'max:1000'],
             'consumer_key' => ['required', 'string', 'max:500'],
             'consumer_secret' => ['required', 'string', 'max:500'],
@@ -86,6 +88,17 @@ class MpesaCredentialController extends Controller
             $branchId = (int) $validated['branch_id'];
             abort_unless($user->canAccessShop($branchId), 403);
             $ownerId = $branchId;
+        }
+
+        $shortcode = trim($validated['shortcode']);
+        $passkey = trim($validated['passkey']);
+        $consumerKey = trim($validated['consumer_key']);
+        $consumerSecret = trim($validated['consumer_secret']);
+        $transactionType = $validated['transaction_type'] ?? 'CustomerPayBillOnline';
+        $normalizedNote = '';
+        if ($validated['environment'] === 'sandbox' && $shortcode === '174379' && $transactionType !== 'CustomerPayBillOnline') {
+            $transactionType = 'CustomerPayBillOnline';
+            $normalizedNote = ' Sandbox shortcode 174379 uses Paybill (CustomerPayBillOnline).';
         }
 
         $isActive = $request->boolean('is_active', true);
@@ -107,12 +120,13 @@ class MpesaCredentialController extends Controller
             'tenant_id' => $tenant->id,
             'branch_id' => $branchId,
             'environment' => $validated['environment'],
-            'shortcode' => $validated['shortcode'],
-            'passkey' => $this->encryption->encrypt($validated['passkey']),
-            'consumer_key' => $this->encryption->encrypt($validated['consumer_key']),
-            'consumer_secret' => $this->encryption->encrypt($validated['consumer_secret']),
-            'initiator_name' => ! empty($validated['initiator_name']) ? $this->encryption->encrypt($validated['initiator_name']) : null,
-            'security_credential' => ! empty($validated['security_credential']) ? $this->encryption->encrypt($validated['security_credential']) : null,
+            'shortcode' => $shortcode,
+            'transaction_type' => $transactionType,
+            'passkey' => $this->encryption->encrypt($passkey),
+            'consumer_key' => $this->encryption->encrypt($consumerKey),
+            'consumer_secret' => $this->encryption->encrypt($consumerSecret),
+            'initiator_name' => ! empty(trim((string) ($validated['initiator_name'] ?? ''))) ? $this->encryption->encrypt(trim((string) $validated['initiator_name'])) : null,
+            'security_credential' => ! empty(trim((string) ($validated['security_credential'] ?? ''))) ? $this->encryption->encrypt(trim((string) $validated['security_credential'])) : null,
             'callback_url' => url('/api/mpesa/callback'), // Legacy base URL; STK uses the generated tokenized route.
             'is_active' => $isActive,
             'is_default' => $isDefault,
@@ -141,11 +155,11 @@ class MpesaCredentialController extends Controller
             'tenant_id' => $tenant->id,
             'shortcode' => $credential->shortcode,
             'environment' => $credential->environment,
-            'changes' => ['fields' => ['shortcode', 'consumer_key', 'environment', 'owner_type', 'is_active', 'is_default']],
+            'changes' => ['fields' => ['shortcode', 'transaction_type', 'consumer_key', 'environment', 'owner_type', 'is_active', 'is_default']],
             'ip_address' => $request->ip(),
         ]);
 
-        return redirect()->route('tenant.mpesa.index')->with('success', 'M-Pesa credential saved successfully.');
+        return redirect()->route('tenant.mpesa.index')->with('success', 'M-Pesa credential saved successfully.'.$normalizedNote);
     }
 
     public function edit(MpesaCredential $mpesaCredential): View
@@ -174,6 +188,7 @@ class MpesaCredentialController extends Controller
         $validated = $request->validate([
             'environment' => ['required', Rule::in(['sandbox', 'production'])],
             'shortcode' => ['required', 'string', 'max:20'],
+            'transaction_type' => ['nullable', Rule::in(['CustomerPayBillOnline', 'CustomerBuyGoodsOnline'])],
             'passkey' => ['nullable', 'string', 'max:1000'],
             'consumer_key' => ['nullable', 'string', 'max:500'],
             'consumer_secret' => ['nullable', 'string', 'max:500'],
@@ -183,35 +198,69 @@ class MpesaCredentialController extends Controller
             'is_default' => ['boolean'],
         ]);
 
+        $shortcode = trim($validated['shortcode']);
+        $transactionType = $validated['transaction_type'] ?? $mpesaCredential->transaction_type;
+        $normalizedNote = '';
+        if ($validated['environment'] === 'sandbox' && $shortcode === '174379' && $transactionType !== 'CustomerPayBillOnline') {
+            $transactionType = 'CustomerPayBillOnline';
+            $normalizedNote = ' Sandbox shortcode 174379 uses Paybill (CustomerPayBillOnline).';
+        }
+
+        $isActive = $request->boolean('is_active', true);
+        $isDefault = $request->boolean('is_default', false);
+        if ($isActive && ! $isDefault) {
+            $isDefault = ! MpesaCredential::withoutGlobalScopes()
+                ->where('tenant_id', $tenant->id)
+                ->where('owner_type', $mpesaCredential->owner_type)
+                ->where('owner_id', $mpesaCredential->owner_id)
+                ->where('environment', $validated['environment'])
+                ->where('is_active', true)
+                ->where('is_default', true)
+                ->where('id', '!=', $mpesaCredential->id)
+                ->exists();
+        }
+
         $updateData = [
             'environment' => $validated['environment'],
-            'shortcode' => $validated['shortcode'],
-            'is_active' => $request->boolean('is_active', true),
-            'is_default' => $request->boolean('is_default', false),
+            'shortcode' => $shortcode,
+            'transaction_type' => $transactionType,
+            'is_active' => $isActive,
+            'is_default' => $isDefault,
             'updated_by' => auth()->id(),
         ];
-        $changedFields = ['shortcode', 'environment', 'is_active', 'is_default'];
+        $changedFields = ['shortcode', 'transaction_type', 'environment', 'is_active', 'is_default'];
 
         // Only re-encrypt if a new value is provided (secrets are write-only)
-        if (! empty($validated['passkey'])) {
-            $updateData['passkey'] = $this->encryption->encrypt($validated['passkey']);
+        if (! empty(trim((string) ($validated['passkey'] ?? '')))) {
+            $updateData['passkey'] = $this->encryption->encrypt(trim((string) $validated['passkey']));
             $changedFields[] = 'passkey';
         }
-        if (! empty($validated['consumer_key'])) {
-            $updateData['consumer_key'] = $this->encryption->encrypt($validated['consumer_key']);
+        if (! empty(trim((string) ($validated['consumer_key'] ?? '')))) {
+            $updateData['consumer_key'] = $this->encryption->encrypt(trim((string) $validated['consumer_key']));
             $changedFields[] = 'consumer_key';
         }
-        if (! empty($validated['consumer_secret'])) {
-            $updateData['consumer_secret'] = $this->encryption->encrypt($validated['consumer_secret']);
+        if (! empty(trim((string) ($validated['consumer_secret'] ?? '')))) {
+            $updateData['consumer_secret'] = $this->encryption->encrypt(trim((string) $validated['consumer_secret']));
             $changedFields[] = 'consumer_secret';
         }
-        if (! empty($validated['initiator_name'])) {
-            $updateData['initiator_name'] = $this->encryption->encrypt($validated['initiator_name']);
+        if (! empty(trim((string) ($validated['initiator_name'] ?? '')))) {
+            $updateData['initiator_name'] = $this->encryption->encrypt(trim((string) $validated['initiator_name']));
             $changedFields[] = 'initiator_name';
         }
-        if (! empty($validated['security_credential'])) {
-            $updateData['security_credential'] = $this->encryption->encrypt($validated['security_credential']);
+        if (! empty(trim((string) ($validated['security_credential'] ?? '')))) {
+            $updateData['security_credential'] = $this->encryption->encrypt(trim((string) $validated['security_credential']));
             $changedFields[] = 'security_credential';
+        }
+
+        $credentialMaterialChanged = $shortcode !== $mpesaCredential->shortcode
+            || $transactionType !== $mpesaCredential->transaction_type
+            || $validated['environment'] !== $mpesaCredential->environment
+            || count(array_intersect($changedFields, ['passkey', 'consumer_key', 'consumer_secret', 'initiator_name', 'security_credential'])) > 0;
+        if ($credentialMaterialChanged && MpesaTransaction::query()
+            ->where('mpesa_credential_id', $mpesaCredential->id)
+            ->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)
+            ->exists()) {
+            abort(409, 'This credential has an M-Pesa attempt still being reconciled. Deactivate it if needed, then wait for settlement before changing its details.');
         }
 
         $mpesaCredential->update($updateData);
@@ -240,7 +289,7 @@ class MpesaCredentialController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        return redirect()->route('tenant.mpesa.index')->with('success', 'M-Pesa credential updated.');
+        return redirect()->route('tenant.mpesa.index')->with('success', 'M-Pesa credential updated.'.$normalizedNote);
     }
 
     public function destroy(Request $request, MpesaCredential $mpesaCredential): RedirectResponse
@@ -253,19 +302,19 @@ class MpesaCredentialController extends Controller
             'mpesa_credential_id' => $mpesaCredential->id,
             'actor_type' => 'tenant_user',
             'actor_id' => auth()->id(),
-            'action' => 'deleted',
+            'action' => 'deactivated',
             'owner_type' => $mpesaCredential->owner_type,
             'owner_id' => $mpesaCredential->owner_id,
             'tenant_id' => $tenant->id,
             'shortcode' => $mpesaCredential->shortcode,
             'environment' => $mpesaCredential->environment,
-            'changes' => null,
+            'changes' => ['is_active' => false, 'is_default' => false],
             'ip_address' => $request->ip(),
         ]);
 
-        $mpesaCredential->delete();
+        $mpesaCredential->forceFill(['is_active' => false, 'is_default' => false, 'updated_by' => auth()->id()])->save();
 
-        return redirect()->route('tenant.mpesa.index')->with('success', 'Credential removed.');
+        return redirect()->route('tenant.mpesa.index')->with('success', 'Credential deactivated. Its payment history and callback association were retained.');
     }
 
     public function testConnection(Request $request, MpesaCredential $mpesaCredential): JsonResponse
@@ -275,8 +324,8 @@ class MpesaCredentialController extends Controller
         $this->authorizeCredentialAccess($mpesaCredential, $tenant->id);
 
         try {
-            $ck = $this->encryption->decrypt($mpesaCredential->consumer_key);
-            $cs = $this->encryption->decrypt($mpesaCredential->consumer_secret);
+            $ck = trim((string) $this->encryption->decrypt($mpesaCredential->consumer_key));
+            $cs = trim((string) $this->encryption->decrypt($mpesaCredential->consumer_secret));
             $baseUrl = $mpesaCredential->environment === 'sandbox'
                 ? config('services.mpesa.sandbox_base_url')
                 : config('services.mpesa.production_base_url');

@@ -1,7 +1,7 @@
-<div style="display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; height: calc(100dvh - 180px); min-height: 600px;">
+<div class="pos-mode-split">
     {{-- Left: Auto Garage Counter Intake --}}
     <div class="card" style="padding: 20px; overflow-y: auto; display: flex; flex-direction: column;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border-color, #e4e4e7);">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border-color, #e4e4e7);">
             <div>
                 <h2 style="font-size: 1.15rem; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
                     <i class="bi bi-tools" style="color: #ea580c;"></i> Auto Garage Service Counter
@@ -19,7 +19,7 @@
                 <strong style="font-size: 0.85rem; color: #334155; display: block; margin-bottom: 10px;">
                     <i class="bi bi-truck"></i> VEHICLE IDENTIFICATION
                 </strong>
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
+                <div class="pos-mode-grid-3">
                     <div>
                         <label class="form-label" style="font-size: 0.8rem;">Registration Plate *</label>
                         <input type="text" name="plate" class="form-control" placeholder="e.g. KDA 123X" required style="text-transform: uppercase; font-weight: 700;">
@@ -59,7 +59,7 @@
 
             {{-- Labour Estimate, Deposit & Tender --}}
             <div style="padding: 16px; background: transparent; border-radius: 8px; margin-top: auto; box-shadow: var(--shadow-sm);">
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
+                <div class="pos-mode-grid-3">
                     <div>
                         <label class="form-label" style="font-size: 0.825rem; font-weight: 700;">Labour Estimate (KES) *</label>
                         <input type="number" step="100" min="0" name="labour_estimate" class="form-control" value="2500" required>

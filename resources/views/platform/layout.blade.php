@@ -111,14 +111,24 @@
             @endif
 
             {{-- Integrations --}}
-            @if(auth('platform')->user()->hasPermission('platform.tenants.view'))
+            @if(auth('platform')->user()->hasPermission('platform.tenants.view') || auth('platform')->user()->hasPermission('platform.sms.manage'))
                 <span class="nav-section">Integrations</span>
+                @if(auth('platform')->user()->hasPermission('platform.tenants.view'))
                 <a href="{{ route('platform.mpesa.index') }}"
                    class="nav-link {{ request()->routeIs('platform.mpesa.*') ? 'active' : '' }}"
                    aria-label="M-Pesa Integrations">
                     <i class="bi bi-phone"></i>
                     <span class="nav-label">M-Pesa Integrations</span>
                 </a>
+                @endif
+                @if(auth('platform')->user()->hasPermission('platform.sms.manage'))
+                <a href="{{ route('platform.sms.index') }}"
+                   class="nav-link {{ request()->routeIs('platform.sms.*') ? 'active' : '' }}"
+                   aria-label="SMS Management">
+                    <i class="bi bi-chat-dots"></i>
+                    <span class="nav-label">SMS Management</span>
+                </a>
+                @endif
             @endif
             @if(auth('platform')->user()->hasPermission('platform.compliance.view'))
                 <a href="{{ route('platform.etims-settings.index') }}"
@@ -426,10 +436,12 @@
 
     // ── Auto-dismiss flash alerts after 6 s ───────────────────
     document.querySelectorAll('.alert').forEach(function (el) {
+        const dismissDelay = window.BleMotion?.duration('--delay-toast-dismiss') ?? 6000;
+        const removeDelay = window.BleMotion?.duration('--dur-base') ?? 220;
         setTimeout(function () {
             el.classList.add('motion-closing');
-            setTimeout(function () { el.remove(); }, window.BleMotion.duration('--dur-base'));
-        }, window.BleMotion.duration('--delay-toast-dismiss'));
+            setTimeout(function () { el.remove(); }, removeDelay);
+        }, dismissDelay);
     });
 
     // ── Count-up for stat values ───────────────────────────────

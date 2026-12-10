@@ -92,4 +92,27 @@ class TenantAuthTest extends TestCase
 
         $this->assertMatchesRegularExpression('/^\d{6}$/', $code);
     }
+
+    public function test_invalid_mfa_code_redirects_back_with_wrong_code_error(): void
+    {
+        $this->post(route('tenant.login.store'), [
+            'email' => 'hotel.owner@blepos.co.ke',
+            'password' => 'Hotel@123456!',
+        ]);
+        $user = User::where('email', 'hotel.owner@blepos.co.ke')->firstOrFail();
+
+        $this->get(route('tenant.mfa.setup'))->assertOk();
+        $setupResponse = $this->from(route('tenant.mfa.setup'))
+            ->post(route('tenant.mfa.setup.confirm'), ['code' => '000000']);
+
+        $setupResponse->assertRedirect(route('tenant.mfa.setup'));
+        $setupResponse->assertSessionHasErrors(['code' => 'Wrong code.']);
+
+        $user->forceFill(['mfa_confirmed_at' => now()])->save();
+        $verifyResponse = $this->from(route('tenant.mfa.challenge'))
+            ->post(route('tenant.mfa.verify'), ['code' => '000000']);
+
+        $verifyResponse->assertRedirect(route('tenant.mfa.challenge'));
+        $verifyResponse->assertSessionHasErrors(['code' => 'Wrong code.']);
+    }
 }

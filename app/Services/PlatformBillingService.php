@@ -446,7 +446,7 @@ class PlatformBillingService
                     ]);
                     $this->notifyUnavailableSubscriptionPlan($invoice);
                 } else {
-                    $sub = $invoice->subscription;
+                    $sub = Subscription::withoutGlobalScopes()->lockForUpdate()->find($invoice->subscription_id);
                     if ($sub) {
                         $changes = ['pending_plan_id' => null, 'pending_billing_cycle' => null];
                         if ($invoice->subscription_plan_id !== null) {

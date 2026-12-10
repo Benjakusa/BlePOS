@@ -1,20 +1,20 @@
 # BlePOS Progress Ledger
 
 ## Session header
-- Last updated: 2026-12-08 18:54 UTC / 21:54 EAT
-- Last agent / session ID: Codex production-readiness remediation
-- Current tier / phase: Production-readiness remediation and verification.
-- Build status: `npm run build` passed (2026-12-08).
-- Last full test run: 473 tests; SQLite passed 472 and skipped the database-lock concurrency test (2026-12-08).
-- Resume verification: SQLite 4,238 assertions; MySQL/PostgreSQL matrix results are recorded in the latest `PROGRESS_LOG.md` entry; Playwright 7 passed; Pint and dependency audits passed.
-- Git working branch / checkpoint: `main`; implementation checkpoint `cb0bb92` passed local and remote verification. A documentation-only follow-up will trigger the final workflow check.
+- Last updated: 2026-12-10 12:22 UTC / 15:22 EAT
+- Last agent / session ID: Codex SMS CI completion
+- Current tier / phase: Twilio SMS reliability and cross-database CI completion.
+- Build status: `npm run build` passed (2026-12-10).
+- Last full test run: 520 tests; SQLite passed 518 and skipped two MySQL/PostgreSQL database-lock concurrency tests (`PendingSaleReservationConcurrencyTest`, `ConcurrentMpesaInitiationTest`) (2026-12-10).
+- Resume verification: SQLite 4,658 assertions; feature branch `codex/mpesa-integration-hardening`; Pint (`--test`) passed. The MySQL index fix is verified by the six-job GitHub CI matrix and security workflow on `5b893f5`. Coverage could not run locally because PCOV/Xdebug is unavailable; GitHub's coverage run passed.
+- Git working branch / checkpoint: `codex/mpesa-integration-hardening`; updates committed and pushed to existing feature branch.
 
 ### Current production-readiness checkpoint — 2026-12-08
 
 - Repository fixes in this remediation: tenant-scoped case-normalized shop-code checks, industry changes blocked pending managed migration, tenant IDs carried through M-Pesa/print fiscalization jobs, deterministic concurrent pending-sale stock reservation coverage, configurable Playwright server port, and a measured 70% CI coverage floor (local PCOV result: 70.1%).
 - Remaining code work from the review: complete the tenant financial audit chain for shift, refund, price, credit, pharmacy dispense, and subscription mutations; add a general static check restricting all-tenant scope escapes; finish parcel-delivery domain workflows and other industry-specific functionality before marketing those modules as complete.
 - Not addressed — operational: live M-Pesa settlement/provider reconciliation; production-engine restore and uploads/key recovery drill; pharmacist credential verification; eTIMS approval; production deployment/rollback and host configuration checks; external alert delivery and on-call readiness.
-- Implementation SHA and per-job GitHub Actions results are recorded in `PROGRESS_LOG.md` L-0149. The documentation-only follow-up's workflow result is tracked for the final report.
+- Implementation SHA and final per-job GitHub Actions results are recorded in `PROGRESS_LOG.md` L-0156. Code delivery and CI are complete; sandbox/provider validation remains operational.
 
 ## POS, tenant operations, and industry-module follow-up — 2026-11-25
 
@@ -33,7 +33,7 @@
 
 ## App review remediation — 2026-11-25
 
-- Status: **IMPLEMENTED within the requested scope; M-Pesa requirements excluded per user instruction.** This does not certify production readiness or live provider/regulatory behavior.
+- Status at this review's 2026-11-25 checkpoint: **IMPLEMENTED within that review's scope; M-Pesa requirements were deferred then.** M-Pesa implementation and mocked regression evidence were added later in `PROGRESS_LOG.md` L-0150/L-0151; provider/live verification remains operational work.
 - Implemented in the worktree: server-derived product prices and tax, permission-gated discounts, exact paid-or-authorized-credit settlement, provider-payment blocking until verified, sale idempotency fingerprinting, pending subscription payment attempts, pharmacy batch/expiry/quarantine/prescription checks in checkout with dispensing records, fail-closed tenant/shop scopes and context cleanup, tenant MFA enrollment/challenge/recovery, production boot assertions, trusted-proxy configuration, CI workflow, and corrected industry/API docs.
 - Additional hardening in this session: duplicate checkout keys are bound to a request fingerprint; controlled-substance authorization cannot name another user; tenant MFA markers are cleared at login and expire; backup snapshots use a consistent SQLite snapshot and compare checksums to stored bytes; restore integrity checks require `ok`; recovery-readiness and queue-backlog probes are recorded; daily backup and retention commands are scheduled, with expired artifact bytes removed while audit metadata remains; stale Vite hot files are ignored unless the Vite client endpoint is reachable, so compiled platform styles remain available after server restarts.
 - Backup/restore limits: MySQL/PostgreSQL snapshot creation requires `mysqldump`/`pg_dump`; isolated restore currently supports SQLite only. Tenant-only snapshots and asset snapshots remain unavailable; the host must run Laravel's scheduler and set off-host storage/retention policies. Production-engine restore drills remain an operator task. The console never claims production recovery.
@@ -42,7 +42,7 @@
 
 ## P0/P1 Remediation — 2026-11-25
 
-- Current suite: **CURRENT SUITE: 473 tests, 4,238 assertions** (`php artisan test --compact` on SQLite; the concurrency test is explicitly skipped because SQLite does not model row locks). `README.md` and this ledger use the same marker; `scripts/progress-check --verify-count` compares it with a fresh suite run.
+- Current suite: **CURRENT SUITE: 520 tests, 4,658 assertions** (`php artisan test --compact` on SQLite; both MySQL/PostgreSQL row-lock concurrency tests are skipped because SQLite does not model those locks). `README.md` and this ledger use the same marker; `scripts/progress-check --verify-count` compares it with a fresh suite run.
 - P0-1 POS: **PARTIAL**. Server DB prices/tax, discount permission/cap, required idempotency key, duplicate fingerprint, transaction stock lock, and payment/credit balance checks are covered. `PendingSaleReservationConcurrencyTest` exercises two independent workers contending on one pending sale against MySQL and PostgreSQL; SQLite skips it because SQLite does not model row locks.
 - P0-2 billing: **PARTIAL**. STK creates pending payment attempts and activation is only in verified settlement/reconciliation paths; arbitrary service payment recording now requires source, evidence, and a platform reconciler. `test_billing_service_rejects_payment_without_verified_reconciliation_source` and tenant payment tests pass. Subscription `awaiting_payment` lifecycle and the full route-level step-up audit scenario still need coverage.
 - P0-3 callbacks: **CODE PATH WIRED; PROVIDER VALIDATION OPERATIONAL**. A valid callback now calls the POS sale finalizer and reserves/settles stock atomically; callback reconciliation tests cover duplicate and mismatched events. No live provider callback or settlement was exercised.
@@ -56,6 +56,13 @@
 - P1-6 tenant audit: **PARTIAL**. Per-tenant SHA-256 chains record sale creation/void and inventory movements and can be verified with `platform:audit-verify`. Shift, price, refund, credit-limit, pharmacy dispense, and subscription mutation coverage remains incomplete.
 - Full PHP test suite, frontend build, focused hardening tests, and cross-database reservation concurrency test passed locally. Live provider reconciliation and real deployment checks remain operational.
 
+## Twilio SMS reliability follow-up — 2026-12-10
+
+- Status: **PARTIAL; core queued-send safeguards added.** Campaign recipients are now claimed atomically so duplicate queue deliveries cannot send twice. Workers recheck current account-scoped consent before submitting to Twilio and release reserved segments when consent is missing or opted out.
+- Validation: `php artisan test --compact` — 520 tests, 518 passed, 2 skipped, 4,658 assertions; focused SMS suite — 11 passed; full Pint — passed; `npm run build` — passed. Local coverage could not run because the PHP runtime has no PCOV/Xdebug driver. The GitHub matrix and coverage floor still require the remote CI result.
+- Known SMS gaps remain documented in `docs/TWILIO_SMS.md`: scheduled/cancelable campaigns, country and currency price-based billing, automatic provider usage reconciliation, tenant business verification workflow, and full platform contact import/segmentation are not implemented.
+- Remote CI follow-up: run `48541313529` exposed MySQL error 1059 on the generated unique index for SMS delivery events. The migration supplies the explicit short index name `sms_delivery_callback_unique`. The follow-up CI runs `48543320221` and `48543310953` passed all six matrix jobs; security analysis run `48543320216` passed.
+
 ## Platform styling restart follow-up — 2026-11-25
 
 - User reported that the platform console still appeared unstyled after the earlier fix. Added a signed-in platform-console browser check, including computed layout/sidebar styling and a stale `public/hot` simulation. It passes when the hot file points to a stopped Vite server.
@@ -65,17 +72,22 @@
 - Verification in this follow-up: `php artisan test --compact` — 243 passed, 2,491 assertions; `vendor/bin/pint --test` — passed; `npm run build` — passed; browser acceptance — 4 passed, including centered-card positioning, hidden split panel, stale Vite fallback with HTTP 200 CSS, and computed platform shell/sidebar styles.
 
 ## RESUME POINT
-- Next action (exact): Finish the remaining partial items listed in the P0/P1 remediation section, then run the configured CI matrix on MySQL and PostgreSQL.
-- Preconditions / what must be true first: Preserve current worktree changes and use the status above as the source of truth for remediation progress.
-- Files in flight: POS, billing, pharmacy, tenant scopes/MFA, infrastructure backups/probes, CI, docs and test updates.
-- First commands to run on resume: `php artisan test --compact`, `vendor/bin/pint --test`, `npm run build`.
+- Next action (exact): Configure Safaricom sandbox credentials and a public HTTPS callback URL through deployment secret management, then exercise one sandbox payment and callback.
+- Preconditions / what must be true first: Deployment operators must supply the sandbox account, registered callback reachability, and provider IP/proxy configuration through the approved secret/configuration systems. Do not put credentials in source control or chat; do not use production money.
+- Files in flight: None. Code, tests, documentation, push, and CI delivery are complete; operational verification remains external.
+- First commands to run on resume: Confirm the sandbox account and callback are configured and reachable, then follow the safe sandbox procedure in `docs/MPESA_INTEGRATION.md`.
 
 ## Latest session verification
 | Suite | Command | Date | Passed | Failed | Skipped | Notes |
 |---|---|---|---:|---:|---:|---|
-| Current authoritative PHP suite | `php artisan test --compact` | 2026-12-08 | 473 | 1 skipped | 0 | **CURRENT SUITE: 473 tests, 4,238 assertions**; SQLite suite, database-lock concurrency test skipped. MySQL/PostgreSQL suite results in latest `PROGRESS_LOG.md` entry. |
-| Current PHP style | `vendor/bin/pint --test` | 2026-11-25 | Passed | — | — | Changed PHP files formatted; final style check recorded after remediation. |
-| Current frontend build | `npm run build` | 2026-11-25 | Passed | — | — | Vite production assets generated. |
+| Current remote CI matrix | GitHub Actions runs `48543320221`, `48543310953` | 2026-12-10 | 6 jobs passed | 0 | 0 | SQLite, MySQL, and PostgreSQL on PHP 8.3/8.4 passed; includes coverage, browser E2E, and security/dependency checks. |
+| Current authoritative PHP suite | `php artisan test --compact` | 2026-12-10 | 518 | 0 | 2 | **CURRENT SUITE: 520 tests, 4,658 assertions**; SQLite skips `PendingSaleReservationConcurrencyTest` and `ConcurrentMpesaInitiationTest` row-lock tests. |
+| Stage-2 Gym, POS terminals & M-Pesa settlement | `php artisan test --compact tests/Feature/GymModuleTest.php tests/Feature/IndustryPosTerminalsTest.php tests/Feature/PosMpesaSettlementTest.php` | 2026-12-09 | 46 | 0 | 0 | 526 assertions; includes Gym POS Day Pass split tender & clean validation redirect, split-tender POS, module STK idempotency & settlement. |
+| Current browser E2E suite (incl. POS scanner, mobile/tablet & Gym STK) | `npm run test:e2e` | 2026-12-09 | 12 | 0 | 0 | Fresh SQLite acceptance seed; verifies POS HID barcode/SKU scanning, global scan buffer, manual search, zero overlap/overflow at `360x740`, `768x1024`, `1024x768`, and Gym split billing & STK controls. |
+| Current PHP style & static analysis | `./vendor/bin/pint --test && ./vendor/bin/phpstan analyse --no-progress` | 2026-12-09 | Passed | — | — | Pint clean and PHPStan 0 errors after all PHP edits. |
+| Current frontend build | `npm run build` | 2026-12-09 | Passed | — | — | Vite production CSS/JS bundle built (`public/build/manifest.json`). |
+| Current remote CI matrix | GitHub Actions run `48259167562` | 2026-12-09 | 6 jobs passed | 0 | 0 | Commit `efdba2dc49859e85aecc0ef3637fb6bd1c89feee`; SQLite/MySQL/PostgreSQL on PHP 8.3 and 8.4, including concurrent M-Pesa initiation. |
+| Current security analysis | GitHub Actions run `48259167760` | 2026-12-09 | Passed | — | — | `static-and-dependency-analysis` succeeded on `efdba2d`, including PHPStan, Composer/npm audits, build, and DAST. |
 | Focused release hardening | `php artisan test --compact tests/Feature/ReleaseHardeningTest.php tests/Feature/TenantCatalogTest.php tests/Feature/PosProductImageAndStkPushTest.php tests/Feature/TenantPosAndShiftTest.php tests/Feature/PharmacyCheckoutSafetyTest.php` | 2026-11-25 | 18 | 0 | 0 | 96 assertions. |
 | Current full PHP regression | php artisan test --compact | 2026-11-25 | 284 | 0 | 0 | 2,686 assertions; includes ParcelWay permissions, demo seeding, and industry-module feature suites. |
 | ParcelWay demo seed | php artisan db:seed --class=ParcelDeliveryDemoSeeder | 2026-11-25 | Passed | — | — | Idempotent seed creates ParcelWay with four offices and seven branch-assigned staff accounts. |

@@ -29,6 +29,7 @@ use App\Http\Controllers\Platform\PlatformSecurityIncidentController;
 use App\Http\Controllers\Platform\PlatformSecurityIpRuleController;
 use App\Http\Controllers\Platform\PlatformSecurityKeyController;
 use App\Http\Controllers\Platform\PlatformSessionController;
+use App\Http\Controllers\Platform\PlatformSmsController;
 use App\Http\Controllers\Platform\PlatformSubscriptionController;
 use App\Http\Controllers\Platform\PlatformSupportAssistController;
 use App\Http\Controllers\Platform\PlatformSupportCaseController;
@@ -70,6 +71,7 @@ use App\Http\Controllers\Tenant\TenantDashboardController;
 use App\Http\Controllers\Tenant\TenantInvitationController;
 use App\Http\Controllers\Tenant\TenantLegalDocumentController;
 use App\Http\Controllers\Tenant\TenantRoleController;
+use App\Http\Controllers\Tenant\TenantSmsController;
 use App\Http\Controllers\Tenant\TenantSubscriptionController;
 use App\Http\Controllers\Tenant\TenantSupportCaseController;
 use App\Http\Controllers\Tenant\TenantUserController;
@@ -138,6 +140,23 @@ Route::prefix('platform-console')->name('platform.')->middleware(['platform.head
             Route::get('/', DashboardController::class)
                 ->middleware('platform.permission:platform.dashboard.view')
                 ->name('dashboard');
+
+            Route::prefix('sms')->name('sms.')->middleware('platform.permission:platform.sms.manage')->group(function (): void {
+                Route::get('/', [PlatformSmsController::class, 'index'])->name('index');
+                Route::put('/settings', [PlatformSmsController::class, 'updateSettings'])->middleware('platform.step-up')->name('settings.update');
+                Route::post('/test-connection', [PlatformSmsController::class, 'testConnection'])->middleware('platform.step-up')->name('settings.test');
+                Route::post('/requests/{smsRequest}/approve', [PlatformSmsController::class, 'approveRequest'])->middleware('platform.step-up')->name('requests.approve');
+                Route::post('/requests/{smsRequest}/reject', [PlatformSmsController::class, 'rejectRequest'])->middleware('platform.step-up')->name('requests.reject');
+                Route::put('/accounts/{account}/sender', [PlatformSmsController::class, 'updateTenantSender'])->middleware('platform.step-up')->name('accounts.sender');
+                Route::post('/accounts/{account}/suspend', [PlatformSmsController::class, 'suspendTenant'])->middleware('platform.step-up')->name('accounts.suspend');
+                Route::post('/accounts/{account}/reactivate', [PlatformSmsController::class, 'reactivateTenant'])->middleware('platform.step-up')->name('accounts.reactivate');
+                Route::post('/tenants/{tenant}/wallet/credit', [PlatformSmsController::class, 'creditWallet'])->middleware('platform.step-up')->name('wallet.credit');
+                Route::get('/contacts', [PlatformSmsController::class, 'contacts'])->name('contacts');
+                Route::post('/contacts', [PlatformSmsController::class, 'storeContact'])->middleware('platform.step-up')->name('contacts.store');
+                Route::get('/campaigns/create', [PlatformSmsController::class, 'createCampaign'])->name('campaigns.create');
+                Route::post('/campaigns', [PlatformSmsController::class, 'storeCampaign'])->middleware('platform.step-up')->name('campaigns.store');
+                Route::get('/campaigns/{campaign}', [PlatformSmsController::class, 'showCampaign'])->whereNumber('campaign')->name('campaigns.show');
+            });
 
             // Platform Analytics & Reports (Annex A Part 32)
             Route::get('/analytics', [PlatformAnalyticsController::class, 'index'])
@@ -492,6 +511,17 @@ Route::middleware(['web', 'auth'])->prefix('tenant/mfa')->name('tenant.mfa.')->g
 
 Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.password-change', 'tenant.resolve', 'tenant.context-required', 'tenant.mfa', 'tenant.isolate', 'shop.isolate', 'tenant.activity'])->group(function (): void {
     Route::get('/', TenantDashboardController::class)->name('dashboard');
+    Route::middleware('tenant.permission:users.manage')->prefix('sms')->name('sms.')->group(function (): void {
+        Route::get('/', [TenantSmsController::class, 'index'])->name('index');
+        Route::post('/request-activation', [TenantSmsController::class, 'requestActivation'])->name('request');
+        Route::get('/contacts', [TenantSmsController::class, 'contacts'])->name('contacts');
+        Route::put('/automations/{eventKey}', [TenantSmsController::class, 'updateAutomation'])->name('automations.update');
+        Route::post('/contacts', [TenantSmsController::class, 'storeContact'])->name('contacts.store');
+        Route::post('/contacts/import', [TenantSmsController::class, 'importContacts'])->name('contacts.import');
+        Route::get('/campaigns/create', [TenantSmsController::class, 'createCampaign'])->name('campaigns.create');
+        Route::post('/campaigns', [TenantSmsController::class, 'storeCampaign'])->name('campaigns.store');
+        Route::get('/campaigns/{campaign}', [TenantSmsController::class, 'showCampaign'])->whereNumber('campaign')->name('campaigns.show');
+    });
     Route::middleware('tenant.permission:users.manage')->prefix('settings/etims')->name('settings.etims.')->group(function (): void {
         Route::get('/', [EtimsSettingsController::class, 'edit'])->name('edit');
         Route::put('/', [EtimsSettingsController::class, 'update'])->middleware('tenant.step-up')->name('update');
@@ -583,6 +613,7 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.pas
     Route::post('/pos/mpesa/stk-push', [PosController::class, 'initiateMpesaStkPush'])->middleware(['tenant.permission:pos.sale.create', 'throttle:mpesa-stk'])->name('pos.mpesa.stk-push');
     Route::post('/pos/mpesa/module-stk-push', [PosController::class, 'initiateModuleMpesaStkPush'])->middleware(['tenant.permission:pos.sale.create', 'throttle:mpesa-stk'])->name('pos.mpesa.module-stk-push');
     Route::get('/pos/mpesa/transactions/{transaction}/status', [PosController::class, 'mpesaStkStatus'])->middleware('tenant.permission:pos.sale.create')->name('pos.mpesa.status');
+    Route::post('/pos/mpesa/fetch', [PosController::class, 'fetchMpesaPayment'])->middleware(['tenant.permission:pos.sale.create', 'throttle:30,1'])->name('pos.mpesa.fetch');
     Route::get('/pos/receipt/{sale}', [PosController::class, 'receipt'])->middleware('tenant.permission:pos.sales.view')->name('pos.receipt');
     Route::get('/pos/sales', [PosController::class, 'sales'])->middleware('tenant.permission:pos.sales.view')->name('pos.sales');
     Route::post('/pos/sales/{sale}/void', [PosController::class, 'voidSale'])->middleware(['tenant.permission:pos.sale.void', 'tenant.step-up'])->name('pos.void');

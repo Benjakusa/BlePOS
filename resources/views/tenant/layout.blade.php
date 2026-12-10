@@ -12,7 +12,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('styles')
 </head>
-<body @if(request()->routeIs('tenant.pos.checkout') && request('mode', 'retail') === 'retail') class="pos-terminal-layout" @endif>
+<body class="@hasSection('body_class')@yield('body_class')@elseif(request()->routeIs('tenant.pos.checkout') && in_array(request('mode', 'retail'), ['retail', 'salon'], true))pos-terminal-layout @endif">
 
 <div class="app-shell" id="app">
 
@@ -341,6 +341,15 @@
                 <i class="bi bi-phone"></i>
                 <span class="nav-label">M-Pesa Settings</span>
             </a>
+            @if(auth()->user()->isTenantOwner() || auth()->user()->hasPermission('users.manage'))
+            <a href="{{ route('tenant.sms.index') }}"
+               class="nav-link {{ request()->routeIs('tenant.sms.*') ? 'active' : '' }}"
+               data-tooltip="SMS Messaging"
+               aria-label="SMS Messaging">
+                <i class="bi bi-chat-dots"></i>
+                <span class="nav-label">SMS Messaging</span>
+            </a>
+            @endif
             <a href="{{ route('tenant.settings.etims.edit') }}"
                class="nav-link {{ request()->routeIs('tenant.settings.etims.*') ? 'active' : '' }}"
                data-tooltip="KRA eTIMS & DigiTax"
@@ -881,10 +890,12 @@
         }
     });
     document.querySelectorAll('.alert').forEach(function (el) {
+        const dismissDelay = window.BleMotion?.duration('--delay-toast-dismiss') ?? 6000;
+        const removeDelay = window.BleMotion?.duration('--dur-base') ?? 220;
         setTimeout(function () {
             el.classList.add('motion-closing');
-            setTimeout(function () { el.remove(); }, window.BleMotion.duration('--dur-base'));
-        }, window.BleMotion.duration('--delay-toast-dismiss'));
+            setTimeout(function () { el.remove(); }, removeDelay);
+        }, dismissDelay);
     });
 })();
 </script>

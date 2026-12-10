@@ -122,20 +122,30 @@
                         Extends the plan by one billing cycle, reactivates access, and resets session credits.
                     </p>
                     <div style="display: flex; flex-direction: column; gap: 12px;">
-                        <x-input type="number" id="renew-amount-{{ $s->id }}" name="amount" label="Amount" step="0.01" value="{{ $s->plan?->price }}" required />
+                        <x-input type="number" id="renew-amount-{{ $s->id }}" name="amount" label="Amount" step="0.01" value="{{ $s->plan?->price }}" oninput="syncRenewSplitSummary({{ $s->id }})" required />
                         <x-input type="select" id="renew-method-{{ $s->id }}" name="method" label="Payment Method" onchange="toggleRenewMpesa({{ $s->id }})" required>
                             <option value="cash">Cash</option>
                             <option value="mpesa">M-Pesa (STK Push / Reference)</option>
+                            <option value="split">Split: Cash + M-Pesa</option>
                         </x-input>
+
+                        <div id="renew-split-box-{{ $s->id }}" style="display: none;">
+                            <x-input type="number" id="renew-cash-amount-{{ $s->id }}" name="cash_amount" label="Cash Portion (KES)" step="1" min="1" oninput="syncRenewSplitSummary({{ $s->id }})" />
+                            <div id="renew-split-summary-{{ $s->id }}" style="font-size: 12px; color: var(--clr-muted); margin-top: 4px;"></div>
+                        </div>
 
                         <div id="renew-mpesa-box-{{ $s->id }}" style="display: none; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; background: transparent; box-shadow: var(--shadow-sm);">
                             <x-input type="tel" id="renew-phone-{{ $s->id }}" name="mpesa_phone" label="M-Pesa Phone Number" value="{{ $s->member?->phone }}" placeholder="07XXXXXXXX" />
-                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                                 <button type="button" class="btn btn-sm btn-primary" id="renew-stk-btn-{{ $s->id }}"
                                         onclick="sendRenewStkPush({{ $s->id }}, '{{ route('tenant.gym.subscriptions.mpesa.stk-push', $s) }}')">
                                     Send STK Push
                                 </button>
-                                <span id="renew-stk-status-{{ $s->id }}" style="font-size: 12px; color: var(--clr-muted);"></span>
+                                <button type="button" class="btn btn-sm btn-secondary" id="renew-fetch-btn-{{ $s->id }}"
+                                        onclick="fetchRenewStkStatus({{ $s->id }})">
+                                    Fetch Status
+                                </button>
+                                <span id="renew-stk-status-{{ $s->id }}" style="font-size: 12px; color: var(--clr-muted); flex: 1 1 100%;"></span>
                             </div>
                         </div>
 
@@ -159,17 +169,56 @@
 
 <script>
 const renewPollTimers = {};
+const renewActiveTxIds = {};
 const renewStatusTemplate = @json(route('tenant.gym.subscriptions.mpesa.status', ['transaction' => '__TX__']));
 const renewCsrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || @json(csrf_token());
+@php $gymRenewTenantId = $tenant?->id ?? \App\Services\TenantContext::getTenantId() ?? auth()->user()?->tenant_id; @endphp
+
+function renewStkKeyStorage(subId) {
+    return `blepos:gym-renew-stk:{{ $gymRenewTenantId }}:${subId}`;
+}
+
+function renewStkIdempotencyKey(subId) {
+    const storageKey = renewStkKeyStorage(subId);
+    let key = sessionStorage.getItem(storageKey);
+    if (!key) {
+        key = crypto.randomUUID();
+        sessionStorage.setItem(storageKey, key);
+    }
+    return key;
+}
+
+function syncRenewSplitSummary(subId) {
+    const methodEl = document.getElementById('renew-method-' + subId);
+    const summaryEl = document.getElementById('renew-split-summary-' + subId);
+    if (!summaryEl) return;
+    if (!methodEl || methodEl.value !== 'split') {
+        summaryEl.textContent = '';
+        return;
+    }
+    const total = parseFloat(document.getElementById('renew-amount-' + subId)?.value || '0') || 0;
+    const cash = parseFloat(document.getElementById('renew-cash-amount-' + subId)?.value || '0') || 0;
+    const mpesa = Math.max(0, total - cash);
+    summaryEl.textContent = `Cash: KES ${cash.toFixed(2)} · M-Pesa STK: KES ${mpesa.toFixed(2)}`;
+}
 
 function toggleRenewMpesa(subId) {
     const methodEl = document.getElementById('renew-method-' + subId);
     const box = document.getElementById('renew-mpesa-box-' + subId);
+    const splitBox = document.getElementById('renew-split-box-' + subId);
+    const cashEl = document.getElementById('renew-cash-amount-' + subId);
     const phoneEl = document.getElementById('renew-phone-' + subId);
     if (!methodEl || !box) return;
-    const isMpesa = methodEl.value === 'mpesa';
+    const isSplit = methodEl.value === 'split';
+    const isMpesa = methodEl.value === 'mpesa' || isSplit;
+    if (splitBox) splitBox.style.display = isSplit ? 'block' : 'none';
+    if (cashEl) {
+        cashEl.required = isSplit;
+        if (!isSplit) cashEl.value = '';
+    }
     box.style.display = isMpesa ? 'flex' : 'none';
     if (phoneEl) phoneEl.required = isMpesa;
+    syncRenewSplitSummary(subId);
 }
 
 document.querySelectorAll('form[id^="renew-form-"]').forEach(form => {
@@ -179,7 +228,7 @@ document.querySelectorAll('form[id^="renew-form-"]').forEach(form => {
         const txInput = document.getElementById('renew-mpesa-tx-' + subId);
         const refInput = document.getElementById('renew-ref-' + subId);
         const btn = document.getElementById('renew-stk-btn-' + subId);
-        if (methodEl && methodEl.value === 'mpesa' && !txInput.value && !(refInput && refInput.value.trim())) {
+        if (methodEl && ((methodEl.value === 'mpesa' && !txInput.value && !(refInput && refInput.value.trim())) || (methodEl.value === 'split' && !txInput.value))) {
             e.preventDefault();
             if (btn) btn.click();
         }
@@ -187,13 +236,17 @@ document.querySelectorAll('form[id^="renew-form-"]').forEach(form => {
 });
 
 async function sendRenewStkPush(subId, url) {
+    const methodEl = document.getElementById('renew-method-' + subId);
     const phoneEl = document.getElementById('renew-phone-' + subId);
     const amountEl = document.getElementById('renew-amount-' + subId);
+    const cashEl = document.getElementById('renew-cash-amount-' + subId);
     const statusEl = document.getElementById('renew-stk-status-' + subId);
     const btn = document.getElementById('renew-stk-btn-' + subId);
 
+    const method = methodEl?.value || 'mpesa';
     const phone = (phoneEl?.value || '').trim();
     const amount = parseFloat(amountEl?.value || '0');
+    const cashAmount = parseFloat(cashEl?.value || '0');
     if (!phone) {
         statusEl.textContent = 'Enter a valid M-Pesa phone number.';
         statusEl.style.color = 'var(--industry-primary)';
@@ -203,6 +256,19 @@ async function sendRenewStkPush(subId, url) {
         statusEl.textContent = 'Enter a valid renewal amount.';
         statusEl.style.color = 'var(--industry-primary)';
         return;
+    }
+    if (method === 'split') {
+        const mpesaPortion = amount - cashAmount;
+        if (!cashAmount || cashAmount <= 0 || mpesaPortion <= 0) {
+            statusEl.textContent = 'Enter a cash portion greater than zero and less than the total amount.';
+            statusEl.style.color = 'var(--industry-primary)';
+            return;
+        }
+        if (Math.abs(mpesaPortion - Math.round(mpesaPortion)) > 0.00001) {
+            statusEl.textContent = 'The remaining M-Pesa amount must be a whole number of shillings.';
+            statusEl.style.color = 'var(--industry-primary)';
+            return;
+        }
     }
 
     btn.disabled = true;
@@ -216,28 +282,86 @@ async function sendRenewStkPush(subId, url) {
                 'Content-Type': 'application/json',
                 'Accept': 'application/json',
                 'X-CSRF-TOKEN': renewCsrf,
+                'Idempotency-Key': renewStkIdempotencyKey(subId),
             },
-            body: JSON.stringify({ phone_number: phone, amount: amount }),
+            body: JSON.stringify({
+                phone_number: phone,
+                amount: amount,
+                method: method === 'split' ? 'split' : 'mpesa',
+                cash_amount: method === 'split' ? cashAmount : null,
+            }),
         });
         const data = await res.json();
-        if (!res.ok || !data.success) {
+        if (!data.transaction_id || !['initiated', 'unknown', 'confirmed'].includes(data.status)) {
+            if (data.status === 'failed' || (res.status === 422 && !data.transaction_id)) sessionStorage.removeItem(renewStkKeyStorage(subId));
             statusEl.textContent = data.customer_message || data.message || 'STK Push failed.';
-            statusEl.style.color = 'var(--industry-primary)';
+            statusEl.style.color = '#991b1b';
+            btn.textContent = 'Resend STK Prompt';
             btn.disabled = false;
             return;
         }
 
+        renewActiveTxIds[subId] = data.transaction_id;
         statusEl.textContent = data.customer_message || 'STK Push sent. Waiting for PIN confirmation...';
         statusEl.style.color = 'var(--industry-secondary)';
         pollRenewStkStatus(subId, data.transaction_id);
     } catch (e) {
         statusEl.textContent = 'Network error sending STK Push.';
-        statusEl.style.color = 'var(--industry-primary)';
+        statusEl.style.color = '#991b1b';
         btn.disabled = false;
     }
 }
 
+async function fetchRenewStkStatus(subId) {
+    const txId = renewActiveTxIds[subId];
+    const statusEl = document.getElementById('renew-stk-status-' + subId);
+    const btn = document.getElementById('renew-stk-btn-' + subId);
+    const fetchBtn = document.getElementById('renew-fetch-btn-' + subId);
+    const txInput = document.getElementById('renew-mpesa-tx-' + subId);
+    const refInput = document.getElementById('renew-ref-' + subId);
+    const form = document.getElementById('renew-form-' + subId);
+    if (!txId) {
+        statusEl.textContent = 'Send an STK Push first, or enter an M-Pesa receipt in the Reference field below.';
+        statusEl.style.color = '#92400e';
+        return;
+    }
+    if (fetchBtn) fetchBtn.disabled = true;
+    statusEl.textContent = 'Checking M-Pesa status with Safaricom...';
+    statusEl.style.color = 'var(--clr-muted)';
+    try {
+        const res = await fetch(renewStatusTemplate.replace('__TX__', txId) + '?fetch=1', { headers: { 'Accept': 'application/json' } });
+        const data = await res.json();
+        if (data.transaction_status === 'confirmed') {
+            if (renewPollTimers[subId]) clearInterval(renewPollTimers[subId]);
+            sessionStorage.removeItem(renewStkKeyStorage(subId));
+            txInput.value = txId;
+            if (data.provider_receipt && refInput && !refInput.value) refInput.value = data.provider_receipt;
+            statusEl.textContent = 'Payment confirmed' + (data.provider_receipt ? ' (M-Pesa Ref: ' + data.provider_receipt + ')' : '') + '! Completing renewal...';
+            statusEl.style.color = '#166534';
+            form.submit();
+            return;
+        }
+        if (data.transaction_status === 'failed') {
+            if (renewPollTimers[subId]) clearInterval(renewPollTimers[subId]);
+            sessionStorage.removeItem(renewStkKeyStorage(subId));
+            statusEl.textContent = data.message || ('M-Pesa payment failed' + (data.result_description ? ': ' + data.result_description : '') + '. Click Resend STK Prompt.');
+            statusEl.style.color = '#991b1b';
+            btn.textContent = 'Resend STK Prompt';
+            btn.disabled = false;
+            return;
+        }
+        statusEl.textContent = data.message || 'Still waiting for M-Pesa confirmation.';
+        statusEl.style.color = '#92400e';
+    } catch (e) {
+        statusEl.textContent = 'Could not check M-Pesa status right now.';
+        statusEl.style.color = '#991b1b';
+    } finally {
+        if (fetchBtn) fetchBtn.disabled = false;
+    }
+}
+
 function pollRenewStkStatus(subId, txId) {
+    renewActiveTxIds[subId] = txId;
     if (renewPollTimers[subId]) {
         clearInterval(renewPollTimers[subId]);
     }
@@ -253,9 +377,8 @@ function pollRenewStkStatus(subId, txId) {
         attempts++;
         if (attempts > 40) {
             clearInterval(renewPollTimers[subId]);
-            statusEl.textContent = 'Timed out waiting for M-Pesa confirmation. You can enter the receipt manually or retry.';
-            statusEl.style.color = 'var(--industry-highlight)';
-            btn.disabled = false;
+            statusEl.textContent = 'Timed out waiting for M-Pesa confirmation. Click Fetch Status before retrying.';
+            statusEl.style.color = '#92400e';
             return;
         }
         try {
@@ -264,18 +387,27 @@ function pollRenewStkStatus(subId, txId) {
             const data = await res.json();
             if (data.transaction_status === 'confirmed') {
                 clearInterval(renewPollTimers[subId]);
+                sessionStorage.removeItem(renewStkKeyStorage(subId));
                 txInput.value = txId;
                 if (data.provider_receipt && refInput && !refInput.value) {
                     refInput.value = data.provider_receipt;
                 }
-                statusEl.textContent = 'Payment confirmed! Completing renewal...';
-                statusEl.style.color = 'var(--industry-supporting)';
+                statusEl.textContent = 'Payment confirmed' + (data.provider_receipt ? ' (M-Pesa Ref: ' + data.provider_receipt + ')' : '') + '! Completing renewal...';
+                statusEl.style.color = '#166534';
                 form.submit();
             } else if (data.transaction_status === 'failed' || data.transaction_status === 'timed_out') {
                 clearInterval(renewPollTimers[subId]);
-                statusEl.textContent = 'M-Pesa payment was cancelled or failed. Try again.';
-                statusEl.style.color = 'var(--industry-primary)';
-                btn.disabled = false;
+                const detail = data.result_description ? ' (' + data.result_description + ')' : '';
+                if (data.transaction_status === 'failed') {
+                    sessionStorage.removeItem(renewStkKeyStorage(subId));
+                    statusEl.textContent = 'M-Pesa payment failed' + detail + '. Click Resend STK Prompt to try again.';
+                    statusEl.style.color = '#991b1b';
+                    btn.textContent = 'Resend STK Prompt';
+                    btn.disabled = false;
+                } else {
+                    statusEl.textContent = 'M-Pesa confirmation timed out' + detail + '. Click Fetch Status to query Safaricom.';
+                    statusEl.style.color = '#92400e';
+                }
             }
         } catch (e) {
             // Keep polling on transient network errors

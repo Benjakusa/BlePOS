@@ -1,6 +1,7 @@
 @extends('tenant.layout')
 
 @section('title', 'POS Checkout')
+@section('body_class', in_array($mode ?? null, ['retail', 'salon'], true) ? 'pos-terminal-layout' : '')
 
 @push('styles')
 <style>
@@ -53,6 +54,24 @@
     }
     .catalog-panel .ui-field { margin-bottom: 0; }
     .catalog-panel .ui-meta-row { min-height: 0; margin-top: 0; }
+    .scanner-feedback {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        font-size: 12.5px;
+        font-weight: 500;
+        line-height: 1.35;
+        border: 1px solid #cbd5e1;
+        background: #f8fafc;
+        color: #1e293b;
+        flex: 0 0 auto;
+    }
+    .scanner-feedback[hidden] { display: none; }
+    .scanner-feedback.is-success { border-color: #bbf7d0; background: #f0fdf4; color: #166534; }
+    .scanner-feedback.is-warning { border-color: #fde68a; background: #fffbeb; color: #92400e; }
+    .scanner-feedback.is-error { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
     .category-select-wrap { position:relative; min-width:0; }
     .category-select-wrap > i { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#788292; pointer-events:none; }
     .category-select-wrap::after { content:""; position:absolute; right:14px; top:50%; width:7px; height:7px; border-right:1.5px solid #778191; border-bottom:1.5px solid #778191; transform:translateY(-70%) rotate(45deg); pointer-events:none; }
@@ -225,27 +244,50 @@
     .qty-btn { width: 28px; height: 28px; border: none; background: transparent; box-shadow: var(--shadow-sm); border-radius: var(--radius-sm, 6px); cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
     .qty-btn:hover { background: transparent; box-shadow: var(--shadow-md); }
     .qty-input { width: 72px; min-height: 32px; padding: 4px 6px; border: 1px solid var(--clr-border, #d4d4d8); border-radius: var(--radius-sm, 6px); background: var(--clr-surface, #fff); color: var(--clr-text, #0f172a); text-align: center; font: inherit; }
+    .pos-main-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; flex-shrink: 0; padding: 10px 16px; border-bottom: 1px solid #eceef2; background: #fff; min-width: 0; }
+    .pos-main-header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .modal-overlay { display: none; position: fixed; inset: 0; z-index: 999; align-items: center; justify-content: center; }
     .modal-box { background: var(--clr-surface, #fff); border-radius: var(--radius-card, 12px); padding: 24px; width: 100%; max-width: 480px; box-shadow: var(--shadow-lg); }
 
-    @media (max-width: 900px) {
-        .pos-grid { grid-template-columns:48px minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; height:100%; min-height:0; overflow:hidden; }
-        .pos-rail { grid-row:1 / span 2; }
-        .pos-main { grid-row:1; height:100%; overflow:hidden; grid-template-rows:auto minmax(300px,1fr); }
-        .catalog-panel { min-height: 0; }
-        .product-cards-grid { min-height: 300px; }
-        .pos-summary { grid-column:2; grid-row:2; height:42vh; min-height:280px; max-height:42vh; border-top:1px solid #e8eaf0; }
+    @media (max-width: 1024px) {
+        .pos-grid { grid-template-columns: 52px minmax(0, 1fr) minmax(270px, 315px); }
+        .product-cards-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
     }
-    @media (max-width: 560px) {
-        body.pos-terminal-layout { overflow:auto; }
-        body.pos-terminal-layout .main-content, body.pos-terminal-layout .page-body { height:auto; min-height:100dvh; overflow:visible; }
-        .pos-grid { height:auto; min-height:100dvh; overflow:visible; }
-        .pos-main { min-height:75vh; }
-        .pos-summary { height:70vh; min-height:380px; max-height:none; }
-        .pos-search-row { grid-template-columns:minmax(0,1fr); }
-        .product-cards-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-        .product-card-thumb { height:120px; min-height:120px; flex-basis:120px; }
-        .product-card { min-height:280px; }
+    @media (max-width: 900px) {
+        .pos-grid { grid-template-columns: 52px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; min-height: 0; overflow: hidden; }
+        .pos-rail { grid-row: 1 / span 2; }
+        .pos-main { grid-row: 1; height: 100%; min-height: 0; overflow: hidden; grid-template-rows: auto minmax(0, 1fr); }
+        .catalog-panel { min-height: 0; }
+        .product-cards-grid { min-height: 0; }
+        .pos-summary { grid-column: 2; grid-row: 2; height: auto; min-height: 200px; max-height: 42dvh; overflow-y: auto; border-left: 0; border-top: 1px solid #e8eaf0; }
+    }
+    @media (max-width: 900px) and (max-height: 700px) {
+        body.pos-terminal-layout { overflow-y: auto; overflow-x: hidden; }
+        body.pos-terminal-layout .main-content, body.pos-terminal-layout .page-body { height: auto; min-height: 100dvh; overflow: visible; }
+        .pos-grid { height: auto; min-height: 100dvh; overflow: visible; grid-template-rows: auto auto; }
+        .pos-main { height: auto; overflow: visible; }
+        .product-cards-grid { max-height: 55dvh; }
+        .pos-summary { max-height: none; overflow: visible; }
+        .pos-summary-actions { position: static; margin: 12px 0 0; padding: 12px 0 0; box-shadow: none; }
+    }
+    @media (max-width: 767px) {
+        body.pos-terminal-layout { overflow-y: auto; overflow-x: hidden; }
+        body.pos-terminal-layout .main-content, body.pos-terminal-layout .page-body { height: auto; min-height: 100dvh; overflow: visible; }
+        .pos-grid { display: flex; flex-direction: column; height: auto; min-height: 100dvh; overflow: visible; }
+        .pos-rail { flex-direction: row; width: 100%; height: auto; justify-content: flex-start; overflow-x: auto; padding: 8px 10px; gap: 8px; border-right: 0; border-bottom: 1px solid #e8eaf0; position: sticky; top: 0; z-index: 30; flex-shrink: 0; }
+        .pos-rail a { flex-shrink: 0; }
+        .pos-rail .spacer { display: none; }
+        .pos-main { display: flex; flex-direction: column; height: auto; min-height: 0; overflow: visible; flex: 0 0 auto; }
+        .pos-main-header { padding: 10px 12px; }
+        .catalog-panel { padding: 10px 12px 12px; min-height: 0; flex: 0 0 auto; }
+        .pos-search-row { grid-template-columns: minmax(0, 1fr); }
+        .product-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-height: 56dvh; min-height: 180px; overflow-y: auto; padding: 2px 2px 8px; }
+        .product-card-thumb { height: 112px; min-height: 112px; flex-basis: 112px; }
+        .product-card { min-height: 255px; }
+        .product-card-body, .product-card-stock, .product-card-price { margin-left: 8px; margin-right: 8px; }
+        .product-quick-controls { margin: 0 8px 10px; }
+        .pos-summary { width: 100%; height: auto; min-height: 0; max-height: none; overflow: visible; border-left: 0; border-top: 2px solid #e2e8f0; padding: 14px 12px 18px; }
+        .pos-summary-actions { position: static; margin: 12px 0 0; padding: 12px 0 0; box-shadow: none; border-top: 1px solid #eceef2; }
     }
 </style>
 @endpush
@@ -298,8 +340,8 @@
     </nav>
     <div class="pos-main">
         {{-- Compact Header Bar --}}
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; flex-shrink: 0;">
-            <div>
+        <div class="pos-main-header">
+            <div style="min-width: 0;">
                 <h1 class="page-title" style="font-size: 18px; margin: 0;">{{ $mode === 'salon' ? 'Salon Services Checkout' : 'POS Terminal' }}</h1>
                 <div class="muted" style="font-size: 12px;">
                     Shift: <strong>{{ $openShift->shift_number }}</strong> &bull;
@@ -310,7 +352,7 @@
                     <div class="muted" style="font-size: 12px; margin-top: 5px;">Choose each service performed, adjust quantity if needed, then take payment to issue a receipt.</div>
                 @endif
             </div>
-            <div style="display: flex; gap: 8px;">
+            <div class="pos-main-header-actions">
                 <a href="{{ route('tenant.tables.index') }}" class="btn btn-outline btn-sm">
                     <i class="bi bi-grid-3x3"></i>
                     <span>Floor Tables</span>
@@ -344,6 +386,8 @@
                     </select>
                 </label>
             </div>
+
+            <div id="scanner-feedback" class="scanner-feedback" role="status" aria-live="polite" hidden></div>
 
             {{-- Vertical Product Cards Grid (no slider) --}}
             <div class="product-cards-grid" id="product-cards-container">
@@ -457,27 +501,33 @@
             <x-input type="select" id="payment-method" name="payment_method" label="Payment Method">
                 <option value="cash">Cash Tendered</option>
                 <option value="mpesa">M-Pesa (STK Push / Till)</option>
+                <option value="split">Split: Cash + M-Pesa</option>
                 <option value="card">Credit / Debit Card</option>
             </x-input>
 
-            <x-input type="number" step="0.01" id="tender-amount" name="amount" label="Tendered Amount (KES)" value="" />
+            <x-input type="number" step="0.01" min="0" id="tender-amount" name="amount" label="Cash Tendered / Cash Portion (KES)" value="" />
+            <div id="split-payment-summary" style="display:none;font-size:13px;color:var(--clr-text);padding:8px 10px;border-radius:8px;box-shadow:var(--shadow-sm);"></div>
 
             {{-- M-Pesa STK Push Box --}}
             <div id="mpesa-stk-box" style="display: none; background: transparent; box-shadow: var(--shadow-sm); border-radius: 10px; padding: 12px; flex-direction: column; gap: 10px;">
-                <div style="display: flex; gap: 8px; align-items: center;">
-                    <div style="flex: 1;">
+                <div style="display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap;">
+                    <div style="flex: 1 1 180px; min-width: 0;">
                         <x-input type="tel" id="mpesa-phone" name="mpesa_phone" label="Customer M-Pesa Phone (e.g. 0712345678)" />
                     </div>
-                    <button type="button" id="send-stk-btn" class="btn btn-primary" style="height: 40px; flex-shrink: 0;">
-                        <i class="bi bi-phone"></i> Send STK Push
+                    <button type="button" id="send-stk-btn" class="btn btn-primary" style="height: 40px; flex: 0 1 auto;">
+                        <i class="bi bi-phone"></i> <span>Send STK Push</span>
+                    </button>
+                    <button type="button" id="fetch-stk-btn" class="btn btn-secondary" style="height: 40px; flex: 0 1 auto;">
+                        <i class="bi bi-arrow-clockwise"></i> <span>Fetch Status</span>
                     </button>
                 </div>
-                <div style="font-size: 12px; color: #92400e;">If a previous attempt timed out, its prompt may still be live. Ask the customer to check M-Pesa status and enter their PIN only once before retrying.</div>
+                <div id="mpesa-amount-note" style="font-size:12px;color:#334155;"></div>
+                <div style="font-size: 12px; color: #92400e;">If a previous attempt timed out, click <strong>Fetch Status</strong> to query Safaricom first, or enter a manual M-Pesa receipt code below to verify payment.</div>
                 <div id="stk-status" style="display: none; font-size: 12px; padding: 8px 10px; border-radius: 8px;"></div>
             </div>
 
             <div id="ref-field" style="display: none;">
-                <x-input type="text" id="payment-ref" name="reference" label="M-Pesa Receipt / Checkout Ref" placeholder="e.g. QDF8912KLM" />
+                <x-input type="text" id="payment-ref" name="reference" label="M-Pesa Receipt / Manual Payment Ref" placeholder="e.g. QDF8912KLM (optional — click Fetch Status to verify)" />
             </div>
 
             <div class="totals-line" id="change-line" style="display: flex; padding: 10px 14px; background: transparent; border-radius: var(--radius-md); box-shadow: var(--shadow-sm);">
@@ -486,7 +536,7 @@
             </div>
         </div>
 
-        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+        <div style="display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;">
             <button type="button" id="continue-next-order-btn" class="btn btn-secondary" style="display:none;">Continue to Next Order</button>
             <button type="button" id="cancel-pay-btn" class="btn btn-secondary">Cancel</button>
             <button type="button" id="submit-sale-btn" class="btn btn-primary">
@@ -513,6 +563,7 @@
     const checkoutIdempotencyStorageKey = `blepos:checkout-idempotency:${shopId}:${shiftId}`;
     const checkoutAttemptStateStorageKey = `${checkoutIdempotencyStorageKey}:unresolved`;
     let mpesaIdempotencyKey = sessionStorage.getItem(checkoutIdempotencyStorageKey);
+    let activePendingSaleId = null;
     let mpesaPolling = false;
     const mpesaPollingTransactions = new Set();
 
@@ -527,6 +578,7 @@
     function resetCheckoutIdempotencyKey(force = false) {
         if (!force && sessionStorage.getItem(checkoutAttemptStateStorageKey) === '1') return;
         mpesaIdempotencyKey = null;
+        if (force) activePendingSaleId = null;
         sessionStorage.removeItem(checkoutIdempotencyStorageKey);
     }
 
@@ -540,6 +592,8 @@
 
     const barcodeInput = document.getElementById('barcode-scan-input');
     const searchInput = barcodeInput;
+    const scannerFeedback = document.getElementById('scanner-feedback');
+    let scannerFeedbackTimer = null;
     const categoryFilterSelect = document.getElementById('category-filter-select');
     const cardsContainer = document.getElementById('product-cards-container');
     const cartRows = document.getElementById('cart-rows');
@@ -550,11 +604,15 @@
     const modalDue = document.getElementById('modal-due');
     const tenderAmount = document.getElementById('tender-amount');
     const paymentMethod = document.getElementById('payment-method');
+    const splitPaymentSummary = document.getElementById('split-payment-summary');
+    const mpesaAmountNote = document.getElementById('mpesa-amount-note');
     const refField = document.getElementById('ref-field');
     const mpesaStkBox = document.getElementById('mpesa-stk-box');
     const mpesaPhone = document.getElementById('mpesa-phone');
     const sendStkBtn = document.getElementById('send-stk-btn');
+    const fetchStkBtn = document.getElementById('fetch-stk-btn');
     const stkStatus = document.getElementById('stk-status');
+    let activeMpesaTransactionId = null;
     const modalChange = document.getElementById('modal-change');
     const cancelPayBtn = document.getElementById('cancel-pay-btn');
     const continueNextOrderBtn = document.getElementById('continue-next-order-btn');
@@ -867,43 +925,78 @@
         });
     }
 
+    function showScannerFeedback(message, tone = 'info') {
+        if (!scannerFeedback) return;
+        clearTimeout(scannerFeedbackTimer);
+        scannerFeedback.textContent = message;
+        scannerFeedback.className = `scanner-feedback is-${tone}`;
+        scannerFeedback.hidden = false;
+        scannerFeedbackTimer = setTimeout(() => {
+            scannerFeedback.hidden = true;
+        }, 4500);
+    }
+
+    function clearScannerInput() {
+        barcodeInput.value = '';
+        searchQuery = '';
+        barcodeInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
     async function lookupBarcode(code) {
-        if (!code.trim()) return;
+        const trimmedCode = String(code ?? '').trim();
+        if (!trimmedCode) return;
         try {
             const salonServiceFilter = @json($mode === 'salon' ? '&salon_services=1' : '');
-            const res = await fetch(`{{ route('tenant.products.lookup') }}?barcode=${encodeURIComponent(code.trim())}&shop_id=${shopId}${salonServiceFilter}`);
+            const res = await fetch(`{{ route('tenant.products.lookup') }}?code=${encodeURIComponent(trimmedCode)}&shop_id=${shopId}${salonServiceFilter}`, {
+                headers: { 'Accept': 'application/json' },
+            });
+            if (!res.ok) {
+                throw new Error(`HTTP ${res.status}`);
+            }
             const data = await res.json();
-            const matchedBarcode = String(data.product?.barcode ?? '').trim() === code.trim();
-            const matchedSku = String(data.product?.sku ?? '').trim().toLowerCase() === code.trim().toLowerCase();
-            if (data.found && (matchedBarcode || matchedSku)) {
-                addToCart(data.product);
-                barcodeInput.value = '';
-                searchQuery = '';
-                barcodeInput.dispatchEvent(new Event('input', { bubbles: true }));
+            const matchedBarcode = String(data.product?.barcode ?? '').trim() === trimmedCode;
+            const matchedSku = String(data.product?.sku ?? '').trim().toLowerCase() === trimmedCode.toLowerCase();
+            if (data.found && data.product && (matchedBarcode || matchedSku)) {
+                const added = addToCart(data.product);
+                clearScannerInput();
                 fetchCatalog();
                 barcodeInput.focus();
+                if (added) {
+                    showScannerFeedback(`Added ${data.product.name} to order.`, 'success');
+                }
+                return;
+            }
+
+            clearScannerInput();
+            fetchCatalog();
+            barcodeInput.focus();
+            if (data.reason === 'out_of_stock') {
+                showScannerFeedback(`${data.product_name || trimmedCode} is out of stock at this shop.`, 'warning');
+            } else {
+                showScannerFeedback(`No product found for code "${trimmedCode}".`, 'error');
             }
         } catch (e) {
-            alert('Barcode lookup failed.');
+            barcodeInput.focus();
+            showScannerFeedback('Barcode lookup failed. Please check connection and try again.', 'error');
         }
     }
 
     function addToCart(product) {
         if (product.track_stock && Number(product.available_quantity || 0) <= 0) {
-            alert('This product is out of stock.');
+            showScannerFeedback(`${product.name} is out of stock.`, 'warning');
             fetchCatalog();
-            return;
+            return false;
         }
         const prescriptionId = product.requires_prescription ? prompt('Enter the active prescription ID for ' + product.name + ':') : null;
-        if (product.requires_prescription && !prescriptionId) return;
+        if (product.requires_prescription && !prescriptionId) return false;
         const pharmacistUserId = product.is_controlled_substance ? prompt('Enter the verifying pharmacist user ID:') : null;
-        if (product.is_controlled_substance && !pharmacistUserId) return;
+        if (product.is_controlled_substance && !pharmacistUserId) return false;
         resetCheckoutIdempotencyKey();
         const existing = cart.find(i => i.id === product.id);
         if (existing) {
             if (existing.track_stock && existing.qty + 1 > existing.available_quantity) {
-                alert(`Only ${existing.available_quantity} ${existing.unit_of_measure} available for ${existing.name}.`);
-                return;
+                showScannerFeedback(`Only ${existing.available_quantity} ${existing.unit_of_measure} available for ${existing.name}.`, 'warning');
+                return false;
             }
             existing.qty += 1;
         } else {
@@ -924,6 +1017,7 @@
             });
         }
         renderCart();
+        return true;
     }
     window.addToCart = addToCart;
 
@@ -1051,8 +1145,10 @@
     }
 
     function buildMpesaCheckoutPayload(phone) {
+        const cashAmount = paymentMethod.value === 'split' ? (parseFloat(tenderAmount.value) || 0) : 0;
         return {
             held_order_id: activeHeldOrderId,
+            sale_id: activePendingSaleId,
             shift_id: shiftId,
             shop_id: shopId,
             register_id: parseInt(document.getElementById('register-select').value, 10),
@@ -1068,8 +1164,26 @@
                 pharmacist_user_id: item.pharmacist_user_id,
                 discount: item.discount || 0
             })),
+            cash_amount: cashAmount.toFixed(2),
             phone_number: phone
         };
+    }
+
+    function syncTenderSummary() {
+        const totals = calculateTotals();
+        const tendered = parseFloat(tenderAmount.value) || 0;
+        const isSplit = paymentMethod.value === 'split';
+        const needsMpesa = paymentMethod.value === 'mpesa' || isSplit;
+        splitPaymentSummary.style.display = isSplit ? 'block' : 'none';
+        if (isSplit) {
+            const mpesaAmount = Math.max(0, totals.grand - tendered);
+            splitPaymentSummary.textContent = `Cash: KES ${tendered.toFixed(2)} · M-Pesa prompt: KES ${mpesaAmount.toFixed(2)}`;
+            mpesaAmountNote.textContent = `M-Pesa will collect the remaining KES ${mpesaAmount.toFixed(2)} after the cash portion.`;
+        } else {
+            splitPaymentSummary.textContent = '';
+            mpesaAmountNote.textContent = needsMpesa ? `M-Pesa prompt amount: KES ${totals.grand.toFixed(2)}` : '';
+        }
+        modalChange.textContent = `KES ${paymentMethod.value === 'cash' ? Math.max(0, tendered - totals.grand).toFixed(2) : '0.00'}`;
     }
 
     @if($mode === 'salon')
@@ -1085,8 +1199,40 @@
     }
     @endif
 
+    function showStkStatus(message, tone = 'info', receiptUrl = null) {
+        const tones = {
+            info: { bg: '#f4f4f5', color: '#334155' },
+            success: { bg: '#dcfce7', color: '#166534' },
+            warning: { bg: '#fef3c7', color: '#92400e' },
+            error: { bg: '#fee2e2', color: '#991b1b' },
+        };
+        const palette = tones[tone] || tones.info;
+        stkStatus.style.display = 'block';
+        stkStatus.style.background = palette.bg;
+        stkStatus.style.color = palette.color;
+        stkStatus.replaceChildren();
+        stkStatus.appendChild(document.createTextNode(message));
+        if (receiptUrl) {
+            stkStatus.appendChild(document.createTextNode(' '));
+            const link = document.createElement('a');
+            link.href = receiptUrl;
+            link.textContent = 'Open Receipt';
+            link.style.fontWeight = '700';
+            link.style.textDecoration = 'underline';
+            link.style.color = palette.color;
+            stkStatus.appendChild(link);
+        }
+    }
+
+    function setSendStkLabel(isResend) {
+        sendStkBtn.innerHTML = isResend
+            ? '<i class="bi bi-arrow-repeat"></i> <span>Resend STK Prompt</span>'
+            : '<i class="bi bi-phone"></i> <span>Send STK Push</span>';
+    }
+
     async function watchMpesaSale(transactionId, heldOrderId, pendingOrderNumber) {
         const pollingId = String(transactionId);
+        activeMpesaTransactionId = transactionId;
         if (mpesaPollingTransactions.has(pollingId)) return;
         mpesaPollingTransactions.add(pollingId);
         mpesaPolling = true;
@@ -1103,42 +1249,46 @@
                 if (result.sale_status === 'completed' && result.receipt_url) {
                     clearMpesaAttemptUnresolved();
                     resetCheckoutIdempotencyKey(true);
+                    const refLabel = result.provider_receipt ? ` (M-Pesa Ref: ${result.provider_receipt})` : '';
+                    showStkStatus(`Payment confirmed${refLabel}! Opening receipt...`, 'success', result.receipt_url);
+                    continueNextOrderBtn.style.display = 'none';
                     if (Number(activeHeldOrderId) === Number(heldOrderId)) {
-                        window.location.href = result.receipt_url;
+                        setTimeout(() => { window.location.href = result.receipt_url; }, 600);
                     } else {
-                        showHeldOrderFeedback(`Payment completed for order #${pendingOrderNumber}.`);
+                        heldOrderFeedback.innerHTML = `<span style="color:#166534;font-weight:700">Payment confirmed${refLabel} for order #${escapeHtml(pendingOrderNumber)}. <a href="${escapeHtml(result.receipt_url)}" style="text-decoration:underline;color:#166534">Open Receipt</a></span>`;
                         refreshHeldOrders().catch(() => {});
                     }
                     return;
                 }
                 if (result.transaction_status === 'succeeded_pending_receipt') {
-                    stkStatus.style.background = '#fef3c7';
-                    stkStatus.style.color = '#92400e';
-                    stkStatus.textContent = 'Safaricom reports success. Waiting for the receipt callback; retry is blocked.';
+                    showStkStatus('Safaricom reports success. Waiting for receipt callback (or click Fetch Status); resend is blocked.', 'warning');
                     sendStkBtn.disabled = true;
                     continue;
                 }
                 if (result.transaction_status === 'manual_review') {
-                    stkStatus.style.background = '#fef3c7';
-                    stkStatus.style.color = '#92400e';
-                    stkStatus.textContent = 'This payment needs manual review. Stock remains reserved; do not retry.';
+                    showStkStatus('This payment needs manual review. Stock remains reserved; click Fetch Status to re-check or review callbacks.', 'warning');
                     sendStkBtn.disabled = true;
                     continue;
                 }
                 if (['failed', 'timed_out'].includes(result.transaction_status)) {
                     clearMpesaAttemptUnresolved();
-                    stkStatus.style.background = '#92400e';
-                    stkStatus.style.color = '#ffffff';
-                    stkStatus.textContent = result.transaction_status === 'timed_out'
-                        ? 'No confirmation arrived. Check M-Pesa before retrying; this checkout remains open.'
-                        : 'M-Pesa did not complete this payment. You can retry this checkout.';
+                    const detail = result.result_description ? ` (${result.result_description})` : '';
+                    if (result.transaction_status === 'timed_out') {
+                        showStkStatus(`No confirmation arrived${detail}. Click Fetch Status to query Safaricom before retrying.`, 'warning');
+                    } else {
+                        showStkStatus(`Payment failed${detail}. Click Resend STK Prompt to try again, or Fetch Status if paid manually.`, 'error');
+                    }
                     sendStkBtn.disabled = result.retry_allowed === false;
-                    if (result.transaction_status === 'failed') continueNextOrderBtn.style.display = 'none';
+                    if (result.transaction_status === 'failed') {
+                        setSendStkLabel(true);
+                        resetCheckoutIdempotencyKey(false);
+                        continueNextOrderBtn.style.display = 'none';
+                    }
                     refreshHeldOrders().catch(() => {});
                     return;
                 }
             }
-            stkStatus.textContent = 'Still waiting for Safaricom confirmation. Check M-Pesa status before retrying.';
+            showStkStatus('Still waiting for Safaricom confirmation. Click Fetch Status to check directly with Safaricom.', 'warning');
             sendStkBtn.disabled = true;
         } finally {
             mpesaPollingTransactions.delete(pollingId);
@@ -1151,12 +1301,100 @@
         fetchCatalog();
     });
 
+    const SCAN_MAX_KEY_INTERVAL_MS = 65;
+    const SCAN_MIN_BURST_LENGTH = 3;
+    let directInputBurstCount = 0;
+    let directInputLastKeyAt = 0;
+    let globalScanBuffer = '';
+    let globalScanBurstStartAt = 0;
+    let globalScanLastKeyAt = 0;
+    let globalScanResetTimer = null;
+
+    function isPosModalOpen() {
+        if (document.body.classList.contains('motion-modal-open')) return true;
+        if (modal && getComputedStyle(modal).display !== 'none') return true;
+        return Boolean(document.querySelector('[role="dialog"][aria-modal="true"]')?.closest('.modal-overlay.motion-open'));
+    }
+
+    function isEditableElement(target) {
+        if (!(target instanceof HTMLElement)) return false;
+        return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable;
+    }
+
+    function resetGlobalScanBuffer() {
+        globalScanBuffer = '';
+        globalScanBurstStartAt = 0;
+        globalScanLastKeyAt = 0;
+        clearTimeout(globalScanResetTimer);
+    }
+
     barcodeInput.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const now = performance.now();
+        if (e.key.length === 1) {
+            directInputBurstCount = (directInputLastKeyAt > 0 && (now - directInputLastKeyAt) <= SCAN_MAX_KEY_INTERVAL_MS)
+                ? directInputBurstCount + 1
+                : 1;
+            directInputLastKeyAt = now;
+            return;
+        }
+
+        const isScannerTab = e.key === 'Tab'
+            && directInputBurstCount >= SCAN_MIN_BURST_LENGTH
+            && (now - directInputLastKeyAt) <= 80;
+        if (e.key === 'Enter' || isScannerTab) {
             e.preventDefault();
+            directInputBurstCount = 0;
+            directInputLastKeyAt = 0;
             if (barcodeInput.value.trim()) lookupBarcode(barcodeInput.value);
+        } else {
+            directInputBurstCount = 0;
         }
     });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.ctrlKey || e.metaKey || e.altKey || isPosModalOpen()) {
+            resetGlobalScanBuffer();
+            return;
+        }
+        const activeTarget = document.activeElement;
+        if (activeTarget === barcodeInput || isEditableElement(activeTarget)) {
+            resetGlobalScanBuffer();
+            return;
+        }
+
+        const now = performance.now();
+        if (e.key.length === 1) {
+            if (globalScanBuffer === '' || (now - globalScanLastKeyAt) > SCAN_MAX_KEY_INTERVAL_MS) {
+                globalScanBuffer = e.key;
+                globalScanBurstStartAt = now;
+            } else {
+                globalScanBuffer += e.key;
+            }
+            globalScanLastKeyAt = now;
+            clearTimeout(globalScanResetTimer);
+            globalScanResetTimer = setTimeout(resetGlobalScanBuffer, 150);
+            return;
+        }
+
+        if (e.key === 'Enter' || e.key === 'Tab') {
+            const trimmed = globalScanBuffer.trim();
+            const keyIntervals = Math.max(1, globalScanBuffer.length - 1);
+            const avgInterval = (globalScanLastKeyAt - globalScanBurstStartAt) / keyIntervals;
+            const looksLikeScanner = trimmed.length >= SCAN_MIN_BURST_LENGTH
+                && (now - globalScanLastKeyAt) <= 80
+                && avgInterval <= SCAN_MAX_KEY_INTERVAL_MS;
+            resetGlobalScanBuffer();
+            if (looksLikeScanner) {
+                e.preventDefault();
+                barcodeInput.focus();
+                lookupBarcode(trimmed);
+            }
+            return;
+        }
+
+        resetGlobalScanBuffer();
+    }, true);
 
     categoryFilterSelect.addEventListener('change', function () {
         activeCategoryId = this.value;
@@ -1178,13 +1416,18 @@
     payBtn.addEventListener('click', function () {
         const totals = calculateTotals();
         modalDue.textContent = `KES ${totals.grand.toFixed(2)}`;
-        tenderAmount.value = totals.grand.toFixed(2);
+        tenderAmount.value = paymentMethod.value === 'split' ? '' : totals.grand.toFixed(2);
         modalChange.textContent = 'KES 0.00';
         stkStatus.style.display = 'none';
         continueNextOrderBtn.style.display = 'none';
+        syncTenderSummary();
         window.BleMotion.openModal(modal);
-        tenderAmount.focus();
-        tenderAmount.select();
+        if (paymentMethod.value === 'cash' || paymentMethod.value === 'split') {
+            tenderAmount.focus();
+            tenderAmount.select();
+        } else {
+            mpesaPhone.focus();
+        }
     });
 
     cancelPayBtn.addEventListener('click', function () {
@@ -1219,18 +1462,20 @@
 
     tenderAmount.addEventListener('input', function () {
         resetCheckoutIdempotencyKey();
-        const totals = calculateTotals();
-        const tendered = parseFloat(tenderAmount.value) || 0;
-        modalChange.textContent = `KES ${Math.max(0, tendered - totals.grand).toFixed(2)}`;
+        syncTenderSummary();
     });
 
     paymentMethod.addEventListener('change', function () {
         resetCheckoutIdempotencyKey();
-        const isMpesa = this.value === 'mpesa';
+        const isMpesa = this.value === 'mpesa' || this.value === 'split';
         const isCard = this.value === 'card';
+        if (this.value === 'split') tenderAmount.value = '';
+        if (this.value === 'cash') tenderAmount.value = calculateTotals().grand.toFixed(2);
         refField.style.display = (isMpesa || isCard) ? 'block' : 'none';
         mpesaStkBox.style.display = isMpesa ? 'flex' : 'none';
         submitSaleBtn.disabled = isMpesa;
+        tenderAmount.parentElement.style.display = this.value === 'cash' || this.value === 'split' ? 'block' : 'none';
+        syncTenderSummary();
     });
     document.getElementById('payment-ref')?.addEventListener('input', resetCheckoutIdempotencyKey);
     @if($mode === 'salon')
@@ -1244,6 +1489,18 @@
         const totals = calculateTotals();
         if (!phone) {
             alert('Enter customer M-Pesa phone number.');
+            return;
+        }
+        const cashAmount = paymentMethod.value === 'split' ? (parseFloat(tenderAmount.value) || 0) : 0;
+        const grandCents = decimalToScaled(totals.grand.toFixed(2), 2);
+        const cashCents = decimalToScaled(cashAmount.toFixed(2), 2);
+        const mpesaCents = grandCents - cashCents;
+        if (paymentMethod.value === 'split' && (cashAmount <= 0 || cashAmount >= totals.grand)) {
+            alert('Enter a cash portion greater than zero and less than the bill total.');
+            return;
+        }
+        if (mpesaCents <= 0n || mpesaCents % 100n !== 0n) {
+            alert('The M-Pesa portion must be a whole number of shillings. Adjust the cash portion.');
             return;
         }
         sendStkBtn.disabled = true;
@@ -1269,17 +1526,27 @@
                 body: JSON.stringify(buildMpesaCheckoutPayload(phone))
             });
             const data = await res.json();
-            stkStatus.style.background = 'transparent';
-            stkStatus.style.boxShadow = 'var(--shadow-sm)';
-            stkStatus.style.color = data.success ? '#166534' : '#991b1b';
-            stkStatus.textContent = data.customer_message || (data.success ? 'STK Push sent!' : 'STK Push failed.');
-            if (data.transaction_id && ['initiated', 'unknown'].includes(data.status)) {
-                stkStatus.textContent = 'STK Push sent. Waiting for the customer to complete payment...';
-                continueNextOrderBtn.style.display = 'inline-flex';
+            if (data.sale_id) activePendingSaleId = data.sale_id;
+            if (data.transaction_id) activeMpesaTransactionId = data.transaction_id;
+            if (data.transaction_id && ['initiated', 'unknown', 'confirmed'].includes(data.status)) {
+                showStkStatus(
+                    data.status === 'confirmed'
+                        ? 'Payment confirmed. Loading receipt...'
+                        : 'STK Push sent. Waiting for customer PIN on their phone (or click Fetch Status)...',
+                    data.status === 'confirmed' ? 'success' : 'info'
+                );
+                continueNextOrderBtn.style.display = data.status === 'confirmed' ? 'none' : 'inline-flex';
                 sendStkBtn.disabled = true;
                 watchMpesaSale(data.transaction_id, pendingOrderId, orderNumberLabel.dataset.pendingOrderNumber);
             } else {
-                if (data.status === 'failed') clearMpesaAttemptUnresolved();
+                const failMsg = data.customer_message || data.message || 'STK Push request failed.';
+                showStkStatus(`${failMsg} Click Resend STK Prompt to try again.`, 'error');
+                setSendStkLabel(true);
+                if (data.status === 'failed' || (res.status === 422 && !data.transaction_id)) {
+                    clearMpesaAttemptUnresolved();
+                    mpesaIdempotencyKey = null;
+                    sessionStorage.removeItem(checkoutIdempotencyStorageKey);
+                }
                 continueNextOrderBtn.style.display = 'none';
                 refreshHeldOrders().catch(() => {});
                 sendStkBtn.disabled = false;
@@ -1287,12 +1554,67 @@
         } catch (e) {
             continueNextOrderBtn.style.display = 'none';
             sendStkBtn.disabled = false;
-            stkStatus.style.background = 'transparent';
-            stkStatus.style.boxShadow = '0 4px 14px rgba(220, 38, 38, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06)';
-            stkStatus.style.color = '#991b1b';
-            stkStatus.textContent = e.message || 'Network error sending STK Push.';
+            showStkStatus(e.message || 'Network error sending STK Push.', 'error');
         } finally {
             if (!mpesaPolling && !mpesaIdempotencyKey) sendStkBtn.disabled = false;
+        }
+    });
+
+    fetchStkBtn?.addEventListener('click', async function () {
+        const manualRef = (document.getElementById('payment-ref')?.value || '').trim();
+        if (!activeMpesaTransactionId && !manualRef) {
+            showStkStatus('Send an STK Push first or enter a manual M-Pesa receipt code below before clicking Fetch Status.', 'warning');
+            return;
+        }
+
+        fetchStkBtn.disabled = true;
+        showStkStatus('Checking M-Pesa payment status with Safaricom...', 'info');
+        try {
+            const res = await fetch("{{ route('tenant.pos.mpesa.fetch') }}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    transaction_id: activeMpesaTransactionId,
+                    sale_id: activePendingSaleId,
+                    reference: manualRef || null
+                })
+            });
+            const data = await res.json();
+            if (data.transaction_id) activeMpesaTransactionId = data.transaction_id;
+
+            if (data.transaction_status === 'confirmed' && data.receipt_url) {
+                clearMpesaAttemptUnresolved();
+                resetCheckoutIdempotencyKey(true);
+                showStkStatus(data.message || 'Payment confirmed! Opening receipt...', 'success', data.receipt_url);
+                setTimeout(() => { window.location.href = data.receipt_url; }, 600);
+                return;
+            }
+
+            if (data.transaction_status === 'failed') {
+                clearMpesaAttemptUnresolved();
+                resetCheckoutIdempotencyKey(false);
+                setSendStkLabel(true);
+                sendStkBtn.disabled = false;
+                continueNextOrderBtn.style.display = 'none';
+                showStkStatus(data.message || 'Payment failed. You can resend the STK prompt.', 'error');
+                refreshHeldOrders().catch(() => {});
+                return;
+            }
+
+            if (res.status >= 400 || data.found === false) {
+                showStkStatus(data.message || 'No confirmed payment found yet.', 'warning');
+                return;
+            }
+
+            showStkStatus(data.message || 'Still waiting for M-Pesa confirmation.', 'warning');
+        } catch (err) {
+            showStkStatus('Could not check M-Pesa status right now. Try again shortly.', 'error');
+        } finally {
+            fetchStkBtn.disabled = false;
         }
     });
 
@@ -1302,6 +1624,10 @@
 
         if (tendered < totals.grand && paymentMethod.value === 'cash') {
             alert('Tendered cash is less than the grand total amount.');
+            return;
+        }
+        if (paymentMethod.value === 'split') {
+            alert('Send and confirm the M-Pesa prompt to complete a split payment.');
             return;
         }
 
@@ -1371,8 +1697,10 @@
 @if($mode !== 'retail')
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">
 (function () {
+    const moduleShopId = {{ (int) $openShift->shop_id }};
     const startUrl = @json(route('tenant.pos.mpesa.module-stk-push'));
     const statusTemplate = @json(route('tenant.pos.mpesa.status', ['transaction' => '__TRANSACTION__']));
+    const fetchUrl = @json(route('tenant.pos.mpesa.fetch'));
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
     document.querySelectorAll('form[data-mpesa-purpose]').forEach(function (form) {
@@ -1380,42 +1708,149 @@
         const submitButton = form.querySelector('button[type="submit"], input[type="submit"]');
         if (!method || !submitButton) return;
 
+        const splitBox = form.querySelector('[data-split-box]');
+        const cashInput = form.querySelector('[name="cash_amount"]');
+        const splitSummary = form.querySelector('[data-split-summary]');
+
         const panel = document.createElement('div');
         panel.hidden = true;
         panel.style.cssText = 'display:none; margin-top:12px; padding:14px; border-radius:8px; background:transparent; box-shadow: var(--shadow-sm);';
-        panel.innerHTML = '<label style="display:block;font-weight:600;margin-bottom:6px">M-Pesa phone number</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="tel" name="stk_phone" autocomplete="tel" placeholder="0712345678" style="flex:1;min-width:180px"/><button type="button" class="btn btn-primary">Send STK Push</button></div><p data-stk-status role="status" aria-live="polite" style="display:none;margin:8px 0 0;font-size:13px"></p>';
+        panel.innerHTML = '<label style="display:block;font-weight:600;margin-bottom:6px">M-Pesa phone number</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="tel" name="stk_phone" autocomplete="tel" placeholder="0712345678" style="flex:1 1 180px;min-width:0"/><button type="button" data-send-stk class="btn btn-primary">Send STK Push</button><button type="button" data-fetch-stk class="btn btn-secondary">Fetch Status</button></div><div style="margin-top:8px"><input type="text" name="manual_mpesa_ref" placeholder="Already paid manually? Enter M-Pesa Ref (e.g. QDF8912KLM) &amp; click Fetch Status" style="width:100%;font-size:12.5px"/></div><p data-stk-status role="status" aria-live="polite" style="display:none;margin:8px 0 0;padding:8px 10px;border-radius:6px;font-size:13px"></p>';
         form.appendChild(panel);
 
         const phoneInput = panel.querySelector('[name="stk_phone"]');
-        const sendButton = panel.querySelector('button');
+        const manualRefInput = panel.querySelector('[name="manual_mpesa_ref"]');
+        const sendButton = panel.querySelector('[data-send-stk]');
+        const fetchButton = panel.querySelector('[data-fetch-stk]');
         const status = panel.querySelector('[data-stk-status]');
+        const moduleKeyStorage = `blepos:module-stk:${moduleShopId}:${form.dataset.mpesaPurpose}`;
+        let activeTransactionId = '';
         let confirmedTransactionId = '';
         let active = false;
 
-        function showStatus(message, color) {
+        function moduleIdempotencyKey() {
+            let key = sessionStorage.getItem(moduleKeyStorage);
+            if (!key) {
+                key = crypto.randomUUID();
+                sessionStorage.setItem(moduleKeyStorage, key);
+            }
+            return key;
+        }
+
+        function clearModuleIdempotencyKey() {
+            sessionStorage.removeItem(moduleKeyStorage);
+        }
+
+        function resetConfirmedTransaction() {
+            activeTransactionId = '';
+            confirmedTransactionId = '';
+            const existing = form.querySelector('[name="mpesa_transaction_id"]');
+            if (existing) existing.remove();
+            clearModuleIdempotencyKey();
+            sendButton.textContent = 'Send STK Push';
+            sendButton.disabled = false;
+        }
+
+        function showStatus(message, tone = 'info') {
+            const palette = {
+                info: { bg: '#f4f4f5', color: '#334155' },
+                success: { bg: '#dcfce7', color: '#166534' },
+                warning: { bg: '#fef3c7', color: '#92400e' },
+                error: { bg: '#fee2e2', color: '#991b1b' },
+            }[tone] || { bg: '#f4f4f5', color: '#334155' };
             status.textContent = message;
             status.style.display = 'block';
-            status.style.color = color || '#334155';
+            status.style.background = palette.bg;
+            status.style.color = palette.color;
+        }
+
+        function completeWithConfirmedTransaction(transactionId, receiptCode = null) {
+            clearModuleIdempotencyKey();
+            confirmedTransactionId = String(transactionId);
+            let transactionInput = form.querySelector('[name="mpesa_transaction_id"]');
+            if (!transactionInput) {
+                transactionInput = document.createElement('input');
+                transactionInput.type = 'hidden';
+                transactionInput.name = 'mpesa_transaction_id';
+                form.appendChild(transactionInput);
+            }
+            transactionInput.value = confirmedTransactionId;
+            submitButton.disabled = false;
+            const refSuffix = receiptCode ? ` (M-Pesa Ref: ${receiptCode})` : '';
+            showStatus(`Payment confirmed${refSuffix}! Issuing the receipt…`, 'success');
+            setTimeout(() => form.requestSubmit(), 450);
+        }
+
+        function resolveTotalAmount() {
+            const directField = form.querySelector('[name="amount"], [name="fee"], [name="deposit_amount"]');
+            if (directField) {
+                const parsed = parseFloat(directField.value || '0');
+                return Number.isFinite(parsed) ? parsed : 0;
+            }
+            const planSelect = form.querySelector('[name="plan_id"]');
+            const selected = planSelect?.selectedOptions?.[0];
+            const parsed = parseFloat(selected?.dataset?.price || '0');
+            return Number.isFinite(parsed) ? parsed : 0;
+        }
+
+        function updateSplitSummary() {
+            if (!splitSummary) return;
+            if (method.value !== 'split') {
+                splitSummary.textContent = '';
+                return;
+            }
+            const total = resolveTotalAmount();
+            const cash = parseFloat(cashInput?.value || '0');
+            if (!Number.isFinite(total) || total <= 0) {
+                splitSummary.textContent = 'Select a plan or enter an amount to calculate split balance.';
+                return;
+            }
+            const safeCash = Number.isFinite(cash) ? cash : 0;
+            const remaining = Math.max(0, total - safeCash);
+            splitSummary.textContent = `Cash: KES ${safeCash.toFixed(2)} · M-Pesa prompt: KES ${remaining.toFixed(2)}`;
         }
 
         function syncPaymentControls() {
-            const isMpesa = method.value === 'mpesa';
+            const isSplit = method.value === 'split';
+            const isMpesa = method.value === 'mpesa' || isSplit;
+            if (splitBox) {
+                splitBox.style.display = isSplit ? 'block' : 'none';
+            }
+            if (cashInput) {
+                cashInput.required = isSplit;
+                if (!isSplit) cashInput.value = '';
+            }
+            updateSplitSummary();
             panel.hidden = !isMpesa;
             panel.style.display = isMpesa ? 'block' : 'none';
-            submitButton.disabled = isMpesa;
+            submitButton.disabled = isMpesa && !confirmedTransactionId;
             submitButton.title = isMpesa ? 'Send and confirm the M-Pesa payment before issuing the receipt.' : '';
         }
 
-        method.addEventListener('change', syncPaymentControls);
+        method.addEventListener('change', function () {
+            resetConfirmedTransaction();
+            syncPaymentControls();
+        });
+        form.querySelectorAll('[name="amount"], [name="cash_amount"], [name="plan_id"], [name="member_id"], [name="fee"], [name="deposit_amount"]').forEach(function (field) {
+            field.addEventListener('input', function () {
+                resetConfirmedTransaction();
+                syncPaymentControls();
+            });
+            field.addEventListener('change', function () {
+                resetConfirmedTransaction();
+                syncPaymentControls();
+            });
+        });
         syncPaymentControls();
 
         form.addEventListener('submit', function (event) {
-            if (method.value !== 'mpesa' || confirmedTransactionId) return;
+            if ((method.value !== 'mpesa' && method.value !== 'split') || confirmedTransactionId) return;
             event.preventDefault();
-            showStatus('Use Send STK Push and wait for payment confirmation before issuing the receipt.', '#92400e');
+            showStatus('Use Send STK Push (or Fetch Status for manual payments) before issuing the receipt.', 'warning');
         });
 
         async function waitForConfirmation(transactionId) {
+            activeTransactionId = String(transactionId);
             const statusUrl = statusTemplate.replace('__TRANSACTION__', encodeURIComponent(transactionId));
             const deadline = Date.now() + 5 * 60 * 1000;
             while (Date.now() < deadline) {
@@ -1423,14 +1858,25 @@
                 const response = await fetch(statusUrl, { headers: { 'Accept': 'application/json' } });
                 if (!response.ok) continue;
                 const result = await response.json();
-                if (result.transaction_status === 'confirmed') return true;
+                if (result.transaction_status === 'confirmed') return result;
                 if (['failed', 'timed_out'].includes(result.transaction_status)) {
-                    showStatus('M-Pesa payment did not complete. You can send a new prompt.', '#991b1b');
-                    return false;
+                    const detail = result.result_description ? ` (${result.result_description})` : '';
+                    if (result.transaction_status === 'failed') {
+                        clearModuleIdempotencyKey();
+                        sendButton.textContent = 'Resend STK Prompt';
+                        sendButton.disabled = false;
+                    }
+                    showStatus(
+                        result.transaction_status === 'timed_out'
+                            ? `M-Pesa confirmation timed out${detail}. Click Fetch Status to query Safaricom before retrying.`
+                            : `M-Pesa payment failed${detail}. Click Resend STK Prompt to try again, or Fetch Status if paid manually.`,
+                        result.transaction_status === 'timed_out' ? 'warning' : 'error'
+                    );
+                    return null;
                 }
             }
-            showStatus('Still waiting for Safaricom. Check the phone before retrying.', '#92400e');
-            return false;
+            showStatus('Still waiting for Safaricom. Click Fetch Status to check payment directly before retrying.', 'warning');
+            return null;
         }
 
         sendButton.addEventListener('click', async function () {
@@ -1438,48 +1884,121 @@
             const phone = phoneInput.value.trim();
             if (!phone) {
                 phoneInput.focus();
-                showStatus('Enter the phone that should receive the M-Pesa prompt.', '#991b1b');
+                showStatus('Enter the phone that should receive the M-Pesa prompt.', 'error');
                 return;
+            }
+            if (method.value === 'split') {
+                const total = resolveTotalAmount();
+                const cash = parseFloat(cashInput?.value || '0');
+                const mpesa = total - cash;
+                if (!Number.isFinite(cash) || cash <= 0 || mpesa <= 0) {
+                    cashInput?.focus();
+                    showStatus('Enter a cash portion greater than zero and less than the total amount.', 'error');
+                    return;
+                }
+                if (Math.abs(mpesa - Math.round(mpesa)) > 0.00001) {
+                    cashInput?.focus();
+                    showStatus('The remaining M-Pesa amount must be a whole number of shillings.', 'error');
+                    return;
+                }
             }
 
             const payload = Object.fromEntries(new FormData(form).entries());
             delete payload.stk_phone;
             delete payload.mpesa_transaction_id;
+            delete payload.manual_mpesa_ref;
+            if (method.value !== 'split') delete payload.cash_amount;
             active = true;
             sendButton.disabled = true;
-            showStatus('Sending the STK prompt…');
+            showStatus('Sending the STK prompt…', 'info');
 
             try {
                 const response = await fetch(startUrl, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrf,
+                        'Accept': 'application/json',
+                        'Idempotency-Key': moduleIdempotencyKey(),
+                    },
                     body: JSON.stringify({ operation: form.dataset.mpesaPurpose, phone_number: phone, payload })
                 });
                 const result = await response.json();
-                if (!response.ok || !result.success || !result.transaction_id) {
-                    showStatus(result.message || result.customer_message || 'M-Pesa request could not be started.', '#991b1b');
+                if (result.transaction_id) activeTransactionId = String(result.transaction_id);
+                if (!result.transaction_id || !['initiated', 'unknown', 'confirmed'].includes(result.status)) {
+                    if (result.status === 'failed' || (response.status === 422 && !result.transaction_id)) {
+                        clearModuleIdempotencyKey();
+                        sendButton.textContent = 'Resend STK Prompt';
+                    }
+                    showStatus(result.message || result.customer_message || 'M-Pesa request could not be started.', 'error');
                     return;
                 }
 
-                showStatus(`Prompt for KES ${result.amount} sent. Waiting for approval on the phone…`);
-                if (!await waitForConfirmation(result.transaction_id)) return;
-
-                confirmedTransactionId = String(result.transaction_id);
-                let transactionInput = form.querySelector('[name="mpesa_transaction_id"]');
-                if (!transactionInput) {
-                    transactionInput = document.createElement('input');
-                    transactionInput.type = 'hidden';
-                    transactionInput.name = 'mpesa_transaction_id';
-                    form.appendChild(transactionInput);
+                let confirmedResult = result.status === 'confirmed' ? result : null;
+                if (!confirmedResult) {
+                    showStatus(`Prompt for KES ${result.amount} sent. Waiting for customer approval (or click Fetch Status)…`, 'info');
+                    confirmedResult = await waitForConfirmation(result.transaction_id);
+                    if (!confirmedResult) return;
                 }
-                transactionInput.value = confirmedTransactionId;
-                showStatus('Payment confirmed. Issuing the receipt…', '#166534');
-                form.requestSubmit();
+
+                completeWithConfirmedTransaction(result.transaction_id, confirmedResult.provider_receipt || null);
             } catch (error) {
-                showStatus('Could not check M-Pesa status. Check the payment before retrying.', '#991b1b');
+                showStatus('Could not check M-Pesa status. Click Fetch Status before retrying.', 'error');
             } finally {
                 active = false;
                 if (!confirmedTransactionId) sendButton.disabled = false;
+            }
+        });
+
+        fetchButton.addEventListener('click', async function () {
+            const manualRef = (manualRefInput?.value || '').trim();
+            if (!activeTransactionId && !manualRef) {
+                showStatus('Send an STK Push first or enter a manual M-Pesa receipt code before clicking Fetch Status.', 'warning');
+                return;
+            }
+
+            const total = resolveTotalAmount();
+            const cash = method.value === 'split' ? (parseFloat(cashInput?.value || '0') || 0) : 0;
+            const expectedAmount = Math.max(0, total - cash);
+
+            fetchButton.disabled = true;
+            showStatus('Checking M-Pesa payment status with Safaricom…', 'info');
+            try {
+                const response = await fetch(fetchUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrf,
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        transaction_id: activeTransactionId ? Number(activeTransactionId) : null,
+                        operation: form.dataset.mpesaPurpose,
+                        amount: expectedAmount,
+                        reference: manualRef || null,
+                    }),
+                });
+                const result = await response.json();
+                if (result.transaction_id) activeTransactionId = String(result.transaction_id);
+
+                if (result.transaction_status === 'confirmed' && result.transaction_id) {
+                    completeWithConfirmedTransaction(result.transaction_id, result.provider_receipt || null);
+                    return;
+                }
+
+                if (result.transaction_status === 'failed') {
+                    clearModuleIdempotencyKey();
+                    sendButton.textContent = 'Resend STK Prompt';
+                    sendButton.disabled = false;
+                    showStatus(result.message || 'M-Pesa payment failed. Click Resend STK Prompt to try again.', 'error');
+                    return;
+                }
+
+                showStatus(result.message || 'Still awaiting M-Pesa confirmation.', response.status >= 400 || result.found === false ? 'warning' : 'info');
+            } catch (error) {
+                showStatus('Could not check M-Pesa status right now. Try again shortly.', 'error');
+            } finally {
+                fetchButton.disabled = false;
             }
         });
     });

@@ -30,7 +30,10 @@ class TenantMfaController extends Controller
     {
         $request->validate(['code' => ['required', 'digits:6']]);
         $user = $request->user();
-        abort_unless($user && $user->totp_secret && $totp->verify($user->totp_secret, $request->string('code')), 422, 'Authenticator code is invalid.');
+        abort_unless($user, 403);
+        if (! $user->totp_secret || ! $totp->verify($user->totp_secret, $request->string('code'))) {
+            return back()->withErrors(['code' => 'Wrong code.']);
+        }
         $codes = $totp->recoveryCodes();
         $user->forceFill([
             'mfa_confirmed_at' => now(),
@@ -71,6 +74,6 @@ class TenantMfaController extends Controller
             }
         }
 
-        return back()->withErrors(['code' => 'Authenticator or recovery code is invalid.']);
+        return back()->withErrors(['code' => 'Wrong code.']);
     }
 }

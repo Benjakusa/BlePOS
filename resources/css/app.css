@@ -1222,15 +1222,33 @@ button:active, .btn:active {
 }
 
 /* Primary actions inherit the active tenant industry signature colour. */
-.btn-primary, .btn:not(.btn-secondary):not(.btn-danger):not(.btn-ghost):not(.btn-icon):not(.secondary) {
+.btn-primary, .btn:not(.btn-secondary):not(.btn-danger):not(.btn-ghost):not(.btn-icon):not(.secondary):not(.btn-outline):not(.btn-outline-primary):not(.btn-outline-secondary) {
   background-color: var(--clr-green);
   color: var(--industry-primary-foreground, #FFFFFF) !important;
   box-shadow: 0 1px 3px color-mix(in srgb, var(--clr-green) 24%, transparent);
 }
-.btn-primary:hover, .btn:not(.btn-secondary):not(.btn-danger):not(.btn-ghost):not(.btn-icon):not(.secondary):hover {
+.btn-primary:hover, .btn:not(.btn-secondary):not(.btn-danger):not(.btn-ghost):not(.btn-icon):not(.secondary):not(.btn-outline):not(.btn-outline-primary):not(.btn-outline-secondary):hover {
   background-color: var(--clr-green-hover);
   box-shadow: 0 4px 14px color-mix(in srgb, var(--clr-green) 40%, transparent);
   color: var(--industry-primary-foreground, #FFFFFF) !important;
+}
+
+/* Outline buttons remain legible in both light and dark surfaces */
+.btn-outline, .btn-outline-primary, .btn-outline-secondary {
+  background-color: var(--clr-surface) !important;
+  color: var(--clr-text) !important;
+  border: 1px solid var(--clr-border) !important;
+  box-shadow: var(--shadow-sm);
+}
+.btn-outline-primary {
+  color: var(--clr-blue) !important;
+  border-color: color-mix(in srgb, var(--clr-blue) 45%, var(--clr-border)) !important;
+}
+.btn-outline:hover, .btn-outline-primary:hover, .btn-outline-secondary:hover {
+  background-color: var(--clr-surface-raised, var(--clr-surface)) !important;
+  color: var(--clr-blue) !important;
+  border-color: var(--clr-blue) !important;
+  box-shadow: var(--shadow-md);
 }
 
 /* Secondary = white/transparent with blue text and shadow outline */
@@ -2826,17 +2844,90 @@ html, body {
   [style*="grid-template-columns:1fr 1fr"],
   [style*="grid-template-columns: 2fr 1fr"],
   [style*="grid-template-columns:2fr 1fr"],
+  [style*="grid-template-columns: 2fr 1.1fr"],
+  [style*="grid-template-columns:2fr 1.1fr"],
   [style*="grid-template-columns: 1fr 2fr"],
   [style*="grid-template-columns:1fr 2fr"],
   [style*="grid-template-columns: 200px 1fr"],
-  [style*="grid-template-columns:200px 1fr"] {
-    grid-template-columns: 1fr !important;
+  [style*="grid-template-columns:200px 1fr"],
+  [style*="grid-template-columns: 1fr 1fr 1fr"],
+  [style*="grid-template-columns:1fr 1fr 1fr"],
+  [style*="grid-template-columns: 1fr 1fr 1fr 1fr"],
+  [style*="grid-template-columns:1fr 1fr 1fr 1fr"],
+  [style*="grid-template-columns: 1fr 1fr auto"],
+  [style*="grid-template-columns:1fr 1fr auto"],
+  [style*="grid-template-columns: repeat(3"],
+  [style*="grid-template-columns:repeat(3"],
+  [style*="grid-template-columns: minmax(0, 1fr) 360px"],
+  [style*="grid-template-columns:minmax(0, 1fr) 360px"] {
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 
   [style*="minmax(320px"],
   [style*="minmax(340px"],
   [style*="minmax(360px"] {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .pos-mode-split {
+    grid-template-columns: minmax(0, 1fr) !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  .pos-mode-split > .card {
+    overflow: visible !important;
+    height: auto !important;
+  }
+  .pos-mode-grid-3 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* POS Industry Modes (Desktop + Tablet Landscape defaults) */
+.pos-mode-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  height: calc(100dvh - 180px);
+  min-height: 560px;
+}
+.pos-mode-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.pos-mode-grid-2-1 {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.pos-mode-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.pos-mode-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+@media (max-width: 1023px) {
+  .pos-mode-split {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    min-height: 0;
+  }
+  .pos-mode-split > .card {
+    overflow: visible !important;
+    height: auto !important;
+  }
+}
+@media (max-width: 767px) {
+  .pos-mode-grid-2,
+  .pos-mode-grid-2-1,
+  .pos-mode-grid-3 {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -2857,6 +2948,13 @@ html, body {
   .alert,
   .notice {
     max-width: 100%;
+    min-width: 0;
+  }
+  .page-body [style*="display: grid"] {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .page-body [style*="display: grid"] > * {
     min-width: 0;
   }
   .page-body h1,
@@ -2937,11 +3035,20 @@ html, body {
 /* Small Mobile (<= 640px): Compact 4-col mini metric grids to 2-col & stack definition lists */
 @media (max-width: 640px) {
   [style*="grid-template-columns: repeat(4"] {
-    grid-template-columns: repeat(2, 1fr) !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
-  [style*="grid-template-columns:minmax(110px"],
-  [style*="grid-template-columns: minmax(110px"] {
-    grid-template-columns: 1fr !important;
+  [style*="minmax(110px"],
+  [style*="minmax(250px"],
+  [style*="minmax(260px"],
+  [style*="minmax(280px"],
+  [style*="minmax(300px"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .top-bar-actions {
+    gap: 6px;
+  }
+  .top-bar-actions .btn {
+    padding: 6px 8px;
   }
 }
 

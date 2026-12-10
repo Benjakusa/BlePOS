@@ -170,9 +170,9 @@ class DemoBusinessesSeeder extends Seeder
                 'shop_name' => 'CityBasket Kasarani', 'shop_code' => 'CB-KAS', 'register_name' => 'Checkout Lane 1',
                 'register_code' => 'CB-TILL-01', 'cashier_email' => 'cashier@citybasket.test', 'cashier_name' => 'CityBasket Cashier',
                 'products' => [
-                    ['name' => 'Long Grain Rice 2kg', 'sku' => 'CB-RICE-2KG', 'category' => 'Groceries', 'cost_price' => '260.00', 'selling_price' => '320.00', 'stock' => '80.0000'],
-                    ['name' => 'Fresh Milk 1L', 'sku' => 'CB-MILK-1L', 'category' => 'Dairy', 'cost_price' => '65.00', 'selling_price' => '80.00', 'stock' => '48.0000'],
-                    ['name' => 'Cooking Oil 1L', 'sku' => 'CB-OIL-1L', 'category' => 'Groceries', 'cost_price' => '230.00', 'selling_price' => '280.00', 'stock' => '54.0000'],
+                    ['name' => 'Long Grain Rice 2kg', 'sku' => 'CB-RICE-2KG', 'barcode' => '616100001001', 'category' => 'Groceries', 'cost_price' => '260.00', 'selling_price' => '320.00', 'stock' => '80.0000'],
+                    ['name' => 'Fresh Milk 1L', 'sku' => 'CB-MILK-1L', 'barcode' => '616100001002', 'category' => 'Dairy', 'cost_price' => '65.00', 'selling_price' => '80.00', 'stock' => '48.0000'],
+                    ['name' => 'Cooking Oil 1L', 'sku' => 'CB-OIL-1L', 'barcode' => '616100001003', 'category' => 'Groceries', 'cost_price' => '230.00', 'selling_price' => '280.00', 'stock' => '54.0000'],
                 ],
             ],
             [
@@ -215,6 +215,7 @@ class DemoBusinessesSeeder extends Seeder
                 [
                     'category_id' => $category->id,
                     'name' => $item['name'],
+                    'barcode' => $item['barcode'] ?? null,
                     'unit_of_measure' => $item['unit'] ?? 'piece',
                     'cost_price' => $item['cost_price'],
                     'selling_price' => $item['selling_price'],

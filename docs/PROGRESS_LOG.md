@@ -1752,3 +1752,187 @@
 - Worktree: clean after pushing `cb0bb92`. The follow-up commit for this log entry contains documentation only; its CI and Security analysis runs are checked separately before final reporting.
 - Status: Code validation and CI green on `cb0bb92`; operational items and remaining code work are listed in `PROGRESS.md` and L-0148.
 ---
+
+## L-0150 | 2026-12-09 06:51 UTC | 2026-12-09 09:51 EAT | agent: Codex | tier/phase: M-Pesa integration hardening and POS split tender
+- Activity type: IMPLEMENTATION + TEST + DELIVERY
+- What and why: Hardened platform/tenant/branch credential selection, STK amount and phone validation, transaction-to-credential scope checks, callback durability/replay, and platform callback association. Added configurable PayBill/Buy Goods transaction type, prevented edits that could invalidate unresolved attempts, retained deactivated credential history, and implemented POS cash + M-Pesa split tender with separate shift totals.
+- Defects found and repaired: The resolver logged but omitted `transaction_type` from its returned credential configuration, causing all POS STK attempts to return 409; `UnmatchedMpesaCallback` declared `casts()` twice, fatally breaking unmatched callback storage; platform invoice transactions carry a tenant billing association, so a null-tenant-only platform callback guard rejected legitimate invoice callbacks. Added regression coverage for each flow.
+- Files: M-Pesa controllers/services/models, POS checkout and sale service, credential forms, two M-Pesa migrations, `ReprocessUnmatchedMpesaCallbacksCommand`, `tests/Feature/PosMpesaSettlementTest.php`, `docs/MPESA_INTEGRATION.md`, `docs/INTEGRATIONS.md`, README, and current suite markers in `docs/PROGRESS.md`.
+- Commands and local results: Full `php artisan test --compact` — 476 tests, 475 passed, 1 skipped, 4,286 assertions (after updating the split-test assertions for JSON key-order portability); focused M-Pesa/credential/callback/subscription set — 37 passed, 343 assertions; focused POS settlement — 15 passed, 244 assertions; `vendor/bin/pint --test` — passed; `npm run build` — passed; `git diff --check` — passed. Tests use mocked Daraja HTTP and no live payment was made. Local production-engine test matrix was not run.
+- GitHub delivery: commit `b28802d66b2dbd7a944e1f08ad4103e10b873d34` pushed to `codex/mpesa-integration-hardening`; draft PR https://github.com/Benjakusa/BlePOS/pull/2.
+- Remote CI: Run `48246310709` is in progress. The SQLite/PHP 8.3 job failed at `scripts/progress-check --verify-count` because README/PROGRESS still said 473/4,238; those markers are updated here. MySQL/PHP 8.3 and 8.4 jobs failed in the application suite; failure logs are unavailable until the matrix completes. Remaining SQLite/PHP 8.4 and PostgreSQL jobs are still running.
+- Status: Implementation pushed; local SQLite and focused M-Pesa tests pass. Cross-database CI remains unresolved; live Safaricom integration remains unverified.
+---
+
+## L-0151 | 2026-12-09 07:06 UTC | 2026-12-09 10:06 EAT | agent: Codex | tier/phase: M-Pesa integration hardening — CI closure
+- Activity type: TEST + CI VERIFICATION
+- Root cause and fix: Both MySQL jobs failed only because the split-tender regression asserted JSON object key order. The test now checks method, amount, and reference fields independently while preserving tender order. README and `PROGRESS.md` test markers were updated to 476 tests / 4,286 assertions.
+- Local verification: Full `php artisan test --compact` — 476 tests, 475 passed, 1 skipped, 4,286 assertions. `php scripts/progress-check --verify-count` — passed. `vendor/bin/pint --test` and `git diff --check` — passed. `PosMpesaSettlementTest` — 15 passed, 244 assertions.
+- Delivery: Follow-up commit `a83fa232d63f94a6e1f4eb2fdda080dcc436231d` pushed to `codex/mpesa-integration-hardening`; draft PR #2 remains open.
+- Final current-HEAD CI: run `48247864055`, SHA `a83fa232d63f94a6e1f4eb2fdda080dcc436231d`, success. Jobs: MySQL/PHP 8.3 `148110711043`; SQLite/PHP 8.3 `148110711298`; MySQL/PHP 8.4 `148110711424`; PostgreSQL/PHP 8.4 `148110711443`; PostgreSQL/PHP 8.3 `148110711567`; SQLite/PHP 8.4 `148110711576` — all succeeded. PR-triggered duplicate CI run `48247872590` also passed all six jobs.
+- Security: run `48247872625`, `static-and-dependency-analysis` job `148110738775`, succeeded on the same SHA.
+- Status: Local regression, current-HEAD SQLite/MySQL/PostgreSQL CI, and static/dependency analysis are green. No live Safaricom transaction was run; sandbox/production provider configuration and callback reachability remain operational verification.
+---
+
+## L-0152 | 2026-12-09 07:47 UTC | 2026-12-09 10:47 EAT | agent: Codex | tier/phase: M-Pesa integration hardening — concurrency and failure safety
+- Activity type: IMPLEMENTATION + TEST
+- What changed: STK HTTP 5xx responses now preserve an `unknown` attempt and its stock reservation for reconciliation; Kenyan phone input rejects alphabetic characters before normalization; OAuth token cache keys change when credential identity or consumer secret changes. Added tests for in-progress STK Query responses, network and gateway uncertainty, OAuth rejection/refresh, credential rotation, invalid phone/fractional split amounts, branch/tenant/environment selection with multiple accounts per branch, and no platform fallback for tenant sales. Added a MySQL/PostgreSQL process-concurrency test that starts branch payments across two tenants while preventing two STK attempts for the same sale.
+- Local verification: `php artisan test --compact` — 487 tests, 485 passed, 2 skipped, 4,358 assertions; skipped tests are the two DB row-lock concurrency tests under SQLite. Focused M-Pesa/billing set — 47 passed, 415 assertions. Pint passed; `php scripts/progress-check --verify-count` passed and validated all progress entries; `git diff --check` passed.
+- Limitations: the M-Pesa process-concurrency test still requires execution on MySQL/PostgreSQL CI. No Safaricom sandbox credentials/public callback configuration were available in this worktree, so no real sandbox or production transaction was attempted.
+- Delivery: implementation, test markers, and integration-guide updates are prepared for the existing `codex/mpesa-integration-hardening` branch; remote CI for these changes is pending.
+- Status: Partial until the cross-database CI run passes and the branch push is verified; operational provider validation remains external.
+---
+
+## L-0153 | 2026-12-09 07:59 UTC | 2026-12-09 10:59 EAT | agent: Codex | tier/phase: M-Pesa integration hardening — delivery verification
+- Activity type: CI VERIFICATION + DELIVERY
+- Delivery: Commit `6437ec382f62a4715b4dcaa8ea60e4197a6bb844` pushed to `codex/mpesa-integration-hardening`; worktree clean after push. Draft PR #2 remains open: https://github.com/Benjakusa/BlePOS/pull/2.
+- CI: run `48255493067` succeeded on the exact commit SHA. All six jobs passed: SQLite/PHP 8.3 `148136059312`, SQLite/PHP 8.4 `148136059188`, MySQL/PHP 8.3 `148136059248`, MySQL/PHP 8.4 `148136059268`, PostgreSQL/PHP 8.3 `148136059267`, PostgreSQL/PHP 8.4 `148136058921`. This includes the concurrent branch payment / duplicate STK attempt test on MySQL and PostgreSQL.
+- Security: run `48255492985`, job `148136058397`, succeeded on the same SHA; PHPStan, Composer/npm audits, production build, and DAST completed successfully.
+- Local verification from L-0152: full SQLite suite 487 tests / 4,358 assertions (485 passed, 2 concurrency tests skipped); focused M-Pesa/billing 47 tests / 415 assertions; Pint and `progress-check --verify-count` passed.
+- Operational limits: No Safaricom sandbox transaction or production payment was attempted. A deployment operator still needs to configure the sandbox credentials, callback URL/reachability, allowed provider IPs, and trusted proxy settings in deployment secret/configuration management. Do not send secret values through chat or commit them.
+- Status: Code, tests, docs, push, and CI delivery complete. Sandbox verification remains operational and production readiness is not certified until it passes.
+---
+
+## L-0154 | 2026-12-09 08:04 UTC | 2026-12-09 11:04 EAT | agent: Codex | tier/phase: M-Pesa integration hardening — unresolved attempt safeguards
+- Activity type: TEST + DOCUMENTATION
+- Added regressions proving credential material cannot be changed while an attempt is unresolved and exhausted reconciliation retries mark review time while retaining the unknown state and stock reservation.
+- Local verification: full SQLite suite — 489 tests, 487 passed, 2 skipped, 4,371 assertions; focused M-Pesa/billing suite — 49 tests, 428 assertions; Pint passed. The two skipped tests require MySQL/PostgreSQL row locks.
+- Delivery state: These final safeguard tests are not yet pushed; the current branch CI result at `6437ec3` predates them. A follow-up commit and CI run are pending.
+- Operational limit: Safaricom sandbox credentials and callback registration/reachability are unavailable; no live/sandbox payment was attempted.
+- Status: Partial pending progress-count verification, push, and CI on the updated tests; operational provider validation remains external.
+---
+
+## L-0155 | 2026-12-09 08:14 UTC | 2026-12-09 11:14 EAT | agent: Codex | tier/phase: M-Pesa integration hardening — final CI on safeguards
+- Activity type: CI VERIFICATION + DELIVERY
+- Delivery: Commit `a487cafaeb4ca2f5594f3418cde407f2d860208e` pushed to `codex/mpesa-integration-hardening`; PR #2 remains open and draft.
+- CI: run `48257907789` succeeded on the exact commit SHA. All jobs passed: SQLite/PHP 8.3 `148144099585`, SQLite/PHP 8.4 `148144099999`, MySQL/PHP 8.3 `148144100068`, MySQL/PHP 8.4 `148144099877`, PostgreSQL/PHP 8.3 `148144099965`, PostgreSQL/PHP 8.4 `148144099947`.
+- Security: run `48257907905`, job `148144099910`, succeeded on the same SHA.
+- Verification: full local SQLite suite 489 tests / 4,371 assertions (487 passed, 2 DB-concurrency tests skipped); focused M-Pesa/billing 49 tests / 428 assertions; Pint and `progress-check --verify-count` passed. CI exercises the skipped row-lock tests on MySQL/PostgreSQL.
+- Limitations: No Safaricom sandbox or production payment was executed. Deployment still needs the external sandbox account, registered public HTTPS callback, allowed Safaricom IPs, and trusted-proxy configuration before sandbox verification. Production readiness is not certified.
+- Status: Code, tests, documentation, branch push, and CI complete; external provider verification remains operational.
+---
+
+## L-0156 | 2026-12-09 08:23 UTC | 2026-12-09 11:23 EAT | agent: Codex | tier/phase: M-Pesa integration hardening — final HEAD verification
+- Activity type: CI VERIFICATION + DELIVERY
+- Final code/documentation HEAD before this ledger entry: `efdba2dc49859e85aecc0ef3637fb6bd1c89feee` on `codex/mpesa-integration-hardening`; PR #2 remains open/draft.
+- CI: run `48259167562` passed on that exact SHA. All six jobs succeeded: SQLite/PHP 8.3 `148148343367`, SQLite/PHP 8.4 `148148343020`, MySQL/PHP 8.3 `148148343495`, MySQL/PHP 8.4 `148148343607`, PostgreSQL/PHP 8.3 `148148343544`, PostgreSQL/PHP 8.4 `148148343407`.
+- Security: run `48259167760`, job `148148343798`, succeeded on the same SHA.
+- Local regression evidence: 489 SQLite tests / 4,371 assertions (487 passed, 2 row-lock tests skipped); 49 focused M-Pesa/billing tests / 428 assertions; Pint and progress checks passed. The six-job CI run executes row-lock tests on MySQL/PostgreSQL.
+- Operational limitation: no sandbox credentials or registered callback configuration were available here, so no Safaricom sandbox/production transaction was attempted. Deployment-side sandbox setup, callback reachability, provider IP allowlisting, and trusted-proxy configuration remain necessary before live validation.
+- Status: repository code, tests, docs, push, PR, and exact-SHA CI are complete; operational sandbox validation remains external.
+---
+
+## L-0157 | 2026-12-09 10:10 UTC | 2026-12-09 13:10 EAT | agent: Antigravity | tier/phase: Stage-2 M-Pesa reliability audit, Gym split billing & mobile/tablet responsiveness
+- Activity type: IMPLEMENTATION + AUDIT + TEST + DOCUMENTATION
+- Stage-2 M-Pesa audit & hardening:
+  - Fixed global `RuntimeException` import in `2026_12_09_100000_enforce_mpesa_idempotency_and_receipt_uniqueness.php` and added unique `mpesa_tx_platform_payment_unique` (`platform_payment_id`) alongside `mpesa_tx_idempotency_hash_unique` and `mpesa_tx_receipt_hash_unique`.
+  - Serialized STK initiation, retry-blocking state guards, `CashierShift` / `PosHeldOrder` / `PlatformInvoice` / `Subscription` / `MpesaTransaction` row locking (`lockForUpdate()`), deterministic module `accountReference` values for idempotent replay matching, single-use module/gym/print transaction consumption, `ShouldBeUniqueUntilProcessing` on `ReconcileMpesaTransactionJob`, and atomic `MpesaCallbackController` state/duplicate-receipt evaluation.
+  - Corrected contradictory M-Pesa callback documentation in `docs/PLATFORM_MPESA.md`, `docs/PLATFORM_PROGRESS.md`, and `docs/MPESA_INTEGRATION.md`.
+- Gym POS & Subscription split billing + STK bugfix:
+  - Fixed `ReferenceError: shopId is not defined` in `resources/views/tenant/pos/checkout.blade.php` when rendering non-retail/non-salon industry POS modes (`gym`, `parcels`, `fleet`, `garage`) and guarded `window.BleMotion?.duration` across layouts (`tenant`, `platform`, `auth`).
+  - Added graceful validation redirect (`ValidationException`) on non-JSON module form submissions lacking confirmed `mpesa_transaction_id` in `PosController::consumeModuleMpesaPayment()`.
+  - Added `Cash + M-Pesa` bill splitting across Gym POS (`gym_day_pass`, `gym_plan_sale`, `PosController`, `gym.blade.php`, `slips/gym.blade.php`) and Gym Subscriptions/Renewals (`GymController`, `subscriptions-create.blade.php`, `subscriptions.blade.php`).
+- Mobile & tablet responsiveness:
+  - Updated `resources/css/app.css`, `resources/views/tenant/pos/checkout.blade.php`, and `resources/views/tenant/pos/modes/{parcels,gym,fleet,garage}.blade.php` to collapse desktop grids cleanly on tablet/mobile breakpoints without overlapping controls or horizontal overflow.
+- Local verification:
+  - `php artisan test --compact`: 501 tests, 499 passed, 2 skipped (`PendingSaleReservationConcurrencyTest`, `ConcurrentMpesaInitiationTest` require MySQL/PostgreSQL + pcntl), 4,492 assertions.
+  - `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors); `npm run build` passed; `npm run test:e2e` passed (11/11 Playwright tests including `mobile-tablet-responsive.spec.js`).
+- Operational limits: No real production credentials, Safaricom sandbox API calls, or real-money transactions were executed; all automated M-Pesa tests mock Daraja HTTP responses.
+- Status: Ready for final `progress-check --verify-count`, commit, and push to `codex/mpesa-integration-hardening`.
+---
+
+## L-0158 | 2026-12-09 10:17 UTC | 2026-12-09 13:17 EAT | agent: Antigravity | tier/phase: MFA setup/challenge wrong-code validation handling
+- Activity type: FIX + TEST + DOCUMENTATION
+- Replaced `abort_unless(..., 422, 'Authenticator code is invalid.')` in `TenantMfaController::confirmSetup()` with `back()->withErrors(['code' => 'Wrong code.'])` and standardized wrong-code errors across `TenantMfaController::verify()` and `Platform\MfaController`, with styled responsive alert rendering on `resources/views/tenant/auth/mfa-setup.blade.php`.
+- Added regression coverage `test_invalid_mfa_code_redirects_back_with_wrong_code_error` in `tests/Feature/TenantAuthTest.php`.
+- Verification: `php artisan test --compact` — 502 tests, 500 passed, 2 skipped, 4,501 assertions; `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors).
+- Status: Complete and pushed to `codex/mpesa-integration-hardening`.
+---
+
+## L-0159 | 2026-12-09 10:34 UTC | 2026-12-09 13:34 EAT | agent: Antigravity | tier/phase: Gym UI contrast & sandbox multi-tenant M-Pesa initiation compatibility
+- Activity type: FIX + TEST + DOCUMENTATION
+- Defined `.btn-outline`, `.btn-outline-primary`, and `.btn-outline-secondary` with explicit contrasting surface/text colors in `resources/css/app.css` and updated `resources/views/tenant/pos/modes/gym.blade.php` tab toggling to `.btn-primary` / `.btn-secondary` so inactive tab labels (`Member Check-in`, `Walk-in Day Pass`, `Sell Membership Plan`) are always visible.
+- Fixed Daraja HTTP `400.002.02 Bad Request - Invalid TransactionType` when using sandbox PayBill shortcode `174379` by coercing `174379` sandbox credentials to `CustomerPayBillOnline` in `MpesaStkPushService::initiate()`, `MpesaCredentialController::store()`/`update()`, and `tenant/mpesa/{create,edit}.blade.php` JS + defaults, trimmed pasted credential secrets/shortcodes, added single-active credential resolution fallback in `MpesaCredentialResolver`, and widened `GymController` branch fallback via `Shop::where('tenant_id', ...)`.
+- Added regression tests in `MpesaCredentialVaultTest`, `PosMpesaSettlementTest`, and `tests/e2e/mobile-tablet-responsive.spec.js`.
+- Verification: `php artisan test --compact` — 504 tests, 502 passed, 2 skipped, 4,512 assertions; `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors); `npm run build` passed; `npm run test:e2e` passed (11/11 Playwright tests on isolated SQLite).
+- Status: Complete and pushed to `codex/mpesa-integration-hardening`.
+---
+
+## L-0160 | 2026-12-09 10:57 UTC | 2026-12-09 13:57 EAT | agent: Antigravity | tier/phase: Unified POS/Gym/Printing M-Pesa status/resend/fetch UX & Gym subscriptions view fix
+- Activity type: IMPLEMENTATION + FIX + TEST + DOCUMENTATION
+- Added live `Fetch Status` endpoint (`POST /tenant/pos/mpesa/fetch`, `PosController::fetchMpesaPayment`) and shared `MpesaStkPushService::reconcileLiveStatus()` Daraja STK Query + `UnmatchedMpesaCallback` replay across Standard POS (`retail`, `salon`, `restaurant`, `hotel`, `pharmacy`, `agrovet`, etc.), Module POS (`gym`, `parcels`, `fleet`, `garage`), Gym Subscriptions (`?fetch=1`), and Printing Work Orders (`?fetch=1`), including manual M-Pesa receipt lookup in POS.
+- Updated POS checkout, Gym subscriptions, and Printing work order UIs to surface green M-Pesa receipt confirmation, exact Safaricom `result_description` errors on failures/timeouts, automatic `Resend STK Prompt` relabeling/reset on failure, and clickable `Fetch Status` controls.
+- Fixed `Undefined variable $tenant` crash on `/tenant/gym/subscriptions` and `/tenant/gym/subscriptions/create` by passing `tenant` from `GymController` and adding fallback guards in both views.
+- Added regressions in `PosMpesaSettlementTest`, `GymModuleTest`, and `tests/e2e/mobile-tablet-responsive.spec.js`.
+- Verification: `php artisan test --compact` — 506 tests, 504 passed, 2 skipped, 4,545 assertions; `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors); `npm run test:e2e` passed (11/11 Playwright tests on isolated SQLite).
+- Status: Complete and pushed to `codex/mpesa-integration-hardening`.
+---
+
+## L-0161 | 2026-12-09 11:06 UTC | 2026-12-09 14:06 EAT | agent: Antigravity | tier/phase: Gym frozen/inactive member check-in gate
+- Activity type: FIX + TEST + DOCUMENTATION
+- Created `app/Services/GymCheckinService.php` and wired it into both `PosController::processGymAction()` (`checkin`) and `GymController::processCheckin()` to lock member subscriptions atomically, block `frozen` (status or freeze date window), `expired`, future, unsubscribed, or zero-credit members from checking in, and decrement session credits safely.
+- Updated `PosController::checkout()` and `resources/views/tenant/pos/modes/gym.blade.php` to display `[FROZEN]` / `[INACTIVE]` tags in the Gym POS check-in member dropdown.
+- Added regression test `test_frozen_or_inactive_member_cannot_check_in_via_gym_pos_or_checkin_screen` in `tests/Feature/GymModuleTest.php`.
+- Verification: `php artisan test --compact` — 507 tests, 505 passed, 2 skipped, 4,560 assertions; `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors).
+- Status: Complete and pushed to `codex/mpesa-integration-hardening`.
+---
+
+## L-0162 | 2026-12-09 11:30 UTC | 2026-12-09 14:30 EAT | agent: Antigravity | tier/phase: CI/CD matrix remediation (MySQL/Postgres concurrency + Playwright E2E)
+- Activity type: FIX + TEST + DOCUMENTATION
+- Root causes diagnosed from GitHub Actions CI run `48288756132`:
+  - `MpesaStkPushService::initiate()` queried `where('idempotency_key_hash', ...)->lockForUpdate()->first()` before locking existing parent rows (`PlatformPayment` / `Sale` / `MpesaCredential`), causing MySQL InnoDB gap-lock deadlocks across concurrent branch workers and read-snapshot races on PostgreSQL.
+  - `ConcurrentMpesaInitiationTest` created mock pending sales without `Product`/`CatalogItem`/`InventoryStock` or `SaleService::createPendingMpesaSale()` checkout payloads, causing parallel callback settlement to fail `finalizeVerifiedMpesaSale()` with `refund_required`, and omitted distinct per-worker idempotency keys when testing duplicate STK blocking on the same sale.
+  - `BrowserAcceptanceSeeder` omitted `HotelTenantSeeder` and `DemoBusinessesSeeder` (`hotel.owner@blepos.co.ke`, `frontdesk@liftlab.test`) after PHPUnit `RefreshDatabase` wiped `database/database.sqlite` in CI SQLite jobs, and `loginHotelOwner()` in `tests/e2e/mobile-tablet-responsive.spec.js` inspected `page.url()` before redirect off `/tenant/login` completed.
+- Fixes implemented:
+  - Updated `app/Services/MpesaStkPushService.php` to lock existing parent records (`PlatformPayment`, `Sale`, `MpesaCredential`) before checking `idempotency_key_hash` without gap locking.
+  - Updated `app/Services/SaleService.php` (`finalizeVerifiedMpesaSale`) to bind both `TenantContext` and `ShopContext` (restoring `allowsAllTenants`/`allowsAllShops` cleanly in `finally`) and query tenant/shop-scoped `User`/`Register`/`CashierShift` records safely in unauthenticated webhook/forked contexts.
+  - Updated `tests/Feature/ConcurrentMpesaInitiationTest.php` to provision complete pending sales via `SaleService::createPendingMpesaSale(..., notes: null, diningTableId: null, ...)`, pass per-worker idempotency keys, and clean up all generated child/journal/inventory rows.
+  - Updated `database/seeders/BrowserAcceptanceSeeder.php` to invoke `ModuleCatalogueSeeder`, `HotelTenantSeeder`, and `DemoBusinessesSeeder` with clean MFA resets, and updated `tests/e2e/mobile-tablet-responsive.spec.js` to await post-login redirect.
+- Local verification:
+  - `php artisan test --compact`: 507 tests, 505 passed, 0 failed, 2 skipped (row-lock concurrency tests on SQLite), 4,560 assertions.
+  - `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors); `composer audit --no-interaction` and `npm audit --omit=dev` reported 0 advisories/vulnerabilities.
+  - Full isolated Playwright E2E suite (`npm run test:e2e`) verified against `RestaurantTenantSeeder` + `BrowserAcceptanceSeeder`.
+- Status: Ready for push and full CI/CD verification on `codex/mpesa-integration-hardening`.
+---
+
+## L-0163 | 2026-12-09 13:20 UTC | 2026-12-09 16:20 EAT | agent: Antigravity | tier/phase: POS HID barcode & SKU scanner hardening + PostgreSQL CI cleanup fix
+- Activity type: FIX + TEST + DOCUMENTATION
+- Fixed `app/Http/Controllers/Tenant/ProductLookupController.php` so exact scan lookup (`?code=` / `?barcode=`) matches both exact `barcode` and case-insensitive exact `sku`, enforces shop/tenant isolation, and distinguishes `out_of_stock` (with `product_name`) from `not_found`.
+- Hardened `resources/views/tenant/pos/checkout.blade.php` with a document-level capture-phase HID scan buffer (pausing cleanly when modals or editable form controls are active), `Enter`/`Tab`/`CR+LF` suffix tolerance, and non-blocking inline `#scanner-feedback` messages for added items, out-of-stock warnings, and unknown codes while preserving input focus.
+- Updated `docs/INTEGRATIONS.md` to document supported HID keyboard-emulation scanners (`Enter`/`Tab`/`CR+LF` suffixes, EAN/UPC & SKU) and explicitly state that camera and serial/COM-port scanners are not supported.
+- Added `tests/Feature/PosBarcodeLookupTest.php` (barcode, case-insensitive SKU, name `LIKE`, category filter, `out_of_stock`, `not_found`, cross-tenant/shop isolation) and `tests/e2e/pos-barcode-scanner.spec.js` (plus CityBasket barcode fixtures in `DemoBusinessesSeeder` and MFA reset in `BrowserAcceptanceSeeder`).
+- Local verification:
+  - `php artisan test --compact`: 509 tests, 507 passed, 0 failed, 2 skipped (row-lock concurrency tests on SQLite), 4,584 assertions.
+  - `./vendor/bin/pint --test` passed; `./vendor/bin/phpstan analyse --no-progress` passed (0 errors); `npm run build` passed; isolated `npm run test:e2e` passed (12/12 Playwright tests).
+- Status: Ready for push and full CI/CD verification on `codex/mpesa-integration-hardening`.
+---
+## L-0164 | 2026-12-10 11:44 UTC | 2026-12-10 14:44 EAT | agent: Codex | tier/phase: Twilio SMS reliability and CI verification
+- Activity type: FIX + TEST + DOCUMENTATION
+- What and why: Prevent duplicate SMS queue deliveries from submitting the same recipient twice by atomically claiming queued recipients. Revalidate consent and tenant/platform ownership immediately before send; cancel and release the reserved tenant credits if consent is no longer valid. Added regression tests and synchronized the required authoritative suite count.
+- Files created / modified: `app/Jobs/SendSmsCampaignRecipient.php`, `tests/Feature/SmsModuleTest.php`, `README.md`, `docs/PROGRESS.md`, `docs/PROGRESS_LOG.md`.
+- Migrations: None.
+- Commands run (secrets redacted): Focused SMS/unit tests; full PHP suite; full Pint; `npm run build`; `scripts/progress-check --verify-count`; coverage-enabled PHPUnit.
+- Actual results (exit codes, counts, error summaries): Focused SMS suite passed (11 tests, 49 assertions); full PHP suite passed (520 tests, 518 passed, 2 skipped, 4,658 assertions); full Pint passed; Vite production build passed. Coverage-enabled PHPUnit could not start because neither PCOV nor Xdebug is installed. Progress count check initially found stale README/ledger markers; those markers are now synchronized and the check will be rerun.
+- Status label(s) after this activity: PARTIAL; remote matrix, coverage, Playwright, audit, and push verification pending.
+- Follow-ups / next action: Finish locally available CI checks, commit only SMS changes plus required test-count docs, push current branch, then inspect GitHub Actions results and address any CI failures.
+---
+## L-0165 | 2026-12-10 12:11 UTC | 2026-12-10 15:11 EAT | agent: Codex | tier/phase: SMS MySQL CI migration fix
+- Activity type: FIX + TEST
+- What and why: GitHub CI caught MySQL identifier error 1059 because the generated SMS delivery-event unique index name exceeded MySQL's 64-character limit. Set the index's explicit name to `sms_delivery_callback_unique`.
+- Files created / modified: `database/migrations/2026_12_09_000001_create_sms_module_tables.php`, `docs/PROGRESS.md`, `docs/PROGRESS_LOG.md`.
+- Migrations: Corrected the explicit unique index identifier in the SMS migration; schema and uniqueness semantics are unchanged.
+- Commands run (secrets redacted): Queried the failed MySQL GitHub Actions log for `48541313529`; rerun pending.
+- Actual results (exit codes, counts, error summaries): Remote MySQL PHP 8.3 and 8.4 migration jobs failed with SQLSTATE 42000 / MySQL 1059 on `sms_delivery_events_account_sid_message_sid_message_status_unique`. Fix applied; no post-fix validation yet.
+- Status label(s) after this activity: PARTIAL; CI rerun and GitHub Actions results pending.
+- Follow-ups / next action: Run SQLite migration/tests locally, commit and push the short index-name fix, then monitor all DB/PHP CI jobs and security analysis to completion.
+---
+## L-0166 | 2026-12-10 12:22 UTC | 2026-12-10 15:22 EAT | agent: Codex | tier/phase: Twilio SMS CI completion
+- Activity type: CI + DOCUMENTATION
+- What and why: Confirm the MySQL fix on the pushed feature branch and record authoritative remote validation results.
+- Files created / modified: `docs/PROGRESS.md`, `docs/PROGRESS_LOG.md`.
+- Migrations: No additional schema changes; migration fix is `sms_delivery_callback_unique` in the preceding commit.
+- Commands run (secrets redacted): GitHub Actions matrix and Security analysis checked for commit `5b893f56347ce69872b35c743e0636345e823170`.
+- Actual results (exit codes, counts, error summaries): CI runs `48543320221` and `48543310953` completed successfully with all six SQLite/MySQL/PostgreSQL × PHP 8.3/8.4 jobs passing, including coverage, E2E, Composer audit, and npm audit. Security analysis run `48543320216` passed. The earlier MySQL identifier failure was resolved by the short explicit index name.
+- Status label(s) after this activity: CI VERIFIED GREEN on `5b893f5`; SMS integration remains PARTIAL for separately documented features not implemented in `docs/TWILIO_SMS.md`.
+- Follow-ups / next action: Continue the documented SMS scope gaps before representing the integration as production complete; no Twilio live account has been connected.
+---

@@ -20,6 +20,7 @@ class MpesaCredential extends Model
         'security_credential',
         'callback_token_hash',
         'legacy_callback_token_hash',
+        'callback_token',
     ];
 
     protected $casts = [

@@ -203,24 +203,40 @@ class TenantSubscriptionController extends Controller
             }
         }
 
-        $amountDue = (string) $invoice->amount_due;
-        if ($validated['payment_method'] === 'mpesa_stk') {
-            abort_if(MpesaTransaction::query()
-                ->where('status', 'pending')
-                ->whereHas('platformPayment', fn ($query) => $query->where('platform_invoice_id', $invoice->id))
-                ->exists(), 409, 'An M-Pesa prompt is already pending for this invoice. Check its status before retrying.');
-        }
-        $methodForRecord = $validated['payment_method'] === 'mpesa_stk'
-            ? 'mpesa'
-            : $validated['payment_method'];
+        $payment = DB::transaction(function () use ($invoice, $validated, $billing, $tenant): PlatformPayment {
+            $lockedInvoice = PlatformInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
+            abort_unless((int) $lockedInvoice->tenant_id === (int) $tenant->id, 403);
+            abort_if($lockedInvoice->isPaid() || in_array($lockedInvoice->status, ['voided', 'cancelled'], true), 422, 'This invoice is already paid or closed.');
+
+            if ($validated['payment_method'] === 'mpesa_stk') {
+                abort_if(MpesaTransaction::query()
+                    ->whereIn('status', MpesaTransaction::RETRY_BLOCKING_STATUSES)
+                    ->whereHas('platformPayment', fn ($query) => $query->where('platform_invoice_id', $lockedInvoice->id))
+                    ->exists(), 409, 'An M-Pesa prompt is already pending for this invoice. Check its status before retrying.');
+                abort_if(
+                    $lockedInvoice->payments()
+                        ->where('payment_method', 'mpesa')
+                        ->where('status', 'pending')
+                        ->exists(),
+                    409,
+                    'An M-Pesa prompt is already pending for this invoice. Check its status before retrying.'
+                );
+            }
+
+            $methodForRecord = $validated['payment_method'] === 'mpesa_stk'
+                ? 'mpesa'
+                : $validated['payment_method'];
+
+            return $billing->createPaymentAttempt(
+                invoice: $lockedInvoice,
+                amount: (string) $lockedInvoice->amount_due,
+                paymentMethod: $methodForRecord,
+                gatewayReference: null,
+                notes: 'Payment attempt started through tenant self-service; settlement is unverified.',
+            );
+        });
+        $amountDue = (string) $payment->amount;
         $gatewayRef = $validated['gateway_reference'] ?? null;
-        $payment = $billing->createPaymentAttempt(
-            invoice: $invoice,
-            amount: $amountDue,
-            paymentMethod: $methodForRecord,
-            gatewayReference: null,
-            notes: 'Payment attempt started through tenant self-service; settlement is unverified.',
-        );
         if ($invoice->subscription_id) {
             $linkedSubscription = Subscription::withoutGlobalScopes()->where('tenant_id', $tenant->id)->find($invoice->subscription_id);
             if ($linkedSubscription && in_array($linkedSubscription->status, ['trial', 'trialing', 'awaiting_payment'], true)) {
@@ -241,9 +257,13 @@ class TenantSubscriptionController extends Controller
                     paymentAttempt: $payment,
                 );
 
-                if ($stkResult['status'] !== 'initiated') {
+                if ($stkResult['status'] === 'failed') {
                     $payment->forceFill(['status' => 'failed'])->save();
 
+                    return back()->withErrors(['payment' => $stkResult['customer_message']]);
+                }
+
+                if ($stkResult['status'] === 'unknown') {
                     return back()->withErrors(['payment' => $stkResult['customer_message']]);
                 }
 

@@ -74,10 +74,12 @@
 (function () {
     'use strict';
     document.querySelectorAll('.ath-alert').forEach(function (el) {
+        const dismissDelay = window.BleMotion?.duration('--delay-toast-dismiss') ?? 6000;
+        const removeDelay = window.BleMotion?.duration('--dur-base') ?? 220;
         setTimeout(function () {
             el.classList.add('motion-closing');
-            setTimeout(function () { el.remove(); }, window.BleMotion.duration('--dur-base'));
-        }, window.BleMotion.duration('--delay-toast-dismiss'));
+            setTimeout(function () { el.remove(); }, removeDelay);
+        }, dismissDelay);
     });
 })();
 </script>

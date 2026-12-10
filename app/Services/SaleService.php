@@ -418,13 +418,16 @@ class SaleService
                     'pending_checkout_data' => null,
                 ]);
 
-                // Update Cashier Shift if attached
+                // Update Cashier Shift if attached (lock row so concurrent settlements never lose increments)
                 if ($shift) {
-                    $shift->update([
-                        'cash_sales' => bcadd((string) $shift->cash_sales, $netCash, 2),
-                        'mpesa_sales' => bcadd((string) $shift->mpesa_sales, $mpesaAmount, 2),
-                        'card_sales' => bcadd((string) $shift->card_sales, $cardAmount, 2),
-                    ]);
+                    $lockedShift = CashierShift::withoutGlobalScopes()->lockForUpdate()->find($shift->id);
+                    if ($lockedShift) {
+                        $lockedShift->update([
+                            'cash_sales' => bcadd((string) $lockedShift->cash_sales, $netCash, 2),
+                            'mpesa_sales' => bcadd((string) $lockedShift->mpesa_sales, $mpesaAmount, 2),
+                            'card_sales' => bcadd((string) $lockedShift->card_sales, $cardAmount, 2),
+                        ]);
+                    }
                 }
 
                 // Record double-entry general ledger journal entry
@@ -508,15 +511,24 @@ class SaleService
         CashierShift $shift,
         ?string $notes,
         ?int $diningTableId,
-        string $idempotencyKey
+        string $idempotencyKey,
+        string $cashAmount = '0.00',
+        ?int $saleId = null
     ): Sale {
         abort_if(trim($idempotencyKey) === '' || strlen($idempotencyKey) > 100, 422, 'A valid idempotency key is required for every sale.');
         abort_if(empty($items), 422, 'Sale must contain at least one item.');
         $totals = $this->previewMpesaTotal($shop, $user, $items);
         $grandTotal = $totals['grand_total'];
-        abort_if(bccomp($grandTotal, number_format((float) ceil((float) $grandTotal), 2, '.', ''), 2) !== 0, 422, 'M-Pesa STK sales must total a whole shilling. Adjust the cart or use another payment method.');
+        $cashAmount = number_format((float) $cashAmount, 2, '.', '');
+        abort_if(bccomp($cashAmount, '0.00', 2) < 0 || bccomp($cashAmount, $grandTotal, 2) >= 0, 422, 'Cash portion must be less than the bill total.');
+        $mpesaAmount = bcsub($grandTotal, $cashAmount, 2);
+        abort_if(bccomp($mpesaAmount, number_format((float) ceil((float) $mpesaAmount), 2, '.', ''), 2) !== 0, 422, 'The M-Pesa portion must be a whole number of shillings. Adjust the cash portion.');
 
-        $payments = [['method' => 'mpesa', 'amount' => $grandTotal, 'reference' => null]];
+        $payments = [];
+        if (bccomp($cashAmount, '0.00', 2) > 0) {
+            $payments[] = ['method' => 'cash', 'amount' => $cashAmount, 'reference' => null];
+        }
+        $payments[] = ['method' => 'mpesa', 'amount' => $mpesaAmount, 'reference' => null];
         $fingerprint = $this->checkoutFingerprint([
             'shop_id' => $shop->id,
             'register_id' => $register->id,
@@ -534,9 +546,12 @@ class SaleService
             'dining_table_id' => $diningTableId,
         ];
 
-        return DB::transaction(function () use ($shop, $register, $user, $shift, $items, $notes, $diningTableId, $idempotencyKey, $fingerprint, $payload, $totals): Sale {
-            $existing = Sale::withoutGlobalScopes()->where('tenant_id', $shop->tenant_id)->where('idempotency_key', $idempotencyKey)->lockForUpdate()->first();
+        return DB::transaction(function () use ($shop, $register, $user, $shift, $items, $notes, $diningTableId, $idempotencyKey, $fingerprint, $payload, $totals, $saleId): Sale {
+            $existing = $saleId !== null
+                ? Sale::withoutGlobalScopes()->where('tenant_id', $shop->tenant_id)->lockForUpdate()->findOrFail($saleId)
+                : Sale::withoutGlobalScopes()->where('tenant_id', $shop->tenant_id)->where('idempotency_key', $idempotencyKey)->lockForUpdate()->first();
             if ($existing) {
+                abort_unless((int) $existing->shop_id === (int) $shop->id && (int) $existing->user_id === (int) $user->id, 403, 'You cannot reuse this pending checkout.');
                 abort_unless(hash_equals((string) $existing->idempotency_fingerprint, $fingerprint), 409, 'This idempotency key was already used for a different checkout.');
                 abort_unless($existing->status === 'pending_payment', 409, 'This checkout has already been completed or cancelled.');
                 $sale = $existing;
@@ -624,6 +639,7 @@ class SaleService
             if (! in_array($transaction->status, [
                 MpesaTransaction::STATUS_PENDING,
                 MpesaTransaction::STATUS_UNKNOWN,
+                MpesaTransaction::STATUS_TIMED_OUT,
                 MpesaTransaction::STATUS_SUCCEEDED_PENDING_RECEIPT,
             ], true) || $transaction->manual_review_at !== null) {
                 return null;
@@ -684,30 +700,42 @@ class SaleService
                 return $sale;
             }
             abort_unless($sale->status === 'pending_payment', 409, 'Sale is no longer awaiting payment.');
+            $payload = $sale->pending_checkout_data;
+            $payments = is_array($payload) ? ($payload['payments'] ?? []) : [];
+            $mpesaPayment = collect($payments)->firstWhere('method', 'mpesa');
             abort_unless((int) $sale->tenant_id === (int) $lockedTransaction->tenant_id
                 && (int) $sale->shop_id === (int) $lockedTransaction->shop_id
-                && bccomp((string) $sale->grand_total, (string) $lockedTransaction->amount, 2) === 0,
+                && is_array($mpesaPayment)
+                && bccomp((string) $mpesaPayment['amount'], (string) $lockedTransaction->amount, 2) === 0,
                 422,
-                'Verified M-Pesa amount or tenant scope does not match the pending sale.');
+                'Verified M-Pesa amount or tenant scope does not match the pending sale balance.');
 
-            $payload = $sale->pending_checkout_data;
             abort_unless(is_array($payload) && isset($payload['items'], $payload['payments']), 409, 'Pending checkout details are unavailable.');
             $previousTenant = TenantContext::getTenant();
+            $previousShop = ShopContext::getShop();
+            $previousAllowAllTenants = TenantContext::allowsAllTenants();
+            $previousAllowAllShops = ShopContext::allowsAllShops();
+            $saleShop = Shop::withoutGlobalScopes()->where('tenant_id', $sale->tenant_id)->findOrFail($sale->shop_id);
             TenantContext::setTenant($sale->tenant);
+            ShopContext::setShop($saleShop);
             try {
-                $user = User::query()->findOrFail($sale->user_id);
+                $user = User::withoutGlobalScopes()->where('tenant_id', $sale->tenant_id)->findOrFail($sale->user_id);
+                $register = Register::withoutGlobalScopes()->where('tenant_id', $sale->tenant_id)->where('shop_id', $saleShop->id)->findOrFail($sale->register_id);
+                $shift = $sale->cashier_shift_id
+                    ? CashierShift::withoutGlobalScopes()->where('tenant_id', $sale->tenant_id)->find($sale->cashier_shift_id)
+                    : null;
                 // A callback may arrive after the timeout job released the reservation.
                 // Reacquire atomically; if unavailable the paid attempt is flagged for refund.
                 $this->inventory->reserveForPendingSale($sale, $payload['items'], $user);
                 $this->inventory->settlePendingSaleReservation($sale, 'consumed');
 
                 $completedSale = $this->createSale(
-                    shop: Shop::query()->findOrFail($sale->shop_id),
-                    register: Register::query()->findOrFail($sale->register_id),
+                    shop: $saleShop,
+                    register: $register,
                     user: $user,
                     items: $payload['items'],
                     payments: $payload['payments'],
-                    shift: $sale->cashierShift,
+                    shift: $shift,
                     notes: $payload['notes'] ?? $sale->notes,
                     diningTableId: $sale->dining_table_id ? (int) $sale->dining_table_id : null,
                     idempotencyKey: (string) $sale->idempotency_key,
@@ -725,7 +753,16 @@ class SaleService
 
                 return $completedSale;
             } finally {
-                TenantContext::setTenant($previousTenant);
+                if ($previousAllowAllTenants) {
+                    TenantContext::allowAllTenants();
+                } else {
+                    TenantContext::setTenant($previousTenant);
+                }
+                if ($previousAllowAllShops) {
+                    ShopContext::allowAllShops();
+                } else {
+                    ShopContext::setShop($previousShop);
+                }
             }
         });
     }

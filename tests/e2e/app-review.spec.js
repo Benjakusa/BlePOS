@@ -87,6 +87,7 @@ test('authenticated platform console loads and applies the design system stylesh
         await expect(page.locator('.sidebar')).toBeVisible();
         await expect.poll(() => page.locator('.app-shell').evaluate(element => getComputedStyle(element).display)).toBe('flex');
         await expect.poll(() => page.locator('.sidebar').evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThan(200);
+        await expect(page.getByRole('link', { name: 'SMS Management' })).toHaveAttribute('href', /\/platform-console\/sms$/);
     } finally {
         if (previousHotFile === null) {
             if (existsSync(hotFile)) unlinkSync(hotFile);
@@ -110,6 +111,11 @@ test('tenant login, POS checkout, product image, billing attempt, and support ti
     await page.locator('input[name="code"]').fill(totp(secret));
     await page.getByRole('button', { name: 'Enable MFA' }).click();
     await expect(page).toHaveURL(/\/tenant(?:\?.*)?$/);
+    await expect(page.getByRole('link', { name: 'SMS Messaging' })).toHaveAttribute('href', /\/tenant\/sms$/);
+    const integrationLinks = await page.locator('.sidebar-nav a').evaluateAll(links => links
+        .map(link => link.getAttribute('aria-label'))
+        .filter(label => ['M-Pesa Vault', 'SMS Messaging'].includes(label)));
+    expect(integrationLinks).toEqual(['M-Pesa Vault', 'SMS Messaging']);
 
     await page.goto('/tenant/pos/checkout');
     await expect(page.getByRole('heading', { name: 'POS Terminal' })).toBeVisible();

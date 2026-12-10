@@ -12,7 +12,6 @@ use App\Services\MpesaStkPushService;
 use App\Services\Printing\Exceptions\PrintJobTransitionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 
 class PrintJobPaymentService
 {
@@ -84,6 +83,7 @@ class PrintJobPaymentService
         string $phoneNumber,
         ?User $actor = null,
         ?int $customAmountMinor = null,
+        ?string $idempotencyKey = null,
     ): array {
         if (! in_array($kind, ['deposit', 'final'], true)) {
             throw new PrintJobTransitionException('invalid_payment_kind', 'M-Pesa STK Push is only supported for deposit or final payments.', 422);
@@ -98,9 +98,8 @@ class PrintJobPaymentService
         }
 
         $amountKes = (float) ceil($dueMinor / 100);
-        $attemptUuid = (string) Str::uuid();
         $operationType = $kind === 'deposit' ? 'print_job_deposit' : 'print_job_final';
-        $fingerprint = "pj:{$job->id}:{$kind}:{$attemptUuid}";
+        $fingerprint = hash('sha256', "pj:{$job->id}:{$kind}");
 
         $result = $this->stkPush->initiate(
             tenantId: (int) $job->tenant_id,
@@ -111,18 +110,25 @@ class PrintJobPaymentService
             description: 'Print job',
             operationType: $operationType,
             operationFingerprint: $fingerprint,
+            idempotencyKey: $idempotencyKey ?? "print-job:{$job->id}:{$kind}:{$dueMinor}",
         );
 
-        $payment = PrintJobPayment::create([
-            'tenant_id' => $job->tenant_id,
-            'print_job_id' => $job->id,
-            'kind' => $kind,
-            'method' => 'mpesa',
-            'amount' => (int) ($amountKes * 100),
-            'mpesa_transaction_id' => $result['transaction_id'] ?? null,
-            'status' => ($result['status'] ?? '') === 'initiated' ? 'pending' : 'failed',
-            'recorded_by' => $actor?->id,
-        ]);
+        $payment = PrintJobPayment::query()->firstOrCreate(
+            ['mpesa_transaction_id' => $result['transaction_id'] ?? null],
+            [
+                'tenant_id' => $job->tenant_id,
+                'print_job_id' => $job->id,
+                'kind' => $kind,
+                'method' => 'mpesa',
+                'amount' => (int) ($amountKes * 100),
+                'status' => match ($result['status'] ?? '') {
+                    'initiated', 'unknown' => 'pending',
+                    'confirmed' => 'paid',
+                    default => 'failed',
+                },
+                'recorded_by' => $actor?->id,
+            ]
+        );
 
         return [
             'payment' => $payment,

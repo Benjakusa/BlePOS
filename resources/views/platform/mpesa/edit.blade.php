@@ -17,6 +17,10 @@
             <option value="production" @selected(old('environment', $credential->environment) === 'production')>Production</option>
         </x-input>
         <x-input name="shortcode" label="Shortcode" value="{{ old('shortcode', $credential->shortcode) }}" required />
+        <x-input type="select" name="transaction_type" label="STK Transaction Type" required>
+            <option value="CustomerPayBillOnline" @selected(old('transaction_type', $credential->transaction_type) === 'CustomerPayBillOnline')>Paybill</option>
+            <option value="CustomerBuyGoodsOnline" @selected(old('transaction_type', $credential->transaction_type) === 'CustomerBuyGoodsOnline')>Buy Goods / Till</option>
+        </x-input>
         <x-input type="password" name="passkey" label="Passkey (Encrypted)" autocomplete="new-password" spellcheck="false" helper="Encrypted and never displayed. Leave blank to keep existing." />
         <x-input type="password" name="consumer_key" label="Consumer Key (Encrypted)" autocomplete="new-password" spellcheck="false" helper="Encrypted and never displayed. Leave blank to keep existing." />
         <x-input type="password" name="consumer_secret" label="Consumer Secret (Encrypted)" autocomplete="new-password" spellcheck="false" helper="Encrypted and never displayed. Leave blank to keep existing." />

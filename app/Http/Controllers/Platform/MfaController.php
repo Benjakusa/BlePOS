@@ -46,7 +46,7 @@ class MfaController extends Controller
         abort_unless($user instanceof PlatformUser && $request->session()->get('platform_mfa_pending') === true, 403);
 
         if (! $user->totp_secret || ! $totp->verify($user->totp_secret, $validated['code'])) {
-            return back()->withErrors(['code' => 'The authenticator code is invalid or expired.']);
+            return back()->withErrors(['code' => 'Wrong code.']);
         }
 
         $recoveryCodes = $totp->recoveryCodes();
@@ -91,7 +91,7 @@ class MfaController extends Controller
 
         $events->record($request, 'platform.mfa.challenge_failed', 'warning', $user->id);
 
-        return back()->withErrors(['code' => 'The authenticator or recovery code is invalid.']);
+        return back()->withErrors(['code' => 'Wrong code.']);
     }
 
     private function consumeRecoveryCode(PlatformUser $user, string $code): bool

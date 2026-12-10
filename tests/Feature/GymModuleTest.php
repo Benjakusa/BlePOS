@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\CashierShift;
+use App\Models\GymCheckin;
 use App\Models\GymClass;
 use App\Models\GymClassBooking;
 use App\Models\GymMember;
@@ -10,6 +12,7 @@ use App\Models\GymPlan;
 use App\Models\GymSubscription;
 use App\Models\MpesaCredential;
 use App\Models\MpesaTransaction;
+use App\Models\Register;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\TenantPermission;
@@ -317,7 +320,7 @@ class GymModuleTest extends TestCase
             'shop_id' => $shop->id,
             'mpesa_credential_id' => $cred->id,
             'operation_type' => 'gym_subscription_renew',
-            'operation_fingerprint' => hash('sha256', 'test-fp'),
+            'operation_fingerprint' => hash('sha256', implode('|', ['gym_subscription_renew', $tenant->id, $sub->id])),
             'account_reference' => 'GYMREN-'.$sub->id,
             'phone_hash' => hash('sha256', '254722000020'),
             'amount' => '3000.00',
@@ -350,5 +353,405 @@ class GymModuleTest extends TestCase
         $payment = GymPayment::where('subscription_id', $sub->id)->where('method', 'mpesa')->latest('id')->first();
         $this->assertSame('0722000020', $payment->payment_meta['mpesa_phone'] ?? null);
         $this->assertSame($tx->id, $payment->payment_meta['mpesa_transaction_id'] ?? null);
+
+        // Replaying the already-applied M-Pesa transaction must be rejected with 409 and never extend twice
+        $endAfterFirstRenew = $sub->fresh()->end_date->toDateString();
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->post(route('tenant.gym.subscriptions.renew', $sub), [
+                'method' => 'mpesa',
+                'amount' => 3000,
+                'mpesa_phone' => '0722000020',
+                'mpesa_transaction_id' => $tx->id,
+            ])
+            ->assertStatus(409);
+
+        TenantContext::setTenant($tenant);
+        $this->assertSame($endAfterFirstRenew, $sub->fresh()->end_date->toDateString());
+        $this->assertSame(1, GymPayment::where('subscription_id', $sub->id)->where('method', 'mpesa')->count());
+    }
+
+    public function test_gym_renewal_rejects_mismatched_subscription_or_amount_mpesa_transaction(): void
+    {
+        [$tenant, $shop] = $this->makeTenantAndShop('Gym Guard');
+        $tenant->update(['industry' => 'gym', 'status' => 'active']);
+        $user = $this->makeGymManagerUser($tenant, $shop);
+
+        $plan = GymPlan::create([
+            'name' => 'Monthly',
+            'billing_cycle' => 'monthly',
+            'price' => 3000,
+            'session_credits' => 10,
+            'is_active' => true,
+        ]);
+        $member = GymMember::create(['name' => 'Guard Member', 'phone' => '0722000099']);
+        $subA = GymSubscription::create([
+            'member_id' => $member->id,
+            'plan_id' => $plan->id,
+            'status' => 'active',
+            'start_date' => today(),
+            'end_date' => today()->addDays(5),
+            'session_credits_remaining' => 2,
+        ]);
+        $subB = GymSubscription::create([
+            'member_id' => $member->id,
+            'plan_id' => $plan->id,
+            'status' => 'active',
+            'start_date' => today(),
+            'end_date' => today()->addDays(5),
+            'session_credits_remaining' => 2,
+        ]);
+        $cred = MpesaCredential::create([
+            'owner_type' => 'tenant',
+            'tenant_id' => $tenant->id,
+            'environment' => 'sandbox',
+            'shortcode' => '174379',
+            'consumer_key' => 'enc_k',
+            'consumer_secret' => 'enc_s',
+            'passkey' => 'enc_p',
+            'callback_token_hash' => hash('sha256', 'tok-guard'),
+            'callback_url' => 'https://example.test/mpesa/callback',
+            'is_active' => true,
+        ]);
+        $txForSubA = MpesaTransaction::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'mpesa_credential_id' => $cred->id,
+            'operation_type' => 'gym_subscription_renew',
+            'operation_fingerprint' => hash('sha256', implode('|', ['gym_subscription_renew', $tenant->id, $subA->id])),
+            'account_reference' => 'GYMREN-'.$subA->id,
+            'phone_hash' => hash('sha256', '254722000099'),
+            'amount' => '3000.00',
+            'status' => 'confirmed',
+            'provider_receipt' => 'GYMGUARD01',
+            'confirmed_at' => now(),
+        ]);
+
+        // Wrong subscription
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->post(route('tenant.gym.subscriptions.renew', $subB), [
+                'method' => 'mpesa',
+                'amount' => 3000,
+                'mpesa_phone' => '0722000099',
+                'mpesa_transaction_id' => $txForSubA->id,
+            ])
+            ->assertStatus(409);
+
+        // Wrong amount
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->post(route('tenant.gym.subscriptions.renew', $subA), [
+                'method' => 'mpesa',
+                'amount' => 1500,
+                'mpesa_phone' => '0722000099',
+                'mpesa_transaction_id' => $txForSubA->id,
+            ])
+            ->assertStatus(409);
+
+        TenantContext::setTenant($tenant);
+        $this->assertNull($txForSubA->fresh()->operation_completed_at);
+        $this->assertSame(0, GymPayment::where('subscription_id', $subA->id)->count());
+        $this->assertSame(0, GymPayment::where('subscription_id', $subB->id)->count());
+    }
+
+    public function test_gym_pos_day_pass_and_plan_sale_support_split_cash_and_mpesa_and_clean_validation(): void
+    {
+        [$tenant, $shop] = $this->makeTenantAndShop('Gym Split Desk');
+        $tenant->update(['industry' => 'gym-fitness', 'status' => 'active']);
+        $user = $this->makeGymManagerUser($tenant, $shop);
+        $user->roles()->first()->permissions()->syncWithoutDetaching([
+            TenantPermission::firstOrCreate(['name' => 'pos.sale.create'], ['group' => 'pos', 'description' => 'Create POS sale'])->id,
+        ]);
+
+        $register = Register::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'name' => 'Front Desk',
+            'code' => 'FD-1',
+            'is_active' => true,
+        ]);
+        $shift = CashierShift::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'register_id' => $register->id,
+            'user_id' => $user->id,
+            'shift_number' => 'SHF-GYM-01',
+            'status' => 'open',
+            'opening_float' => 1000,
+            'expected_cash' => 1000,
+            'opened_at' => now(),
+        ]);
+
+        // Unconfirmed HTML submit must redirect back with validation error, not raw 422 crash
+        $this->actingAs($user)
+            ->from(route('tenant.pos.checkout', ['mode' => 'gym']))
+            ->withSession(['tenant_id' => $tenant->id, 'active_shop_id' => $shop->id])
+            ->post(route('tenant.pos.gym.action'), [
+                'action_type' => 'day_pass',
+                'name' => 'Benard',
+                'phone' => '0722839617',
+                'amount' => 500,
+                'payment_method' => 'mpesa',
+            ])
+            ->assertRedirect(route('tenant.pos.checkout', ['mode' => 'gym']))
+            ->assertSessionHasErrors('payment_method');
+
+        $cred = MpesaCredential::create([
+            'owner_type' => 'tenant',
+            'tenant_id' => $tenant->id,
+            'environment' => 'sandbox',
+            'shortcode' => '174379',
+            'consumer_key' => 'enc_k',
+            'consumer_secret' => 'enc_s',
+            'passkey' => 'enc_p',
+            'callback_token_hash' => hash('sha256', 'tok-split'),
+            'callback_url' => 'https://example.test/mpesa/callback',
+            'is_active' => true,
+        ]);
+
+        // Verify module-stk-push charges only remaining M-Pesa balance (500 - 200 = 300)
+        $mockStk = Mockery::mock(MpesaStkPushService::class);
+        $mockStk->shouldReceive('initiate')
+            ->once()
+            ->withArgs(function (int $tenantId, int $branchId, string $phoneNumber, float $amount) use ($tenant, $shop): bool {
+                return $tenantId === $tenant->id && $branchId === $shop->id && $amount === 300.0;
+            })
+            ->andReturn([
+                'status' => 'initiated',
+                'transaction_id' => 777,
+                'credential_id' => $cred->id,
+                'resolved_via' => 'tenant',
+                'shortcode' => '174379',
+                'checkout_request_id' => 'ws_SPLIT_777',
+                'merchant_request_id' => 'mr_SPLIT_777',
+                'customer_message' => 'Prompt sent',
+            ]);
+        $this->app->instance(MpesaStkPushService::class, $mockStk);
+
+        $splitPayload = [
+            'action_type' => 'day_pass',
+            'name' => 'Benard',
+            'phone' => '0722839617',
+            'amount' => '500',
+            'payment_method' => 'split',
+            'cash_amount' => '200',
+        ];
+
+        $this->actingAs($user)
+            ->withSession(['tenant_id' => $tenant->id, 'active_shop_id' => $shop->id])
+            ->postJson(route('tenant.pos.mpesa.module-stk-push'), [
+                'operation' => 'gym_day_pass',
+                'phone_number' => '0722839617',
+                'payload' => $splitPayload,
+            ], ['Idempotency-Key' => 'gym-split-pass-1'])
+            ->assertStatus(202)
+            ->assertJson(['amount' => '300.00']);
+
+        $normalized = [
+            'action_type' => 'day_pass',
+            'amount' => '500',
+            'cash_amount' => '200',
+            'name' => 'Benard',
+            'payment_method' => 'split',
+            'phone' => '0722839617',
+        ];
+        ksort($normalized);
+        $fingerprint = hash_hmac('sha256', json_encode($normalized, JSON_THROW_ON_ERROR), (string) config('app.key'));
+
+        $tx = MpesaTransaction::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'mpesa_credential_id' => $cred->id,
+            'operation_type' => 'gym_day_pass',
+            'operation_fingerprint' => $fingerprint,
+            'account_reference' => 'GYM_DA-1',
+            'phone_hash' => hash('sha256', '254722839617'),
+            'amount' => '300.00',
+            'status' => 'confirmed',
+            'provider_receipt' => 'SPLITGYM01',
+            'confirmed_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['tenant_id' => $tenant->id, 'active_shop_id' => $shop->id])
+            ->post(route('tenant.pos.gym.action'), $splitPayload + ['mpesa_transaction_id' => $tx->id])
+            ->assertRedirect();
+
+        $shift->refresh();
+        $this->assertEquals('200.00', number_format((float) $shift->cash_sales, 2, '.', ''));
+        $this->assertEquals('300.00', number_format((float) $shift->mpesa_sales, 2, '.', ''));
+        $this->assertSame(2, GymPayment::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count());
+        $this->assertDatabaseHas('gym_payments', ['tenant_id' => $tenant->id, 'method' => 'cash', 'amount' => '200.00']);
+        $this->assertDatabaseHas('gym_payments', ['tenant_id' => $tenant->id, 'method' => 'mpesa', 'amount' => '300.00', 'reference' => 'SPLITGYM01']);
+    }
+
+    public function test_gym_subscriptions_pages_render_and_support_fetch_status(): void
+    {
+        [$tenant, $shop] = $this->makeTenantAndShop('Gym Render');
+        $tenant->update(['industry' => 'gym-fitness', 'status' => 'active']);
+        $user = $this->makeGymManagerUser($tenant, $shop);
+
+        $plan = GymPlan::create([
+            'name' => 'Monthly',
+            'billing_cycle' => 'monthly',
+            'price' => 3000,
+            'session_credits' => 10,
+            'is_active' => true,
+        ]);
+        $member = GymMember::create(['name' => 'View Member', 'phone' => '0722000111']);
+        GymSubscription::create([
+            'member_id' => $member->id,
+            'plan_id' => $plan->id,
+            'status' => 'active',
+            'start_date' => today(),
+            'end_date' => today()->addMonth(),
+            'session_credits_remaining' => 10,
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['tenant_id' => $tenant->id, 'active_shop_id' => $shop->id])
+            ->get(route('tenant.gym.subscriptions'))
+            ->assertOk()
+            ->assertSee('Fetch Status');
+
+        $this->actingAs($user)
+            ->withSession(['tenant_id' => $tenant->id, 'active_shop_id' => $shop->id])
+            ->get(route('tenant.gym.subscriptions.create'))
+            ->assertOk()
+            ->assertSee('Fetch Status');
+
+        $cred = MpesaCredential::create([
+            'owner_type' => 'tenant',
+            'owner_id' => $tenant->id,
+            'tenant_id' => $tenant->id,
+            'environment' => 'sandbox',
+            'shortcode' => '174379',
+            'consumer_key' => 'enc_k',
+            'consumer_secret' => 'enc_s',
+            'passkey' => 'enc_p',
+            'callback_token_hash' => hash('sha256', 'tok-gym-fetch'),
+            'callback_url' => 'https://example.test/cb',
+            'is_active' => true,
+            'is_default' => true,
+        ]);
+        $tx = MpesaTransaction::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'mpesa_credential_id' => $cred->id,
+            'operation_type' => 'gym_subscription_create',
+            'operation_fingerprint' => hash('sha256', 'gym-create-fetch'),
+            'account_reference' => 'GYMSUB-'.$member->id,
+            'phone_hash' => hash('sha256', '254722000111'),
+            'amount' => '3000.00',
+            'status' => 'confirmed',
+            'provider_receipt' => 'GYMFETCH01',
+            'confirmed_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['tenant_id' => $tenant->id, 'active_shop_id' => $shop->id])
+            ->getJson(route('tenant.gym.subscriptions.mpesa.status', $tx).'?fetch=1')
+            ->assertOk()
+            ->assertJson([
+                'transaction_status' => 'confirmed',
+                'provider_receipt' => 'GYMFETCH01',
+            ]);
+    }
+
+    public function test_frozen_or_inactive_member_cannot_check_in_via_gym_pos_or_checkin_screen(): void
+    {
+        [$tenant, $shop] = $this->makeTenantAndShop('Gym Freeze Gate');
+        $tenant->update(['industry' => 'gym-fitness', 'status' => 'active']);
+        $user = $this->makeGymManagerUser($tenant, $shop);
+        $user->roles()->first()->permissions()->syncWithoutDetaching([
+            TenantPermission::firstOrCreate(['name' => 'pos.sale.create'], ['group' => 'pos', 'description' => 'Create POS sale'])->id,
+            TenantPermission::firstOrCreate(['name' => 'gym.checkin.manage'], ['group' => 'gym', 'description' => 'Manage gym check-ins'])->id,
+        ]);
+
+        $register = Register::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'name' => 'Front Desk',
+            'code' => 'FD-FRZ',
+            'is_active' => true,
+        ]);
+        CashierShift::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'register_id' => $register->id,
+            'user_id' => $user->id,
+            'shift_number' => 'SHF-FRZ-01',
+            'status' => 'open',
+            'opening_float' => 0,
+            'expected_cash' => 0,
+            'opened_at' => now(),
+        ]);
+
+        $plan = GymPlan::create([
+            'name' => 'Monthly Unlimited',
+            'billing_cycle' => 'monthly',
+            'price' => 3000,
+            'is_active' => true,
+        ]);
+        $frozenMember = GymMember::create(['name' => 'Frozen Member', 'phone' => '0711999888']);
+        $sub = GymSubscription::create([
+            'member_id' => $frozenMember->id,
+            'plan_id' => $plan->id,
+            'status' => 'frozen',
+            'start_date' => today()->subDays(10),
+            'end_date' => today()->addDays(25),
+            'freeze_start' => today(),
+            'freeze_end' => today()->addDays(5),
+        ]);
+
+        $unsubscribedMember = GymMember::create(['name' => 'Walkin No Plan', 'phone' => '0711999777']);
+
+        // 1. Frozen member blocked on Gym POS Front Desk check-in
+        $this->actingAs($user)
+            ->from(route('tenant.pos.checkout', ['mode' => 'gym']))
+            ->withSession(['tenant_id' => $tenant->id, 'active_shop_id' => $shop->id])
+            ->post(route('tenant.pos.gym.action'), [
+                'action_type' => 'checkin',
+                'member_id' => $frozenMember->id,
+            ])
+            ->assertRedirect(route('tenant.pos.checkout', ['mode' => 'gym']))
+            ->assertSessionHasErrors('member_id');
+
+        // 2. Frozen member blocked on Gym Check-in module route
+        $this->actingAs($user)
+            ->from(route('tenant.gym.checkin'))
+            ->withSession(['tenant_id' => $tenant->id, 'active_shop_id' => $shop->id])
+            ->post(route('tenant.gym.checkin.store'), [
+                'member_id' => $frozenMember->id,
+                'method' => 'manual',
+            ])
+            ->assertRedirect(route('tenant.gym.checkin'))
+            ->assertSessionHasErrors('member_id');
+
+        // 3. Member with no active subscription blocked on Gym POS Front Desk check-in
+        $this->actingAs($user)
+            ->from(route('tenant.pos.checkout', ['mode' => 'gym']))
+            ->withSession(['tenant_id' => $tenant->id, 'active_shop_id' => $shop->id])
+            ->post(route('tenant.pos.gym.action'), [
+                'action_type' => 'checkin',
+                'member_id' => $unsubscribedMember->id,
+            ])
+            ->assertRedirect(route('tenant.pos.checkout', ['mode' => 'gym']))
+            ->assertSessionHasErrors('member_id');
+
+        $this->assertSame(0, GymCheckin::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count());
+
+        // 4. Unfreezing allows check-in cleanly
+        $sub->update(['status' => 'active', 'freeze_start' => null, 'freeze_end' => null]);
+        $this->actingAs($user)
+            ->withSession(['tenant_id' => $tenant->id, 'active_shop_id' => $shop->id])
+            ->post(route('tenant.pos.gym.action'), [
+                'action_type' => 'checkin',
+                'member_id' => $frozenMember->id,
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(1, GymCheckin::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('member_id', $frozenMember->id)->count());
     }
 }
