@@ -1,12 +1,12 @@
 # BlePOS Progress Ledger
 
 ## Session header
-- Last updated: 2026-12-10 12:11 UTC / 15:11 EAT
-- Last agent / session ID: Codex SMS cross-database CI remediation
-- Current tier / phase: Twilio SMS reliability, MySQL migration compatibility, and CI verification.
+- Last updated: 2026-12-10 12:22 UTC / 15:22 EAT
+- Last agent / session ID: Codex SMS CI completion
+- Current tier / phase: Twilio SMS reliability and cross-database CI completion.
 - Build status: `npm run build` passed (2026-12-10).
 - Last full test run: 520 tests; SQLite passed 518 and skipped two MySQL/PostgreSQL database-lock concurrency tests (`PendingSaleReservationConcurrencyTest`, `ConcurrentMpesaInitiationTest`) (2026-12-10).
-- Resume verification: SQLite 4,658 assertions; feature branch `codex/mpesa-integration-hardening`; Pint (`--test`) passed. GitHub CI found an overlong generated MySQL SMS event index name; explicit short-name fix is in progress. Coverage could not run locally because PCOV/Xdebug is unavailable.
+- Resume verification: SQLite 4,658 assertions; feature branch `codex/mpesa-integration-hardening`; Pint (`--test`) passed. The MySQL index fix is verified by the six-job GitHub CI matrix and security workflow on `5b893f5`. Coverage could not run locally because PCOV/Xdebug is unavailable; GitHub's coverage run passed.
 - Git working branch / checkpoint: `codex/mpesa-integration-hardening`; updates committed and pushed to existing feature branch.
 
 ### Current production-readiness checkpoint — 2026-12-08
@@ -61,7 +61,7 @@
 - Status: **PARTIAL; core queued-send safeguards added.** Campaign recipients are now claimed atomically so duplicate queue deliveries cannot send twice. Workers recheck current account-scoped consent before submitting to Twilio and release reserved segments when consent is missing or opted out.
 - Validation: `php artisan test --compact` — 520 tests, 518 passed, 2 skipped, 4,658 assertions; focused SMS suite — 11 passed; full Pint — passed; `npm run build` — passed. Local coverage could not run because the PHP runtime has no PCOV/Xdebug driver. The GitHub matrix and coverage floor still require the remote CI result.
 - Known SMS gaps remain documented in `docs/TWILIO_SMS.md`: scheduled/cancelable campaigns, country and currency price-based billing, automatic provider usage reconciliation, tenant business verification workflow, and full platform contact import/segmentation are not implemented.
-- Remote CI follow-up: run `48541313529` exposed MySQL error 1059 on the generated unique index for SMS delivery events. The migration now supplies the explicit short index name `sms_delivery_callback_unique`; this fix must pass the rerun matrix before marking CI green.
+- Remote CI follow-up: run `48541313529` exposed MySQL error 1059 on the generated unique index for SMS delivery events. The migration supplies the explicit short index name `sms_delivery_callback_unique`. The follow-up CI runs `48543320221` and `48543310953` passed all six matrix jobs; security analysis run `48543320216` passed.
 
 ## Platform styling restart follow-up — 2026-11-25
 
@@ -80,6 +80,7 @@
 ## Latest session verification
 | Suite | Command | Date | Passed | Failed | Skipped | Notes |
 |---|---|---|---:|---:|---:|---|
+| Current remote CI matrix | GitHub Actions runs `48543320221`, `48543310953` | 2026-12-10 | 6 jobs passed | 0 | 0 | SQLite, MySQL, and PostgreSQL on PHP 8.3/8.4 passed; includes coverage, browser E2E, and security/dependency checks. |
 | Current authoritative PHP suite | `php artisan test --compact` | 2026-12-10 | 518 | 0 | 2 | **CURRENT SUITE: 520 tests, 4,658 assertions**; SQLite skips `PendingSaleReservationConcurrencyTest` and `ConcurrentMpesaInitiationTest` row-lock tests. |
 | Stage-2 Gym, POS terminals & M-Pesa settlement | `php artisan test --compact tests/Feature/GymModuleTest.php tests/Feature/IndustryPosTerminalsTest.php tests/Feature/PosMpesaSettlementTest.php` | 2026-12-09 | 46 | 0 | 0 | 526 assertions; includes Gym POS Day Pass split tender & clean validation redirect, split-tender POS, module STK idempotency & settlement. |
 | Current browser E2E suite (incl. POS scanner, mobile/tablet & Gym STK) | `npm run test:e2e` | 2026-12-09 | 12 | 0 | 0 | Fresh SQLite acceptance seed; verifies POS HID barcode/SKU scanning, global scan buffer, manual search, zero overlap/overflow at `360x740`, `768x1024`, `1024x768`, and Gym split billing & STK controls. |

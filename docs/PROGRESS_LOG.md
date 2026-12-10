@@ -1926,3 +1926,13 @@
 - Status label(s) after this activity: PARTIAL; CI rerun and GitHub Actions results pending.
 - Follow-ups / next action: Run SQLite migration/tests locally, commit and push the short index-name fix, then monitor all DB/PHP CI jobs and security analysis to completion.
 ---
+## L-0166 | 2026-12-10 12:22 UTC | 2026-12-10 15:22 EAT | agent: Codex | tier/phase: Twilio SMS CI completion
+- Activity type: CI + DOCUMENTATION
+- What and why: Confirm the MySQL fix on the pushed feature branch and record authoritative remote validation results.
+- Files created / modified: `docs/PROGRESS.md`, `docs/PROGRESS_LOG.md`.
+- Migrations: No additional schema changes; migration fix is `sms_delivery_callback_unique` in the preceding commit.
+- Commands run (secrets redacted): GitHub Actions matrix and Security analysis checked for commit `5b893f56347ce69872b35c743e0636345e823170`.
+- Actual results (exit codes, counts, error summaries): CI runs `48543320221` and `48543310953` completed successfully with all six SQLite/MySQL/PostgreSQL × PHP 8.3/8.4 jobs passing, including coverage, E2E, Composer audit, and npm audit. Security analysis run `48543320216` passed. The earlier MySQL identifier failure was resolved by the short explicit index name.
+- Status label(s) after this activity: CI VERIFIED GREEN on `5b893f5`; SMS integration remains PARTIAL for separately documented features not implemented in `docs/TWILIO_SMS.md`.
+- Follow-ups / next action: Continue the documented SMS scope gaps before representing the integration as production complete; no Twilio live account has been connected.
+---
