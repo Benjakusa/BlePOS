@@ -48,7 +48,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(PrintJob::class, PrintJobPolicy::class);
-        if (app()->isProduction()) {
+        if (app()->isProduction() && ! app()->runningInConsole()) {
             $problems = app(ProductionConfiguration::class)->violations();
             $viteManifestPath = public_path('build/manifest.json');
             $viteManifest = is_file($viteManifestPath)
