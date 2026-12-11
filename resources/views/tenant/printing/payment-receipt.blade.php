@@ -48,6 +48,9 @@
     <div class="divider"></div>
     <div class="row"><span>Quoted job total</span><strong>KES {{ number_format($job->quoted_total / 100, 2) }}</strong></div>
     <div class="row" style="font-size:17px;"><strong>{{ $payment->kind === 'refund' ? 'Amount refunded' : 'Amount received' }}</strong><strong>KES {{ number_format(abs($payment->amount) / 100, 2) }}</strong></div>
+    @if((int) $job->balance_due > 0)
+        <div class="row"><span>Balance remaining</span><strong>KES {{ number_format($job->balance_due / 100, 2) }}</strong></div>
+    @endif
     <div class="divider"></div>
     <p class="center muted">Payment recorded successfully. Thank you for your business.</p>
 </main>

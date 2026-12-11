@@ -457,22 +457,51 @@ class PrintWorkOrderTest extends TestCase
             'opened_at' => now(),
         ]);
 
-        $this->actingAs($user)
+        $response = $this->actingAs($user)
             ->withSession(['active_shop_id' => $shop->id])
             ->post(route('tenant.printing.jobs.payments.store', $job), [
                 'kind' => 'deposit',
                 'method' => 'split',
                 'amount_kes' => 100,
-            ])
-            ->assertRedirect(route('tenant.printing.jobs.show', $job))
-            ->assertSessionHas('success');
+            ]);
 
         $job->refresh();
         $cashPayment = PrintJobPayment::withoutGlobalScopes()->where('print_job_id', $job->id)->firstOrFail();
+        $response->assertRedirect(route('tenant.printing.jobs.payments.receipt', [$job, $cashPayment]))
+            ->assertSessionHas('success');
         $this->assertSame('cash', $cashPayment->method);
         $this->assertSame(10000, $cashPayment->amount);
         $this->assertSame(10000, $job->deposit_paid);
         $this->assertSame($job->quoted_total - 10000, $job->balance_due);
+
+        $this->get(route('tenant.printing.jobs.payments.receipt', [$job, $cashPayment]))
+            ->assertOk()
+            ->assertSee($cashPayment->customer_receipt_number)
+            ->assertSee('Amount received')
+            ->assertSee('Balance remaining');
+    }
+
+    public function test_open_pay_page_renders_for_an_approved_job(): void
+    {
+        [$tenant, $shop, $user] = $this->createPrintingTenantUser([
+            'print.view', 'print.create', 'print.approve', 'print.payment.record',
+        ]);
+        $client = Client::create(['tenant_id' => $tenant->id, 'name' => 'Pay Page Client', 'phone' => '0712345678']);
+        $job = app(PrintJobService::class)->create($tenant->id, $shop->id, $client->id, 'Pay page banner', [[
+            'item_type' => 'banner',
+            'description' => 'Vinyl banner',
+            'quantity' => 1,
+            'specs' => ['width_cm' => 100, 'height_cm' => 100, 'material' => 'vinyl', 'sides' => 'single'],
+        ]], actor: $user);
+        $job = app(PrintJobService::class)->approve($job, 'deposit', 40000, $user);
+
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->get(route('tenant.printing.jobs.show', $job))
+            ->assertOk()
+            ->assertSee('Pay Deposit / Balance')
+            ->assertSee('Record Payment')
+            ->assertSee('M-Pesa (STK Push)');
     }
 
     public function test_print_job_unknown_stk_outcome_returns_202_and_keeps_payment_pending(): void

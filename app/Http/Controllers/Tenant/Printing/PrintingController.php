@@ -428,8 +428,8 @@ class PrintingController extends Controller
             if ($data['method'] === 'split' && (int) $job->fresh()->balance_due > 0) {
                 $remainingKes = number_format($job->fresh()->balance_due / 100, 2);
 
-                return redirect()->route('tenant.printing.jobs.show', $job)
-                    ->with('success', "Cash portion recorded. KES {$remainingKes} remains; choose M-Pesa and send an STK prompt to complete the split payment.");
+                return redirect()->route('tenant.printing.jobs.payments.receipt', [$job, $payment])
+                    ->with('success', "Cash portion recorded. This receipt is for the amount received; KES {$remainingKes} remains on the job.");
             }
 
             return redirect()->route('tenant.printing.jobs.payments.receipt', [$job, $payment])->with('success', '✓ Payment recorded. Print or give this receipt to the customer.');
