@@ -64,10 +64,10 @@
                 </div>
             </div>
             <p class="muted" style="font-size: 0.825rem; margin-bottom: 16px;">
-                Includes receipt numbers, branch, cashier, gross sales, 16% VAT, discount amounts, tender methods, and completion statuses.
+                Includes receipt numbers, branch, cashier, gross sales, recorded tax, discount amounts, tender methods, and completion statuses.
             </p>
         </div>
-        <button type="button" class="btn btn-primary" onclick="triggerExport('sales')">
+        <button type="button" class="btn btn-primary" onclick="triggerExport('sales', this)">
             <i class="bi bi-file-earmark-spreadsheet"></i> Export Sales CSV
         </button>
     </div>
@@ -89,7 +89,7 @@
                 Contains shift numbers, cashier names, opening cash, cash sales totals, expected cash, actual drawer counts, and closing variances.
             </p>
         </div>
-        <button type="button" class="btn btn-primary" onclick="triggerExport('shifts')">
+        <button type="button" class="btn btn-primary" onclick="triggerExport('shifts', this)">
             <i class="bi bi-file-earmark-spreadsheet"></i> Export Shifts CSV
         </button>
     </div>
@@ -112,7 +112,7 @@
                 Contains product SKUs, current stock balances per shop, reorder thresholds, unit prices, total stock valuation, and stock status.
             </p>
         </div>
-        <button type="button" class="btn btn-primary" onclick="triggerExport('inventory')">
+        <button type="button" class="btn btn-primary" onclick="triggerExport('inventory', this)">
             <i class="bi bi-file-earmark-spreadsheet"></i> Export Inventory CSV
         </button>
     </div>
@@ -135,7 +135,7 @@
                 Exports entire product catalog including barcodes, categories, cost prices, selling prices, base units, and activation status.
             </p>
         </div>
-        <button type="button" class="btn btn-primary" onclick="triggerExport('products')">
+        <button type="button" class="btn btn-primary" onclick="triggerExport('products', this)">
             <i class="bi bi-file-earmark-spreadsheet"></i> Export Products CSV
         </button>
     </div>
@@ -162,7 +162,7 @@
                 Waybill tracking numbers, origin/destination branches, sender & recipient contacts, package weights, service levels, fees, and statuses.
             </p>
         </div>
-        <button type="button" class="btn btn-primary" onclick="triggerExport('parcels')">
+        <button type="button" class="btn btn-primary" onclick="triggerExport('parcels', this)">
             <i class="bi bi-file-earmark-spreadsheet"></i> Export Parcels CSV
         </button>
     </div>
@@ -185,7 +185,7 @@
                 Member profiles, phone numbers, subscribed plans, subscription validity dates, credit balances, and subscription statuses.
             </p>
         </div>
-        <button type="button" class="btn btn-primary" onclick="triggerExport('gym')">
+        <button type="button" class="btn btn-primary" onclick="triggerExport('gym', this)">
             <i class="bi bi-file-earmark-spreadsheet"></i> Export Gym CSV
         </button>
     </div>
@@ -208,7 +208,7 @@
                 Vehicle registration plates, customer contacts, pickup/return dates, agreed rates, security deposits, billing totals, and statuses.
             </p>
         </div>
-        <button type="button" class="btn btn-primary" onclick="triggerExport('fleet')">
+        <button type="button" class="btn btn-primary" onclick="triggerExport('fleet', this)">
             <i class="bi bi-file-earmark-spreadsheet"></i> Export Fleet CSV
         </button>
     </div>
@@ -231,7 +231,7 @@
                 Job numbers, customer vehicle plates, mileage in, labour totals, parts consumption, grand totals, and job completion stages.
             </p>
         </div>
-        <button type="button" class="btn btn-primary" onclick="triggerExport('garage')">
+        <button type="button" class="btn btn-primary" onclick="triggerExport('garage', this)">
             <i class="bi bi-file-earmark-spreadsheet"></i> Export Garage CSV
         </button>
     </div>
@@ -239,6 +239,7 @@
 </div>
 
 {{-- Hidden Form for Submitting Export --}}
+<div id="export-action-status" class="alert alert-danger" role="alert" hidden></div>
 <form id="exportForm" method="POST" action="{{ route('tenant.analytics.export') }}" style="display: none;">
     @csrf
     <input type="hidden" name="export_type" id="hidden_export_type">
@@ -248,12 +249,41 @@
 </form>
 
 <script>
-function triggerExport(type) {
+async function triggerExport(type, button) {
+    if (button?.disabled) return;
     document.getElementById('hidden_export_type').value = type;
     document.getElementById('hidden_from_date').value = document.getElementById('filter_from_date').value;
     document.getElementById('hidden_to_date').value = document.getElementById('filter_to_date').value;
     document.getElementById('hidden_shop_id').value = document.getElementById('filter_shop_id').value;
-    document.getElementById('exportForm').submit();
+    const form = document.getElementById('exportForm');
+    const notice = document.getElementById('export-action-status');
+    if (notice) { notice.hidden = true; notice.textContent = ''; }
+    window.ActionButtonStates?.start(button, 'Preparing ' + type + ' export…');
+    try {
+        const response = await fetch(form.action, {
+            method: form.method,
+            headers: { 'Accept': 'text/csv, application/octet-stream, application/json' },
+            body: new FormData(form),
+        });
+        if (!response.ok || (response.headers.get('content-type') || '').includes('text/html')) {
+            throw new Error('The export could not be prepared. Check your access and filters, then try again.');
+        }
+        const blob = await response.blob();
+        const filename = response.headers.get('content-disposition')?.match(/filename\*?=(?:UTF-8''|")?([^;"]+)/i)?.[1] || `${type}-export.csv`;
+        const downloadUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = downloadUrl;
+        link.download = decodeURIComponent(filename.replace(/^"|"$/g, ''));
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+        window.ActionButtonStates?.success(button, 'Export Ready ✓', false);
+    } catch (error) {
+        window.ActionButtonStates?.failure(button, 'Try Again');
+        const notice = document.getElementById('export-action-status');
+        if (notice) { notice.hidden = false; notice.textContent = error.message || 'Export failed. Try again.'; }
+    }
 }
 </script>
 @endsection

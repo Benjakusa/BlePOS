@@ -102,7 +102,7 @@
                             <div id="test-result-{{ $cred->id }}" style="display: none; font-size: 12px; padding: 8px 10px; border-radius: 8px;"></div>
 
                             <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: auto;">
-                                <button type="button" class="btn btn-secondary" onclick="testMpesaConnection({{ $cred->id }}, '{{ route('tenant.mpesa.test', $cred) }}')" style="font-size: 12px; padding: 6px 10px;">
+                                <button type="button" id="test-mpesa-{{ $cred->id }}" class="btn btn-secondary" onclick="testMpesaConnection({{ $cred->id }}, '{{ route('tenant.mpesa.test', $cred) }}')" style="font-size: 12px; padding: 6px 10px;">
                                     <i class="bi bi-lightning-charge"></i> Test OAuth
                                 </button>
                                 <a href="{{ route('tenant.mpesa.edit', $cred) }}" class="btn btn-secondary" style="font-size: 12px; padding: 6px 10px; text-decoration: none;">
@@ -126,7 +126,9 @@
 
 <script>
 async function testMpesaConnection(id, url) {
+    const button = document.getElementById('test-mpesa-' + id);
     const box = document.getElementById('test-result-' + id);
+    window.ActionButtonStates?.start(button, 'Testing connection…');
     box.style.display = 'block';
     box.style.background = '#f4f4f5';
     box.style.color = '#334155';
@@ -145,11 +147,14 @@ async function testMpesaConnection(id, url) {
         box.style.boxShadow = 'var(--shadow-sm)';
         box.style.color = data.success ? '#166534' : '#991b1b';
         box.textContent = data.message || (data.success ? 'OAuth connected.' : 'Connection failed.');
+        if (data.success) window.ActionButtonStates?.success(button, 'Connection Verified', false);
+        else window.ActionButtonStates?.failure(button, 'Try Again');
     } catch (e) {
         box.style.background = 'transparent';
         box.style.boxShadow = '0 4px 14px rgba(220, 38, 38, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06)';
         box.style.color = '#991b1b';
         box.textContent = 'Network error testing connection.';
+        window.ActionButtonStates?.failure(button, 'Try Again');
     }
 }
 </script>

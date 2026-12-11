@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tenant;
 
 use App\Http\Controllers\Controller;
 use App\Models\CashierShift;
+use App\Models\Expense;
 use App\Models\InventoryStock;
 use App\Models\PlatformInvoice;
 use App\Models\Register;
@@ -313,6 +314,37 @@ class TenantDashboardController extends Controller
                 ->where('amount_due', '>', 0)
                 ->get();
 
+            $weeklyStart = Carbon::today()->subDays(6);
+            $weeklySales = Sale::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('status', 'completed')
+                ->when($shopId, fn ($q) => $q->where('shop_id', $shopId))
+                ->whereDate('created_at', '>=', $weeklyStart)
+                ->whereDate('created_at', '<=', Carbon::today())
+                ->selectRaw('DATE(created_at) as metric_date, SUM(grand_total) as total')
+                ->groupBy('metric_date')
+                ->pluck('total', 'metric_date');
+            $weeklyExpenses = Expense::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('status', 'approved')
+                ->when($shopId, fn ($q) => $q->where('shop_id', $shopId))
+                ->whereDate('expense_date', '>=', $weeklyStart)
+                ->whereDate('expense_date', '<=', Carbon::today())
+                ->selectRaw('expense_date as metric_date, SUM(amount) as total')
+                ->groupBy('metric_date')
+                ->pluck('total', 'metric_date');
+            $weeklyTrend = collect(range(0, 6))->map(function (int $offset) use ($weeklyStart, $weeklySales, $weeklyExpenses) {
+                $date = $weeklyStart->copy()->addDays($offset);
+                $key = $date->toDateString();
+
+                return [
+                    'date' => $key,
+                    'label' => $date->format('D'),
+                    'sales' => (float) ($weeklySales[$key] ?? 0),
+                    'expenses' => (float) ($weeklyExpenses[$key] ?? 0),
+                ];
+            });
+
             $data['ownerData'] = [
                 'salesCount' => $salesCount,
                 'grossSales' => $grossSales,
@@ -328,6 +360,7 @@ class TenantDashboardController extends Controller
                 'lowStockCount' => $lowStockCount,
                 'outOfStockCount' => $outOfStockCount,
                 'subscription' => $activeSubscription,
+                'weeklyTrend' => $weeklyTrend,
                 'openInvoicesCount' => $openInvoices->count(),
                 'openInvoicesDue' => $openInvoices->sum('amount_due'),
             ];

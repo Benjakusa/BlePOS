@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\CashierShift;
 use App\Models\Client;
 use App\Models\InventoryStock;
 use App\Models\MpesaCredential;
@@ -11,6 +12,7 @@ use App\Models\PrintJob;
 use App\Models\PrintJobPayment;
 use App\Models\PrintPricingRule;
 use App\Models\Product;
+use App\Models\Register;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\TenantPermission;
@@ -386,6 +388,91 @@ class PrintWorkOrderTest extends TestCase
             ])
             ->assertStatus(202)
             ->assertJson(['success' => true, 'status' => 'initiated', 'transaction_id' => $tx->id]);
+    }
+
+    public function test_paid_print_job_rejects_a_repeated_payment_attempt(): void
+    {
+        [$tenant, $shop, $user] = $this->createPrintingTenantUser(['print.view', 'print.create', 'print.payment.record']);
+        $client = Client::create(['tenant_id' => $tenant->id, 'name' => 'Paid Client', 'phone' => '0712345678']);
+        $job = app(PrintJobService::class)->create($tenant->id, $shop->id, $client->id, 'Paid banner', [[
+            'item_type' => 'banner',
+            'description' => 'Vinyl banner',
+            'quantity' => 1,
+            'specs' => ['width_cm' => 100, 'height_cm' => 100, 'material' => 'vinyl', 'sides' => 'single'],
+        ]], actor: $user);
+        $job = app(PrintJobService::class)->approve($job, 'full', 0, $user);
+        PrintJobPayment::create([
+            'tenant_id' => $tenant->id,
+            'print_job_id' => $job->id,
+            'kind' => 'full',
+            'method' => 'cash',
+            'amount' => $job->quoted_total,
+            'status' => 'paid',
+            'paid_at' => now(),
+            'recorded_by' => $user->id,
+        ]);
+        app(PrintJobPaymentService::class)->recomputeJobTotals($job);
+
+        try {
+            app(PrintJobPaymentService::class)->recordOfflinePayment(
+                $job->fresh(), 'full', 'cash', (int) $job->quoted_total, $user
+            );
+            $this->fail('A fully paid print job must reject a duplicate payment.');
+        } catch (PrintJobTransitionException $e) {
+            $this->assertSame('payment_exceeds_balance', $e->errorCode);
+        }
+
+        $this->assertSame(1, PrintJobPayment::withoutGlobalScopes()->where('print_job_id', $job->id)->where('status', 'paid')->count());
+    }
+
+    public function test_print_job_split_payment_records_cash_and_leaves_balance_for_mpesa(): void
+    {
+        [$tenant, $shop, $user] = $this->createPrintingTenantUser(['print.view', 'print.create', 'print.payment.record']);
+        $client = Client::create(['tenant_id' => $tenant->id, 'name' => 'Split Client', 'phone' => '0712345678']);
+        $job = app(PrintJobService::class)->create($tenant->id, $shop->id, $client->id, 'Split banner', [[
+            'item_type' => 'banner',
+            'description' => 'Vinyl banner',
+            'quantity' => 1,
+            'specs' => ['width_cm' => 100, 'height_cm' => 100, 'material' => 'vinyl', 'sides' => 'single'],
+        ]], actor: $user);
+        $job = app(PrintJobService::class)->approve($job, 'deposit', 40000, $user);
+        $register = Register::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'name' => 'Print Register',
+            'code' => 'PRINT-'.uniqid(),
+            'is_active' => true,
+        ]);
+        CashierShift::create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'register_id' => $register->id,
+            'user_id' => $user->id,
+            'shift_number' => 'SH-PRINT-'.uniqid(),
+            'status' => 'open',
+            'opening_float' => '0.00',
+            'cash_sales' => '0.00',
+            'mpesa_sales' => '0.00',
+            'card_sales' => '0.00',
+            'opened_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->post(route('tenant.printing.jobs.payments.store', $job), [
+                'kind' => 'deposit',
+                'method' => 'split',
+                'amount_kes' => 100,
+            ])
+            ->assertRedirect(route('tenant.printing.jobs.show', $job))
+            ->assertSessionHas('success');
+
+        $job->refresh();
+        $cashPayment = PrintJobPayment::withoutGlobalScopes()->where('print_job_id', $job->id)->firstOrFail();
+        $this->assertSame('cash', $cashPayment->method);
+        $this->assertSame(10000, $cashPayment->amount);
+        $this->assertSame(10000, $job->deposit_paid);
+        $this->assertSame($job->quoted_total - 10000, $job->balance_due);
     }
 
     public function test_print_job_unknown_stk_outcome_returns_202_and_keeps_payment_pending(): void

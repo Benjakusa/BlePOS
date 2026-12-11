@@ -36,11 +36,26 @@
     const form = document.getElementById('sango-contact-form');
     const status = document.getElementById('sango-contact-status');
     if (!form || !status) return;
+    const button = form.querySelector('button[type="submit"]');
+    const originalLabel = button?.textContent.trim() || 'Send Message';
+    let sending = false;
+    let sent = false;
+
+    form.addEventListener('input', () => {
+        if (!sent) return;
+        sent = false;
+        if (button) {
+            button.disabled = false;
+            button.textContent = originalLabel;
+        }
+    });
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        const button = form.querySelector('button[type="submit"]');
+        if (sending || sent) return;
+        sending = true;
         button.disabled = true;
+        button.textContent = 'Sending your message…';
         status.textContent = 'Sending your message…';
 
         try {
@@ -52,14 +67,20 @@
             const result = await response.json();
             if (!response.ok) {
                 status.textContent = result.message || Object.values(result.errors || {}).flat()[0] || 'We could not send your message. Please try email or WhatsApp.';
+                button.disabled = false;
+                button.textContent = 'Try Again';
                 return;
             }
             status.textContent = result.message;
+            button.textContent = '✓ Sent Successfully';
+            sent = true;
             form.reset();
         } catch (error) {
             status.textContent = 'We could not send your message. Please try email or WhatsApp.';
-        } finally {
             button.disabled = false;
+            button.textContent = 'Try Again';
+        } finally {
+            sending = false;
         }
     });
 })();

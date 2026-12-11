@@ -63,7 +63,7 @@
     </div>
 
     <div class="card" style="padding: 18px; border-left: 4px solid var(--industry-highlight);">
-        <div class="muted" style="font-size: 0.825rem; font-weight: 600; text-transform: uppercase;">16% VAT Collected</div>
+        <div class="muted" style="font-size: 0.825rem; font-weight: 600; text-transform: uppercase;">Tax Collected</div>
         <div style="font-size: 1.75rem; font-weight: 700; margin: 8px 0 4px; color: var(--text);">
             KES {{ number_format($metrics['total_tax'], 2) }}
         </div>

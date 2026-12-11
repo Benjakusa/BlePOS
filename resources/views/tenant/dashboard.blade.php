@@ -695,7 +695,7 @@
             <div class="chart-header">
                 <div>
                     <h3 class="section-title">Weekly Revenue &amp; Expenses</h3>
-                    <div class="caption">Performance over the last 7 operating days</div>
+                    <div class="caption">Sales and approved expenses for the last 7 calendar days</div>
                 </div>
                 <div class="chart-legend">
                     <div class="legend-item">
@@ -712,17 +712,15 @@
             {{-- Grouped Bar Chart --}}
             <div class="bar-chart-container">
                 @php
-                    $days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-                    $salesHeights = [45, 60, 52, 78, 90, 110, 85];
-                    $expenseHeights = [20, 25, 30, 22, 35, 40, 28];
+                    $weeklyMaximum = max(1, (float) $o['weeklyTrend']->max(fn ($day) => max($day['sales'], $day['expenses'])));
                 @endphp
-                @foreach($days as $idx => $day)
+                @foreach($o['weeklyTrend'] as $day)
                     <div class="bar-group">
                         <div class="bars-wrapper">
-                            <div class="bar sales" style="height: {{ $salesHeights[$idx] }}px;" title="Sales: KES {{ $salesHeights[$idx] * 500 }}"></div>
-                            <div class="bar expenses" style="height: {{ $expenseHeights[$idx] }}px;" title="Expenses: KES {{ $expenseHeights[$idx] * 400 }}"></div>
+                            <div class="bar sales" style="height: {{ $day['sales'] > 0 ? max(2, round($day['sales'] / $weeklyMaximum * 120)) : 0 }}px;" title="Sales: KES {{ number_format($day['sales'], 2) }}"></div>
+                            <div class="bar expenses" style="height: {{ $day['expenses'] > 0 ? max(2, round($day['expenses'] / $weeklyMaximum * 120)) : 0 }}px;" title="Expenses: KES {{ number_format($day['expenses'], 2) }}"></div>
                         </div>
-                        <span class="bar-day">{{ $day }}</span>
+                        <span class="bar-day">{{ $day['label'] }}</span>
                     </div>
                 @endforeach
             </div>

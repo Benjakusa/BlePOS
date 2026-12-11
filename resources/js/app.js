@@ -5,6 +5,8 @@
    textarea auto-grow/counter, and file dropzones.
    ============================================================ */
 
+import './action-states.js';
+
 (function () {
     'use strict';
 

@@ -48,7 +48,7 @@ class PlatformAnalyticsService
 
         $retentionRate = $totalTenants > 0
             ? round(($activeTenants / $totalTenants) * 100, 1)
-            : 100.0;
+            : null;
 
         $totalShops = Shop::count();
         $totalRegisters = Register::count();
@@ -106,7 +106,7 @@ class PlatformAnalyticsService
 
         $collectionRate = bccomp($totalInvoiced, '0.00', 2) > 0
             ? round(((float) $totalCollected / (float) $totalInvoiced) * 100, 1)
-            : 100.0;
+            : null;
 
         return [
             'mrr' => $mrr,
@@ -153,7 +153,9 @@ class PlatformAnalyticsService
         $totalActiveTenants = Tenant::where('status', 'active')->count();
 
         $modules = Module::query()
-            ->withCount(['entitlements' => fn ($q) => $q->where('status', 'enabled')])
+            ->withCount(['entitlements' => fn ($q) => $q
+                ->where('status', 'enabled')
+                ->whereHas('tenant', fn ($tenantQuery) => $tenantQuery->where('status', 'active'))])
             ->orderByDesc('entitlements_count')
             ->get();
 
@@ -180,28 +182,13 @@ class PlatformAnalyticsService
      */
     public function getIndustryDistribution(): array
     {
-        $tenants = Tenant::select('industry')->get();
-        $distribution = [
-            'retail' => 0,
-            'pharmacy' => 0,
-            'restaurant' => 0,
-            'hotel' => 0,
-            'wholesale' => 0,
-            'salon' => 0,
-            'fuel-station' => 0,
-            'other' => 0,
-        ];
-
-        foreach ($tenants as $t) {
-            $ind = strtolower((string) $t->industry);
-            if (array_key_exists($ind, $distribution)) {
-                $distribution[$ind]++;
-            } else {
-                $distribution['other']++;
-            }
-        }
-
-        return $distribution;
+        return Tenant::query()
+            ->selectRaw("COALESCE(NULLIF(LOWER(TRIM(industry)), ''), 'unknown') as industry, COUNT(*) as tenant_count")
+            ->groupBy('industry')
+            ->orderBy('industry')
+            ->pluck('tenant_count', 'industry')
+            ->map(fn ($count) => (int) $count)
+            ->all();
     }
 
     /**
@@ -222,7 +209,7 @@ class PlatformAnalyticsService
 
         $slaRate = $resolvedCases > 0
             ? round(($slaMetCases / $resolvedCases) * 100, 1)
-            : 100.0;
+            : null;
 
         $criticalIncidents30d = PlatformSecurityIncident::query()
             ->where('created_at', '>=', Carbon::now()->subDays(30))
@@ -231,7 +218,19 @@ class PlatformAnalyticsService
 
         $blockedIpCount = PlatformIpRule::where('rule_type', 'denylist')->where('is_active', true)->count();
 
-        $etimsBlocked = PlatformEtimsCertification::whereIn('status', ['blocked', 'failed', 'pending'])->exists();
+        $certifications = PlatformEtimsCertification::query()->orderBy('id')->get();
+        $kraApproval = $certifications->firstWhere('certification_stage', 'kra_signoff');
+        $hasKraApprovalEvidence = $kraApproval
+            && $kraApproval->status === 'passed'
+            && filled($kraApproval->kra_reference)
+            && filled($kraApproval->details)
+            && $kraApproval->verified_at !== null
+            && $kraApproval->verified_by_user_id !== null;
+        $allCertificationsPassed = $certifications->isNotEmpty()
+            && $certifications->every(fn ($certification) => $certification->status === 'passed');
+        $etimsStatus = $certifications->isEmpty()
+            ? 'NOT CONFIGURED'
+            : ($allCertificationsPassed && $hasKraApprovalEvidence ? 'CERTIFIED' : 'BLOCKED-ON-CERTIFICATION');
 
         return [
             'support' => [
@@ -245,7 +244,7 @@ class PlatformAnalyticsService
                 'blocked_ips' => $blockedIpCount,
             ],
             'compliance' => [
-                'etims_status' => $etimsBlocked ? 'BLOCKED-ON-CERTIFICATION' : 'CERTIFIED',
+                'etims_status' => $etimsStatus,
             ],
         ];
     }
@@ -263,7 +262,7 @@ class PlatformAnalyticsService
                 $rows[] = ['Metric', 'Value'];
                 $rows[] = ['Monthly Recurring Revenue (KES)', $revenue['mrr']];
                 $rows[] = ['Total Invoiced (KES)', $revenue['total_invoiced']];
-                $rows[] = ['Total VAT Invoiced 16% (KES)', $revenue['total_vat']];
+                $rows[] = ['Total Invoice Tax (KES)', $revenue['total_vat']];
                 $rows[] = ['Total Collected (KES)', $revenue['total_collected']];
                 $rows[] = ['Total Due (KES)', $revenue['total_due']];
                 $rows[] = ['Collection Efficiency Rate (%)', (string) $revenue['collection_rate']];
@@ -328,7 +327,7 @@ class PlatformAnalyticsService
 
             case 'billing-invoices':
                 $invoices = PlatformInvoice::with('tenant')->orderByDesc('created_at')->get();
-                $rows[] = ['Invoice Number', 'Tenant Name', 'Tenant Code', 'Subtotal (KES)', '16% VAT (KES)', 'Total Amount (KES)', 'Amount Paid (KES)', 'Status', 'Due Date', 'Paid At', 'Created At'];
+                $rows[] = ['Invoice Number', 'Tenant Name', 'Tenant Code', 'Subtotal (KES)', 'Tax (KES)', 'Total Amount (KES)', 'Amount Paid (KES)', 'Status', 'Due Date', 'Paid At', 'Created At'];
                 foreach ($invoices as $inv) {
                     $rows[] = [
                         $this->sanitizeCsvValue($inv->invoice_number),

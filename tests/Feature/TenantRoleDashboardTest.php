@@ -132,6 +132,7 @@ class TenantRoleDashboardTest extends TestCase
         $response->assertSee('Nairobi CBD Branch');
         $response->assertSee('Westlands Branch');
         $response->assertSee('Business Entity &amp; Subscription Plan', false);
+        $response->assertSee('Sales: KES 2,320.00');
     }
 
     public function test_shop_manager_sees_shop_scoped_dashboard(): void

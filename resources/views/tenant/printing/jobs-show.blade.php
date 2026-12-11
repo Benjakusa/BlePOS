@@ -62,7 +62,7 @@
                 <x-input type="number" name="deposit_required_kes" label="Deposit amount (KES)" step="0.01" min="0.01" value="{{ round(($job->quoted_total * 0.5) / 100, 2) }}" required />
             </div>
             <div style="font-size: 13px; color: var(--clr-muted);">Full amount: <strong>KES {{ number_format($job->quoted_total / 100, 2) }}</strong></div>
-            <button type="submit" class="btn btn-primary">Approve Quote</button>
+            <button type="submit" class="btn btn-primary" data-success-label="Quote Approved">Approve Quote</button>
         </form>
     @endif
     @if(in_array($job->status, ['approved', 'rework']) && auth()->user()?->hasPermission('print.production'))
@@ -72,14 +72,14 @@
             @foreach(['printing' => 'Printing', 'folding' => 'Folding', 'binding' => 'Binding', 'assembly' => 'Assembly', 'completion' => 'Completion'] as $stage => $label)
                 <label style="display:flex; gap:6px; align-items:center;"><input type="checkbox" name="stages[]" value="{{ $stage }}" {{ $stage === 'printing' || $stage === 'completion' ? 'checked' : '' }}> {{ $label }}</label>
             @endforeach
-            <button type="submit" class="btn btn-primary">Start Production</button>
+            <button type="submit" class="btn btn-primary" data-success-label="Production Started">Start Production</button>
         </form>
     @endif
     @if(in_array($job->status, ['in_production', 'finishing']) && $job->current_production_stage && auth()->user()?->hasPermission('print.production'))
         <div style="flex-basis:100%; padding:10px 0;">Current stage: <strong>{{ ucwords(str_replace('_', ' ', $job->current_production_stage)) }}</strong> &middot; Handler: {{ $job->statusHistory->last()?->changer?->name ?? '—' }}</div>
         <form method="POST" action="{{ route('tenant.printing.jobs.stage.advance', $job) }}">
             @csrf
-            <button type="submit" class="btn btn-primary">Complete {{ ucwords(str_replace('_', ' ', $job->current_production_stage)) }} / Next Stage</button>
+            <button type="submit" class="btn btn-primary" data-success-label="Production Stage Completed">Complete {{ ucwords(str_replace('_', ' ', $job->current_production_stage)) }} / Next Stage</button>
         </form>
     @endif
     @if($job->status === 'finishing' && ! $job->current_production_stage && auth()->user()?->hasPermission('print.production'))
@@ -89,14 +89,14 @@
             <div style="width: 200px;">
                 <x-input type="text" name="qc_note" label="QC Pass Note" value="QC passed" />
             </div>
-            <button type="submit" class="btn btn-primary">Mark Ready for Pickup</button>
+            <button type="submit" class="btn btn-primary" data-success-label="Ready for Pickup">Mark Ready for Pickup</button>
         </form>
     @endif
     @if($job->status === 'ready_for_pickup')
         @if($job->balance_due === 0 && auth()->user()?->hasPermission('print.complete'))
             <form method="POST" action="{{ route('tenant.printing.jobs.collect', $job) }}">
                 @csrf
-                <button type="submit" class="btn btn-primary">Release / Mark Collected</button>
+                <button type="submit" class="btn btn-primary" data-success-label="Job Collected">Release / Mark Collected</button>
             </form>
         @else
             <span class="badge badge-danger" style="padding: 8px 12px;">Pay full balance (KES {{ number_format($job->balance_due / 100, 2) }}) before releasing</span>
@@ -105,13 +105,13 @@
     @if($job->status === 'collected' && auth()->user()?->hasPermission('print.complete'))
         <form method="POST" action="{{ route('tenant.printing.jobs.complete', $job) }}">
             @csrf
-            <button type="submit" class="btn btn-primary">Complete Job</button>
+            <button type="submit" class="btn btn-primary" data-success-label="Job Completed">Complete Job</button>
         </form>
     @endif
     @if($job->status === 'on_hold' && auth()->user()?->hasPermission('print.production'))
         <form method="POST" action="{{ route('tenant.printing.jobs.resume', $job) }}">
             @csrf
-            <button type="submit" class="btn btn-primary">Resume Job</button>
+            <button type="submit" class="btn btn-primary" data-success-label="Job Resumed">Resume Job</button>
         </form>
     @endif
 </div>
@@ -120,7 +120,7 @@
 @if($job->balance_due > 0 && ! in_array($job->status, ['cancelled', 'completed']) && (auth()->user()?->hasPermission('print.payment.record') || auth()->user()?->hasPermission('print.approve')))
 <div class="card" style="margin-bottom: 16px;">
     <h3 style="margin-top: 0; font-size: 16px;">Pay Deposit / Balance</h3>
-    <p style="font-size:13px;color:var(--clr-muted);">To split cash and M-Pesa, record the cash portion first, then record another payment for the remaining balance using M-Pesa. Each part is reconciled separately.</p>
+    <p style="font-size:13px;color:var(--clr-muted);">For a split payment, record the cash portion first. The job balance will update; then choose M-Pesa and send an STK prompt for the remaining amount. Each part is recorded and reconciled separately.</p>
     <form id="pj-pay-form" method="POST" action="{{ route('tenant.printing.jobs.payments.store', $job) }}" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
         @csrf
         <div style="flex: 1 1 150px;">
@@ -138,17 +138,19 @@
             <x-input type="select" id="pj-pay-method" name="method" label="Method" onchange="togglePjMpesa()" required>
                 <option value="cash">Cash</option>
                 <option value="mpesa">M-Pesa (STK Push)</option>
+                <option value="split">Split: Cash + M-Pesa</option>
                 <option value="card">Card</option>
                 <option value="bank">Bank</option>
             </x-input>
         </div>
         <div style="flex: 1 1 130px;">
             <x-input type="number" id="pj-pay-amount" name="amount_kes" label="Amount (KES)" step="0.01" value="{{ round(($job->deposit_paid < $job->deposit_required ? ($job->deposit_required - $job->deposit_paid) : $job->balance_due) / 100, 2) }}" required />
+            <div id="pj-pay-amount-hint" style="font-size:12px;color:var(--clr-muted);margin-top:4px;"></div>
         </div>
         <div id="pj-ref-wrap" style="flex: 1 1 150px;">
             <x-input type="text" name="receipt_number" label="Receipt / Ref" />
         </div>
-        <button type="submit" id="pj-offline-submit" class="btn btn-primary">Record Payment</button>
+        <button type="submit" id="pj-offline-submit" class="btn btn-primary" data-success-label="Payment Recorded">Record Payment</button>
     </form>
 
     {{-- M-Pesa STK Push Panel (only records when STK Push succeeds) --}}
@@ -234,6 +236,7 @@ const pjStatusTpl = @json(route('tenant.printing.mpesa.status', ['transaction' =
 const pjCsrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || @json(csrf_token());
 const pjDepositDueKes = {{ round(max(0, $job->deposit_required - $job->deposit_paid) / 100, 2) }};
 const pjBalanceDueKes = {{ round(max(0, $job->balance_due) / 100, 2) }};
+const pjLatestMpesaPayment = @json($job->jobPayments->where('method', 'mpesa')->sortByDesc('id')->first()?->only(['status', 'kind', 'mpesa_transaction_id']));
 function toggleApprovalDeposit() {
     const full = document.getElementById('pj-approval-plan')?.value === 'full';
     const wrap = document.getElementById('pj-deposit-wrap');
@@ -245,7 +248,9 @@ let pjPollTimer = null;
 let pjActiveTxId = null;
 function pjIdempotencyStorageKey() {
     const kind = document.getElementById('pj-pay-kind')?.value || 'deposit';
-    return `blepos:print-job-stk:{{ $job->id }}:${kind}`;
+    const amount = Math.round((parseFloat(document.getElementById('pj-pay-amount')?.value || '0') || 0) * 100);
+    const phone = (document.getElementById('pj-mpesa-phone')?.value || '').replace(/\D/g, '');
+    return `blepos:print-job-stk:{{ $job->id }}:${kind}:${amount}:${phone}`;
 }
 
 function pjIdempotencyKey() {
@@ -256,6 +261,14 @@ function pjIdempotencyKey() {
         sessionStorage.setItem(storageKey, key);
     }
     return key;
+}
+
+function clearPjIdempotencyKeys(kind) {
+    const prefix = `blepos:print-job-stk:{{ $job->id }}:${kind}:`;
+    for (let index = sessionStorage.length - 1; index >= 0; index--) {
+        const key = sessionStorage.key(index);
+        if (key?.startsWith(prefix) || key === `blepos:print-job-stk:{{ $job->id }}:${kind}`) sessionStorage.removeItem(key);
+    }
 }
 
 function syncPayAmount() {
@@ -271,9 +284,16 @@ function togglePjMpesa() {
     const offlineBtn = document.getElementById('pj-offline-submit');
     const refWrap = document.getElementById('pj-ref-wrap');
     const isMpesa = method === 'mpesa';
+    const isSplit = method === 'split';
     if (mpesaBox) mpesaBox.style.display = isMpesa ? 'flex' : 'none';
     if (offlineBtn) offlineBtn.style.display = isMpesa ? 'none' : 'inline-flex';
+    if (offlineBtn) {
+        offlineBtn.textContent = isSplit ? 'Record Cash Portion' : 'Record Payment';
+        offlineBtn.dataset.successLabel = isSplit ? 'Cash Portion Recorded' : 'Payment Recorded';
+    }
     if (refWrap) refWrap.style.display = isMpesa ? 'none' : 'block';
+    const amountHint = document.getElementById('pj-pay-amount-hint');
+    if (amountHint) amountHint.textContent = isSplit ? 'Enter the cash portion to record now. Then select M-Pesa for the remaining job balance.' : '';
 }
 
 function showPrintPaymentReceipt(data, statusEl) {
@@ -307,7 +327,7 @@ async function sendJobStkPush() {
         return;
     }
 
-    btn.disabled = true;
+    window.ActionButtonStates?.start(btn, 'Sending STK Push…');
     statusEl.textContent = 'Sending STK Push...';
     statusEl.style.color = 'var(--clr-muted)';
 
@@ -319,11 +339,10 @@ async function sendJobStkPush() {
         });
         const data = await res.json();
         if (!data.transaction_id || !['initiated', 'unknown', 'confirmed'].includes(data.status)) {
-            if (data.status === 'failed' || (res.status === 422 && !data.transaction_id)) sessionStorage.removeItem(pjIdempotencyStorageKey());
+            if (data.status === 'failed' || (res.status === 422 && !data.transaction_id)) clearPjIdempotencyKeys(kind);
             statusEl.textContent = data.customer_message || 'STK Push failed.';
             statusEl.style.color = 'var(--clr-red)';
-            btn.textContent = 'Resend STK Prompt';
-            btn.disabled = false;
+            window.ActionButtonStates?.failure(btn, 'Retry STK Push');
             return;
         }
         pjActiveTxId = data.transaction_id;
@@ -333,7 +352,7 @@ async function sendJobStkPush() {
     } catch (e) {
         statusEl.textContent = 'Network error sending STK Push.';
         statusEl.style.color = 'var(--clr-red)';
-        btn.disabled = false;
+        window.ActionButtonStates?.failure(btn, 'Retry STK Push');
     }
 }
 
@@ -346,7 +365,7 @@ async function fetchJobStkStatus() {
         statusEl.style.color = 'var(--clr-warning)';
         return;
     }
-    if (fetchBtn) fetchBtn.disabled = true;
+    window.ActionButtonStates?.start(fetchBtn, 'Checking Status…');
     statusEl.textContent = 'Checking M-Pesa status with Safaricom...';
     statusEl.style.color = 'var(--clr-muted)';
     try {
@@ -354,28 +373,28 @@ async function fetchJobStkStatus() {
         const data = await res.json();
         if (data.transaction_status === 'confirmed') {
             if (pjPollTimer) clearInterval(pjPollTimer);
-            sessionStorage.removeItem(pjIdempotencyStorageKey());
+            clearPjIdempotencyKeys(document.getElementById('pj-pay-kind')?.value || 'deposit');
             showPrintPaymentReceipt(data, statusEl);
-            btn.disabled = true;
-            btn.textContent = 'Payment confirmed';
+            window.ActionButtonStates?.success(btn, 'Payment confirmed ✓');
+            window.ActionButtonStates?.success(fetchBtn, 'Payment Confirmed');
             return;
         }
         if (data.transaction_status === 'failed') {
             if (pjPollTimer) clearInterval(pjPollTimer);
-            sessionStorage.removeItem(pjIdempotencyStorageKey());
+            clearPjIdempotencyKeys(document.getElementById('pj-pay-kind')?.value || 'deposit');
             statusEl.textContent = data.message || ('M-Pesa payment failed' + (data.result_description ? ': ' + data.result_description : '') + '. Click Resend STK Prompt.');
             statusEl.style.color = 'var(--clr-red)';
-            btn.textContent = 'Resend STK Prompt';
-            btn.disabled = false;
+            window.ActionButtonStates?.failure(btn, 'Retry STK Push');
+            window.ActionButtonStates?.success(fetchBtn, 'Status Checked', false);
             return;
         }
         statusEl.textContent = data.message || 'Still awaiting M-Pesa confirmation.';
         statusEl.style.color = 'var(--clr-warning)';
+        window.ActionButtonStates?.reset(fetchBtn);
     } catch (e) {
         statusEl.textContent = 'Could not check M-Pesa status right now.';
         statusEl.style.color = 'var(--clr-red)';
-    } finally {
-        if (fetchBtn) fetchBtn.disabled = false;
+        window.ActionButtonStates?.failure(fetchBtn, 'Try Again');
     }
 }
 
@@ -401,19 +420,17 @@ function pollJobStkStatus(txId) {
             const data = await res.json();
             if (data.transaction_status === 'confirmed') {
                 clearInterval(pjPollTimer);
-                sessionStorage.removeItem(pjIdempotencyStorageKey());
+                clearPjIdempotencyKeys(document.getElementById('pj-pay-kind')?.value || 'deposit');
                 showPrintPaymentReceipt(data, statusEl);
-                btn.disabled = true;
-                btn.textContent = 'Payment confirmed';
+                window.ActionButtonStates?.success(btn, 'Payment confirmed ✓');
             } else if (data.transaction_status === 'failed' || data.transaction_status === 'timed_out') {
                 clearInterval(pjPollTimer);
                 const detail = data.result_description ? ' (' + data.result_description + ')' : '';
                 if (data.transaction_status === 'failed') {
-                    sessionStorage.removeItem(pjIdempotencyStorageKey());
+                    clearPjIdempotencyKeys(document.getElementById('pj-pay-kind')?.value || 'deposit');
                     statusEl.textContent = 'M-Pesa payment failed' + detail + '. Click Resend STK Prompt to try again.';
                     statusEl.style.color = 'var(--clr-red)';
-                    btn.textContent = 'Resend STK Prompt';
-                    btn.disabled = false;
+                    window.ActionButtonStates?.failure(btn, 'Retry STK Push');
                 } else {
                     statusEl.textContent = 'M-Pesa confirmation timed out' + detail + '. Click Fetch Status to query Safaricom.';
                     statusEl.style.color = 'var(--clr-warning)';
@@ -421,6 +438,25 @@ function pollJobStkStatus(txId) {
             }
         } catch (e) {}
     }, 2500);
+}
+
+// Restore an in-flight operation from persisted payment/transaction state after refresh.
+if (pjLatestMpesaPayment?.status === 'pending' && pjLatestMpesaPayment.mpesa_transaction_id) {
+    const kindSelect = document.getElementById('pj-pay-kind');
+    if (kindSelect) kindSelect.value = pjLatestMpesaPayment.kind;
+    const methodSelect = document.getElementById('pj-pay-method');
+    if (methodSelect) methodSelect.value = 'mpesa';
+    togglePjMpesa();
+    const statusEl = document.getElementById('pj-stk-status');
+    const sendBtn = document.getElementById('pj-stk-btn');
+    if (statusEl) {
+        statusEl.textContent = 'An M-Pesa payment is awaiting confirmation. Checking its current status…';
+        statusEl.style.color = 'var(--clr-warning)';
+    }
+    window.ActionButtonStates?.start(sendBtn, 'Waiting for M-Pesa confirmation…');
+    pollJobStkStatus(pjLatestMpesaPayment.mpesa_transaction_id);
+} else if (pjLatestMpesaPayment?.status === 'failed') {
+    clearPjIdempotencyKeys(pjLatestMpesaPayment.kind);
 }
 </script>
 @endsection

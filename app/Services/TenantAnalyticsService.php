@@ -84,8 +84,10 @@ class TenantAnalyticsService
             ->orderByDesc('gross_revenue')
             ->limit(10)
             ->get()
-            ->map(function ($item) {
-                $product = Product::withoutGlobalScopes()->find($item->product_id);
+            ->map(function ($item) use ($tenant) {
+                $product = Product::withoutGlobalScopes()
+                    ->where('tenant_id', $tenant->id)
+                    ->find($item->product_id);
 
                 return [
                     'product_id' => $item->product_id,
@@ -105,7 +107,9 @@ class TenantAnalyticsService
             ->get()
             ->groupBy('user_id')
             ->map(function ($shifts, $userId) {
-                $user = User::withoutGlobalScopes()->find($userId);
+                $user = User::withoutGlobalScopes()
+                    ->where('tenant_id', $shifts->first()?->tenant_id)
+                    ->find($userId);
 
                 return [
                     'user_id' => $userId,
@@ -122,11 +126,17 @@ class TenantAnalyticsService
             ->values();
 
         // Branch comparisons (if multi-shop)
+        $visibleShopIds = $user && ! $user->isTenantOwner() && ! $user->hasPermission('shops.all.manage')
+            ? $user->shops()->where('shops.tenant_id', $tenant->id)->pluck('shops.id')
+            : null;
         $branchStats = Shop::query()
             ->where('tenant_id', $tenant->id)
+            ->when($shopId, fn ($q) => $q->whereKey($shopId))
+            ->when($visibleShopIds !== null, fn ($q) => $q->whereIn('id', $visibleShopIds))
             ->get()
-            ->map(function ($shop) use ($startDate) {
+            ->map(function ($shop) use ($startDate, $tenant) {
                 $sales = Sale::query()
+                    ->where('tenant_id', $tenant->id)
                     ->where('shop_id', $shop->id)
                     ->where('status', 'completed')
                     ->when($startDate, fn ($q) => $q->where('created_at', '>=', $startDate))
@@ -141,7 +151,7 @@ class TenantAnalyticsService
             });
 
         // Industry Highlights
-        $industryStats = $this->getIndustrySpecificMetrics($tenant, $user);
+        $industryStats = $this->getIndustrySpecificMetrics($tenant, $user, $shopId);
 
         return [
             'period' => $period,
@@ -164,7 +174,7 @@ class TenantAnalyticsService
     /**
      * Compute operational metrics tailored to tenant's active industry vertical.
      */
-    public function getIndustrySpecificMetrics(Tenant $tenant, ?User $user = null): array
+    public function getIndustrySpecificMetrics(Tenant $tenant, ?User $user = null, ?int $shopId = null): array
     {
         $metrics = [];
         $modules = $this->getModuleService();
@@ -172,49 +182,49 @@ class TenantAnalyticsService
         // Parcels
         if ($modules->isModuleAccessible($tenant, 'parcel-delivery') && (! $user || $user->hasPermission('parcel.view'))) {
             $metrics['parcels'] = [
-                'total_received' => Parcel::where('tenant_id', $tenant->id)->count(),
-                'in_transit' => Parcel::where('tenant_id', $tenant->id)->where('status', 'in_transit')->count(),
-                'arrived' => Parcel::where('tenant_id', $tenant->id)->where('status', 'arrived')->count(),
-                'delivered' => Parcel::where('tenant_id', $tenant->id)->where('status', 'delivered')->count(),
-                'total_fees' => (float) Parcel::where('tenant_id', $tenant->id)->sum('fee'),
+                'total_received' => Parcel::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('current_shop_id', $shopId))->count(),
+                'in_transit' => Parcel::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('current_shop_id', $shopId))->where('status', 'in_transit')->count(),
+                'arrived' => Parcel::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('current_shop_id', $shopId))->where('status', 'arrived')->count(),
+                'delivered' => Parcel::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('current_shop_id', $shopId))->where('status', 'delivered')->count(),
+                'total_fees' => (float) Parcel::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('current_shop_id', $shopId))->sum('fee'),
             ];
         }
 
         // Gym
         if ($modules->isModuleAccessible($tenant, 'gym') && (! $user || $user->hasPermission('gym.view'))) {
             $metrics['gym'] = [
-                'total_members' => GymMember::where('tenant_id', $tenant->id)->count(),
-                'active_subscriptions' => GymSubscription::where('tenant_id', $tenant->id)->where('status', 'active')->count(),
-                'frozen_subscriptions' => GymSubscription::where('tenant_id', $tenant->id)->where('status', 'frozen')->count(),
-                'today_checkins' => GymCheckin::where('tenant_id', $tenant->id)->whereDate('checked_in_at', today())->count(),
+                'total_members' => GymMember::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('shop_id', $shopId))->count(),
+                'active_subscriptions' => GymSubscription::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('shop_id', $shopId))->where('status', 'active')->count(),
+                'frozen_subscriptions' => GymSubscription::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('shop_id', $shopId))->where('status', 'frozen')->count(),
+                'today_checkins' => GymCheckin::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('shop_id', $shopId))->whereDate('checked_in_at', today())->count(),
             ];
         }
 
         // Fleet
         if ($modules->isModuleAccessible($tenant, 'fleet') && (! $user || $user->hasPermission('fleet.view'))) {
             $metrics['fleet'] = [
-                'total_vehicles' => FleetVehicle::where('tenant_id', $tenant->id)->count(),
-                'available' => FleetVehicle::where('tenant_id', $tenant->id)->where('status', 'available')->count(),
-                'active_rentals' => FleetBooking::where('tenant_id', $tenant->id)->where('status', 'active')->count(),
-                'total_billed' => (float) FleetBooking::where('tenant_id', $tenant->id)->sum('total_billed'),
+                'total_vehicles' => FleetVehicle::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('shop_id', $shopId))->count(),
+                'available' => FleetVehicle::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('shop_id', $shopId))->where('status', 'available')->count(),
+                'active_rentals' => FleetBooking::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('shop_id', $shopId))->where('status', 'active')->count(),
+                'total_billed' => (float) FleetBooking::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('shop_id', $shopId))->sum('total_billed'),
             ];
         }
 
         // Garage
         if ($modules->isModuleAccessible($tenant, 'garage') && (! $user || $user->hasPermission('garage.view'))) {
             $metrics['garage'] = [
-                'total_jobs' => GarageJobCard::where('tenant_id', $tenant->id)->count(),
-                'in_progress' => GarageJobCard::where('tenant_id', $tenant->id)->where('status', 'in_progress')->count(),
-                'completed' => GarageJobCard::where('tenant_id', $tenant->id)->where('status', 'completed')->count(),
+                'total_jobs' => GarageJobCard::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('shop_id', $shopId))->count(),
+                'in_progress' => GarageJobCard::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('shop_id', $shopId))->where('status', 'in_progress')->count(),
+                'completed' => GarageJobCard::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('shop_id', $shopId))->where('status', 'completed')->count(),
             ];
         }
 
         // Agrovet
         if ($modules->isModuleAccessible($tenant, 'agrovet') && (! $user || $user->hasPermission('agrovet.view'))) {
             $metrics['agrovet'] = [
-                'total_customers' => AgrovetCustomer::where('tenant_id', $tenant->id)->count(),
-                'outstanding_credit' => (float) AgrovetCustomer::where('tenant_id', $tenant->id)->sum('credit_balance'),
-                'total_sales' => (float) AgrovetSale::where('tenant_id', $tenant->id)->sum('total_amount'),
+                'total_customers' => AgrovetCustomer::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('shop_id', $shopId))->count(),
+                'outstanding_credit' => (float) AgrovetCustomer::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('shop_id', $shopId))->sum('credit_balance'),
+                'total_sales' => (float) AgrovetSale::where('tenant_id', $tenant->id)->when($shopId, fn ($q) => $q->where('shop_id', $shopId))->sum('total_amount'),
             ];
         }
 
@@ -239,7 +249,7 @@ class TenantAnalyticsService
                     ->with(['shop', 'register', 'user', 'payments'])
                     ->orderByDesc('created_at');
 
-                $rows[] = ['Sale ID', 'Sale Number', 'Date & Time', 'Shop', 'Register', 'Cashier', 'Subtotal (KES)', '16% Tax (KES)', 'Discount (KES)', 'Total Amount (KES)', 'Payment Methods', 'Status'];
+                $rows[] = ['Sale ID', 'Sale Number', 'Date & Time', 'Shop', 'Register', 'Cashier', 'Subtotal (KES)', 'Tax (KES)', 'Discount (KES)', 'Total Amount (KES)', 'Payment Methods', 'Status'];
 
                 foreach ($query->get() as $s) {
                     $paymentMethods = $s->payments->pluck('payment_method')->map(fn ($m) => ucfirst($m))->join(', ');

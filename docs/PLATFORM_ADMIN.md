@@ -54,3 +54,7 @@ Requirements:
 - Secure, hidden password entry with strict complexity validation (minimum 12 characters).
 - Automatically initializes TOTP setup requirements upon first web login.
 - Duplicate creation is rejected if an active superadministrator already exists.
+
+To rotate an existing Super Administrator login after an audited recovery, run `php artisan platform:recover-superadmin` from the server. The command prompts for the current and new email, a recovery reason, and a hidden password. It records a security event and chained audit entry, revokes active sessions, and requires a password change at the next sign-in. MFA remains required.
+
+If the Super Administrator cannot use either their authenticator or recovery codes, a server operator can run `php artisan platform:recover-superadmin-mfa`. This exceptional recovery command prompts for the account email and reason, clears the old TOTP enrollment and recovery codes, revokes active sessions, and records a security event and chained audit entry. The administrator must sign in with their platform password and enroll a new authenticator before entering the console.

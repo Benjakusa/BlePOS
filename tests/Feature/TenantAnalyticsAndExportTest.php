@@ -99,7 +99,7 @@ class TenantAnalyticsAndExportTest extends TestCase
         $response->assertOk();
         $response->assertSee('Business Analytics &amp; Reports', false);
         $response->assertSee('Gross Sales Total');
-        $response->assertSee('16% VAT Collected');
+        $response->assertSee('Tax Collected');
         $response->assertSee('Payment Tender Distribution');
     }
 

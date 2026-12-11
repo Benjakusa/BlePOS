@@ -30,6 +30,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class PrintingController extends Controller
@@ -241,7 +242,7 @@ class PrintingController extends Controller
     public function showJob(PrintJob $job): View
     {
         $this->authorizeTenantJob($job);
-        $job->load(['client', 'items', 'materials.inventoryItem', 'jobPayments', 'statusHistory.changer', 'notifications']);
+        $job->load(['client', 'items', 'materials.inventoryItem', 'jobPayments.mpesaTransaction', 'statusHistory.changer', 'notifications']);
 
         return view('tenant.printing.jobs-show', [
             'job' => $job,
@@ -406,22 +407,30 @@ class PrintingController extends Controller
         $this->authorizeTenantJob($job);
         $data = $r->validate([
             'kind' => ['required', 'in:deposit,final,full'],
-            'method' => ['required', 'in:cash,card,bank'],
+            'method' => ['required', 'in:cash,card,bank,split'],
             'amount_kes' => ['required', 'numeric', 'min:1'],
             'receipt_number' => ['nullable', 'string', 'max:64'],
         ]);
 
         $amountMinor = (int) round(((float) $data['amount_kes']) * 100);
+        $method = $data['method'] === 'split' ? 'cash' : $data['method'];
 
         try {
             $payment = $this->payments->recordOfflinePayment(
                 $job,
                 $data['kind'],
-                $data['method'],
+                $method,
                 $amountMinor,
                 $r->user(),
                 $data['receipt_number'] ?? null
             );
+
+            if ($data['method'] === 'split' && (int) $job->fresh()->balance_due > 0) {
+                $remainingKes = number_format($job->fresh()->balance_due / 100, 2);
+
+                return redirect()->route('tenant.printing.jobs.show', $job)
+                    ->with('success', "Cash portion recorded. KES {$remainingKes} remains; choose M-Pesa and send an STK prompt to complete the split payment.");
+            }
 
             return redirect()->route('tenant.printing.jobs.payments.receipt', [$job, $payment])->with('success', '✓ Payment recorded. Print or give this receipt to the customer.');
         } catch (PrintJobTransitionException $e) {
@@ -500,8 +509,27 @@ class PrintingController extends Controller
             ->where('mpesa_transaction_id', $transaction->id)
             ->first();
 
+        if ($payment?->status === 'pending' && $transaction->status === MpesaTransaction::STATUS_FAILED) {
+            [$transaction, $payment] = DB::transaction(function () use ($transaction, $payment): array {
+                $lockedTransaction = MpesaTransaction::withoutGlobalScopes()->lockForUpdate()->find($transaction->id);
+                $lockedPayment = PrintJobPayment::withoutGlobalScopes()->lockForUpdate()->find($payment->id);
+                if ($lockedTransaction?->status === MpesaTransaction::STATUS_FAILED && $lockedPayment?->status === 'pending') {
+                    $lockedPayment->forceFill(['status' => 'failed'])->save();
+                }
+
+                return [$lockedTransaction ?? $transaction, $lockedPayment ?? $payment];
+            });
+        }
+
+        $transactionStatus = $transaction->status;
+        if ($transactionStatus === MpesaTransaction::STATUS_CONFIRMED && $payment?->status !== 'paid') {
+            // Provider confirmation is not a completed print payment until the
+            // payment ledger has been reconciled by the backend.
+            $transactionStatus = MpesaTransaction::STATUS_SUCCEEDED_PENDING_RECEIPT;
+        }
+
         return response()->json([
-            'transaction_status' => $transaction->status,
+            'transaction_status' => $transactionStatus,
             'provider_receipt' => $transaction->provider_receipt,
             'result_description' => $transaction->result_description,
             'message' => $message,

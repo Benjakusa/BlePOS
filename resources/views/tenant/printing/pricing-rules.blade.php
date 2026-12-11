@@ -17,7 +17,7 @@
 @endif
 
 <div class="card" style="margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
-    <button type="button" class="btn btn-secondary" onclick="testSampleBanner()">Preview Sample: 2x1m Vinyl Banner</button>
+    <button type="button" id="sample-banner-button" class="btn btn-secondary" onclick="testSampleBanner()">Preview Sample: 2x1m Vinyl Banner</button>
     <span id="sample-banner-result" style="font-weight: 700; color: var(--clr-green);"></span>
 </div>
 
@@ -166,6 +166,8 @@ function loadDesignRate(rate) {
 
 async function testSampleBanner() {
     const out = document.getElementById('sample-banner-result');
+    const button = document.getElementById('sample-banner-button');
+    window.ActionButtonStates?.start(button, 'Calculating sample quote…');
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || @json(csrf_token());
     try {
         const res = await fetch(@json(route('tenant.printing.jobs.quote.preview')), {
@@ -176,9 +178,16 @@ async function testSampleBanner() {
             })
         });
         const data = await res.json();
-        out.textContent = data.success ? ('Sample 2x1m vinyl banner + Design = KES ' + data.quoted_total_kes) : (data.message || 'Error');
+        if (!res.ok || !data.success) {
+            out.textContent = data.message || 'Unable to calculate the sample quote.';
+            window.ActionButtonStates?.failure(button, 'Try Again');
+            return;
+        }
+        out.textContent = 'Sample 2x1m vinyl banner + Design = KES ' + data.quoted_total_kes;
+        window.ActionButtonStates?.success(button, 'Quote Ready', false);
     } catch (e) {
         out.textContent = 'Preview failed';
+        window.ActionButtonStates?.failure(button, 'Try Again');
     }
 }
 </script>

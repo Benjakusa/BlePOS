@@ -160,6 +160,7 @@
         });
 
         previewBtn?.addEventListener('click', async () => {
+            window.ActionButtonStates?.start(previewBtn, 'Calculating cost…');
             const lines = [];
             tbody.querySelectorAll('.recipe-line-row').forEach((row) => {
                 const compId = row.querySelector('.component-select')?.value;
@@ -172,6 +173,7 @@
             });
             if (!lines.length) {
                 previewOutput.textContent = 'Select at least one ingredient.';
+                window.ActionButtonStates?.failure(previewBtn, 'Try Again');
                 return;
             }
             previewOutput.textContent = 'Calculating...';
@@ -191,11 +193,14 @@
                 const data = await res.json();
                 if (!res.ok) {
                     previewOutput.textContent = data.message || 'Unable to compute recipe cost (check unit compatibility).';
+                    window.ActionButtonStates?.failure(previewBtn, 'Try Again');
                     return;
                 }
                 previewOutput.textContent = `Batch cost: KES ${data.total_batch_cost} · Unit cost: KES ${data.unit_cost} · Selling price: KES ${data.selling_price} · Gross profit: KES ${data.gross_profit}`;
+                window.ActionButtonStates?.success(previewBtn, 'Cost Updated', false);
             } catch (err) {
                 previewOutput.textContent = 'Cost preview failed.';
+                window.ActionButtonStates?.failure(previewBtn, 'Try Again');
             }
         });
     })();

@@ -271,7 +271,7 @@ async function sendRenewStkPush(subId, url) {
         }
     }
 
-    btn.disabled = true;
+    window.ActionButtonStates?.start(btn, 'Sending STK Push…');
     statusEl.textContent = 'Sending STK Push...';
     statusEl.style.color = 'var(--clr-muted)';
 
@@ -296,8 +296,7 @@ async function sendRenewStkPush(subId, url) {
             if (data.status === 'failed' || (res.status === 422 && !data.transaction_id)) sessionStorage.removeItem(renewStkKeyStorage(subId));
             statusEl.textContent = data.customer_message || data.message || 'STK Push failed.';
             statusEl.style.color = '#991b1b';
-            btn.textContent = 'Resend STK Prompt';
-            btn.disabled = false;
+            window.ActionButtonStates?.failure(btn, 'Retry STK Push');
             return;
         }
 
@@ -308,7 +307,7 @@ async function sendRenewStkPush(subId, url) {
     } catch (e) {
         statusEl.textContent = 'Network error sending STK Push.';
         statusEl.style.color = '#991b1b';
-        btn.disabled = false;
+        window.ActionButtonStates?.failure(btn, 'Retry STK Push');
     }
 }
 
@@ -325,7 +324,7 @@ async function fetchRenewStkStatus(subId) {
         statusEl.style.color = '#92400e';
         return;
     }
-    if (fetchBtn) fetchBtn.disabled = true;
+    window.ActionButtonStates?.start(fetchBtn, 'Checking Status…');
     statusEl.textContent = 'Checking M-Pesa status with Safaricom...';
     statusEl.style.color = 'var(--clr-muted)';
     try {
@@ -338,6 +337,8 @@ async function fetchRenewStkStatus(subId) {
             if (data.provider_receipt && refInput && !refInput.value) refInput.value = data.provider_receipt;
             statusEl.textContent = 'Payment confirmed' + (data.provider_receipt ? ' (M-Pesa Ref: ' + data.provider_receipt + ')' : '') + '! Completing renewal...';
             statusEl.style.color = '#166534';
+            window.ActionButtonStates?.success(btn, 'Payment Confirmed ✓');
+            window.ActionButtonStates?.success(fetchBtn, 'Payment Confirmed');
             form.submit();
             return;
         }
@@ -346,17 +347,19 @@ async function fetchRenewStkStatus(subId) {
             sessionStorage.removeItem(renewStkKeyStorage(subId));
             statusEl.textContent = data.message || ('M-Pesa payment failed' + (data.result_description ? ': ' + data.result_description : '') + '. Click Resend STK Prompt.');
             statusEl.style.color = '#991b1b';
-            btn.textContent = 'Resend STK Prompt';
-            btn.disabled = false;
+            window.ActionButtonStates?.failure(btn, 'Retry STK Push');
+            window.ActionButtonStates?.success(fetchBtn, 'Status Checked', false);
             return;
         }
         statusEl.textContent = data.message || 'Still waiting for M-Pesa confirmation.';
         statusEl.style.color = '#92400e';
+        window.ActionButtonStates?.reset(fetchBtn);
     } catch (e) {
         statusEl.textContent = 'Could not check M-Pesa status right now.';
         statusEl.style.color = '#991b1b';
+        window.ActionButtonStates?.failure(fetchBtn, 'Try Again');
     } finally {
-        if (fetchBtn) fetchBtn.disabled = false;
+        if (fetchBtn?.dataset.actionState === 'loading') window.ActionButtonStates?.reset(fetchBtn);
     }
 }
 
@@ -394,6 +397,7 @@ function pollRenewStkStatus(subId, txId) {
                 }
                 statusEl.textContent = 'Payment confirmed' + (data.provider_receipt ? ' (M-Pesa Ref: ' + data.provider_receipt + ')' : '') + '! Completing renewal...';
                 statusEl.style.color = '#166534';
+                window.ActionButtonStates?.success(btn, 'Payment Confirmed ✓');
                 form.submit();
             } else if (data.transaction_status === 'failed' || data.transaction_status === 'timed_out') {
                 clearInterval(renewPollTimers[subId]);
@@ -402,8 +406,7 @@ function pollRenewStkStatus(subId, txId) {
                     sessionStorage.removeItem(renewStkKeyStorage(subId));
                     statusEl.textContent = 'M-Pesa payment failed' + detail + '. Click Resend STK Prompt to try again.';
                     statusEl.style.color = '#991b1b';
-                    btn.textContent = 'Resend STK Prompt';
-                    btn.disabled = false;
+                    window.ActionButtonStates?.failure(btn, 'Retry STK Push');
                 } else {
                     statusEl.textContent = 'M-Pesa confirmation timed out' + detail + '. Click Fetch Status to query Safaricom.';
                     statusEl.style.color = '#92400e';

@@ -51,7 +51,7 @@
         <div id="items-container" style="display: flex; flex-direction: column; gap: 14px;"></div>
 
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 10px;">
-            <button type="button" class="btn btn-secondary" onclick="previewServerQuote()">Refresh Server Quote</button>
+            <button type="button" id="refresh-print-quote" class="btn btn-secondary" onclick="previewServerQuote(true)">Refresh Server Quote</button>
             <div style="font-size: 18px; font-weight: 700; color: var(--clr-green);">
                 Estimated Total: KES <span id="quote-total-preview">0.00</span>
             </div>
@@ -166,10 +166,12 @@ function toggleItemDesignFee(idx, status) {
     previewServerQuote();
 }
 
-async function previewServerQuote() {
+async function previewServerQuote(showButtonState = false) {
     const form = document.getElementById('print-intake-form');
     const errEl = document.getElementById('quote-preview-error');
     const totalEl = document.getElementById('quote-total-preview');
+    const button = document.getElementById('refresh-print-quote');
+    if (showButtonState) window.ActionButtonStates?.start(button, 'Refreshing quote…');
     const fd = new FormData(form);
 
     // Build items array from form data
@@ -186,7 +188,10 @@ async function previewServerQuote() {
         }
     }
     const items = Object.values(itemsMap);
-    if (!items.length) return;
+    if (!items.length) {
+        if (showButtonState) window.ActionButtonStates?.failure(button, 'Add an item first');
+        return;
+    }
 
     try {
         const res = await fetch(quoteUrl, {
@@ -202,11 +207,17 @@ async function previewServerQuote() {
         if (!res.ok || !data.success) {
             errEl.textContent = data.message || 'Unable to compute quote.';
             errEl.style.display = 'block';
+            if (showButtonState) window.ActionButtonStates?.failure(button, 'Try Again');
             return;
         }
         errEl.style.display = 'none';
         totalEl.textContent = data.quoted_total_kes;
-    } catch (e) {}
+        if (showButtonState) window.ActionButtonStates?.success(button, 'Quote Updated', false);
+    } catch (e) {
+        if (showButtonState) window.ActionButtonStates?.failure(button, 'Try Again');
+        errEl.textContent = 'Unable to refresh the quote. Check your connection and try again.';
+        errEl.style.display = 'block';
+    }
 }
 
 toggleNewClient();

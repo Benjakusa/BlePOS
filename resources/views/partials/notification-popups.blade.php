@@ -182,6 +182,12 @@
 
         const footer = document.createElement('div');
         footer.className = 'ble-popup-footer';
+        const dismissError = document.createElement('div');
+        dismissError.className = 'ble-popup-dismiss-error';
+        dismissError.setAttribute('role', 'alert');
+        dismissError.style.color = '#b91c1c';
+        dismissError.style.fontSize = '12px';
+        dismissError.style.marginTop = '8px';
         const dismiss = document.createElement('button');
         dismiss.type = 'button';
         dismiss.className = 'btn btn-secondary btn-sm';
@@ -203,6 +209,7 @@
         read.append(document.createTextNode(actionLabel));
         form.append(token, read);
         footer.append(dismiss, form);
+        body.append(dismissError);
         card.append(header, body, footer);
         dialog.prepend(card);
         backdrop.hidden = false;
@@ -228,12 +235,13 @@
         }
     }
 
-    async function dismissCard(card, dismissUrl) {
-        if (card) {
-            card.remove();
+    async function dismissCard(card, dismissUrl, button) {
+        if (!dismissUrl) {
+            card?.remove();
             checkBackdropVisibility();
+            return;
         }
-        if (!dismissUrl) return;
+        window.ActionButtonStates?.start(button, 'Dismissing…');
         try {
             const res = await fetch(dismissUrl, {
                 method: 'POST',
@@ -243,14 +251,18 @@
                     'X-Requested-With': 'XMLHttpRequest',
                 },
             });
-            if (res.ok) {
-                const payload = await res.json();
-                if (typeof payload.unread_count === 'number') {
-                    syncBellState(payload.unread_count);
-                }
+            if (!res.ok) throw new Error('Could not dismiss this notification. Try again.');
+            const payload = await res.json();
+            window.ActionButtonStates?.success(button, 'Dismissed ✓');
+            card?.remove();
+            checkBackdropVisibility();
+            if (typeof payload.unread_count === 'number') {
+                syncBellState(payload.unread_count);
             }
         } catch (e) {
-            // Keep UI responsive even if network is temporarily unavailable
+            window.ActionButtonStates?.failure(button, 'Try Again');
+            const message = card?.querySelector('.ble-popup-dismiss-error');
+            if (message) message.textContent = e.message || 'Could not dismiss this notification. Try again.';
         }
     }
 
@@ -259,7 +271,7 @@
             const btn = event.target.closest('[data-popup-dismiss]');
             if (!btn) return;
             const card = btn.closest('.ble-popup-card');
-            dismissCard(card, btn.getAttribute('data-dismiss-url'));
+            dismissCard(card, btn.getAttribute('data-dismiss-url'), btn);
         });
     }
 

@@ -79,19 +79,22 @@
     const sync = () => {
         fields.style.opacity = enabled.checked ? '1' : '.55';
         fields.querySelectorAll('input,select').forEach(input => input.disabled = !enabled.checked);
-        verifyButton.disabled = !enabled.checked;
+        verifyButton.disabled = !enabled.checked || verifyButton.dataset.actionState === 'loading';
         saveButton.disabled = enabled.checked && !verified;
     };
     enabled.addEventListener('change', () => {
         verified = false;
+        if (verifyButton.dataset.actionState !== 'loading') window.ActionButtonStates?.reset(verifyButton);
         result.textContent = '';
         sync();
     });
     form.querySelectorAll('#platform-etims-fields input, #platform-etims-fields select').forEach(input => input.addEventListener('input', () => {
         verified = false;
+        if (verifyButton.dataset.actionState !== 'loading') window.ActionButtonStates?.reset(verifyButton);
         sync();
     }));
     verifyButton.addEventListener('click', async () => {
+        window.ActionButtonStates?.start(verifyButton, 'Verifying connection…');
         result.textContent = 'Verifying with DigiTax…';
         result.style.color = '#64748b';
         saveButton.disabled = true;
@@ -104,10 +107,13 @@
             });
             const body = await response.json();
             verified = response.ok && body.success === true;
+            if (verified) window.ActionButtonStates?.success(verifyButton, 'Connection Verified', false);
+            else window.ActionButtonStates?.failure(verifyButton, 'Try Again');
             result.style.color = verified ? '#166534' : '#b91c1c';
             result.textContent = body.message || (verified ? 'Connection verified.' : 'Could not verify the connection.');
         } catch (error) {
             verified = false;
+            window.ActionButtonStates?.failure(verifyButton, 'Try Again');
             result.style.color = '#b91c1c';
             result.textContent = 'DigiTax could not be reached. Check the connection and try again.';
         }

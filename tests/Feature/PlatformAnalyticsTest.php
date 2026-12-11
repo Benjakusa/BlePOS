@@ -117,6 +117,22 @@ class PlatformAnalyticsTest extends TestCase
         }
     }
 
+    public function test_empty_platform_analytics_show_no_data_instead_of_success_rates(): void
+    {
+        [$admin, $sessionId] = $this->createAdmin();
+
+        $response = $this->platformRequest($admin, $sessionId)
+            ->get(route('platform.analytics.index'));
+
+        $response->assertOk();
+        $response->assertSee('No tenant data');
+        $response->assertSee('No invoice data');
+        $response->assertSee('No resolved case data');
+        $response->assertSee('NOT CONFIGURED');
+        $response->assertDontSee('Retention Rate: 100%');
+        $response->assertDontSee('Collection Efficiency: 100%');
+    }
+
     public function test_export_revenue_report_generates_formula_safe_csv_and_audits(): void
     {
         [$admin, $sessionId] = $this->createAdmin();

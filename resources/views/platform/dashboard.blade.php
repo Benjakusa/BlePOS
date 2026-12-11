@@ -155,7 +155,7 @@
         <div class="stat-body">
             <div class="stat-label">Monthly Recurring Revenue</div>
             <div class="stat-value text-green">KES {{ number_format((float) $revenue['mrr'], 2) }}</div>
-            <div class="caption">ARR: KES {{ number_format((float) $revenue['arr'], 2) }} &bull; {{ $revenue['collection_rate'] }}% collected</div>
+            <div class="caption">ARR: KES {{ number_format((float) $revenue['arr'], 2) }} &bull; {{ $revenue['collection_rate'] === null ? 'No invoice data' : $revenue['collection_rate'].'% collected' }}</div>
         </div>
     </div>
 

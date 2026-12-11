@@ -1250,6 +1250,7 @@
                     clearMpesaAttemptUnresolved();
                     resetCheckoutIdempotencyKey(true);
                     const refLabel = result.provider_receipt ? ` (M-Pesa Ref: ${result.provider_receipt})` : '';
+                    window.ActionButtonStates?.success(sendStkBtn, 'Payment Confirmed ✓');
                     showStkStatus(`Payment confirmed${refLabel}! Opening receipt...`, 'success', result.receipt_url);
                     continueNextOrderBtn.style.display = 'none';
                     if (Number(activeHeldOrderId) === Number(heldOrderId)) {
@@ -1281,6 +1282,7 @@
                     sendStkBtn.disabled = result.retry_allowed === false;
                     if (result.transaction_status === 'failed') {
                         setSendStkLabel(true);
+                        window.ActionButtonStates?.failure(sendStkBtn, 'Retry STK Push');
                         resetCheckoutIdempotencyKey(false);
                         continueNextOrderBtn.style.display = 'none';
                     }
@@ -1503,7 +1505,7 @@
             alert('The M-Pesa portion must be a whole number of shillings. Adjust the cash portion.');
             return;
         }
-        sendStkBtn.disabled = true;
+        window.ActionButtonStates?.start(sendStkBtn, 'Sending STK Push…');
         const checkoutKey = getCheckoutIdempotencyKey();
         stkStatus.style.display = 'block';
         stkStatus.style.background = '#f4f4f5';
@@ -1536,12 +1538,14 @@
                     data.status === 'confirmed' ? 'success' : 'info'
                 );
                 continueNextOrderBtn.style.display = data.status === 'confirmed' ? 'none' : 'inline-flex';
-                sendStkBtn.disabled = true;
+                if (data.status === 'confirmed') window.ActionButtonStates?.success(sendStkBtn, 'Payment Confirmed ✓');
+                else window.ActionButtonStates?.start(sendStkBtn, 'Waiting for M-Pesa confirmation…');
                 watchMpesaSale(data.transaction_id, pendingOrderId, orderNumberLabel.dataset.pendingOrderNumber);
             } else {
                 const failMsg = data.customer_message || data.message || 'STK Push request failed.';
                 showStkStatus(`${failMsg} Click Resend STK Prompt to try again.`, 'error');
                 setSendStkLabel(true);
+                window.ActionButtonStates?.failure(sendStkBtn, 'Retry STK Push');
                 if (data.status === 'failed' || (res.status === 422 && !data.transaction_id)) {
                     clearMpesaAttemptUnresolved();
                     mpesaIdempotencyKey = null;
@@ -1549,14 +1553,15 @@
                 }
                 continueNextOrderBtn.style.display = 'none';
                 refreshHeldOrders().catch(() => {});
-                sendStkBtn.disabled = false;
             }
         } catch (e) {
             continueNextOrderBtn.style.display = 'none';
-            sendStkBtn.disabled = false;
+            window.ActionButtonStates?.failure(sendStkBtn, 'Retry STK Push');
             showStkStatus(e.message || 'Network error sending STK Push.', 'error');
         } finally {
-            if (!mpesaPolling && !mpesaIdempotencyKey) sendStkBtn.disabled = false;
+            if (!mpesaPolling && !mpesaIdempotencyKey && sendStkBtn.dataset.actionState === 'loading') {
+                window.ActionButtonStates?.reset(sendStkBtn);
+            }
         }
     });
 
@@ -1567,7 +1572,7 @@
             return;
         }
 
-        fetchStkBtn.disabled = true;
+        window.ActionButtonStates?.start(fetchStkBtn, 'Checking Status…');
         showStkStatus('Checking M-Pesa payment status with Safaricom...', 'info');
         try {
             const res = await fetch("{{ route('tenant.pos.mpesa.fetch') }}", {
@@ -1590,6 +1595,7 @@
                 clearMpesaAttemptUnresolved();
                 resetCheckoutIdempotencyKey(true);
                 showStkStatus(data.message || 'Payment confirmed! Opening receipt...', 'success', data.receipt_url);
+                window.ActionButtonStates?.success(fetchStkBtn, 'Payment Confirmed');
                 setTimeout(() => { window.location.href = data.receipt_url; }, 600);
                 return;
             }
@@ -1598,23 +1604,27 @@
                 clearMpesaAttemptUnresolved();
                 resetCheckoutIdempotencyKey(false);
                 setSendStkLabel(true);
-                sendStkBtn.disabled = false;
+                window.ActionButtonStates?.failure(sendStkBtn, 'Retry STK Push');
                 continueNextOrderBtn.style.display = 'none';
                 showStkStatus(data.message || 'Payment failed. You can resend the STK prompt.', 'error');
+                window.ActionButtonStates?.success(fetchStkBtn, 'Status Checked', false);
                 refreshHeldOrders().catch(() => {});
                 return;
             }
 
             if (res.status >= 400 || data.found === false) {
                 showStkStatus(data.message || 'No confirmed payment found yet.', 'warning');
+                window.ActionButtonStates?.reset(fetchStkBtn);
                 return;
             }
 
             showStkStatus(data.message || 'Still waiting for M-Pesa confirmation.', 'warning');
+            window.ActionButtonStates?.reset(fetchStkBtn);
         } catch (err) {
             showStkStatus('Could not check M-Pesa status right now. Try again shortly.', 'error');
+            window.ActionButtonStates?.failure(fetchStkBtn, 'Try Again');
         } finally {
-            fetchStkBtn.disabled = false;
+            if (fetchStkBtn.dataset.actionState === 'loading') window.ActionButtonStates?.reset(fetchStkBtn);
         }
     });
 
@@ -1631,8 +1641,7 @@
             return;
         }
 
-        submitSaleBtn.disabled = true;
-        submitSaleBtn.textContent = 'Processing...';
+        window.ActionButtonStates?.start(submitSaleBtn, 'Processing Sale…');
 
         const payload = {
             held_order_id: activeHeldOrderId,
@@ -1673,18 +1682,17 @@
 
             const data = await res.json();
             if (data.success) {
+                window.ActionButtonStates?.success(submitSaleBtn, 'Sale Completed ✓');
                 clearMpesaAttemptUnresolved();
                 resetCheckoutIdempotencyKey(true);
                 window.location.href = `/tenant/pos/receipt/${data.sale_id}`;
             } else {
                 alert('Sale failed: ' + (data.message || 'Unknown error'));
-                submitSaleBtn.disabled = false;
-                submitSaleBtn.innerHTML = '<i class="bi bi-printer"></i> <span>Finish &amp; Print Receipt</span>';
+                window.ActionButtonStates?.failure(submitSaleBtn, 'Try Again');
             }
         } catch (e) {
             alert('Sale processing failed.');
-            submitSaleBtn.disabled = false;
-            submitSaleBtn.innerHTML = '<i class="bi bi-printer"></i> <span>Finish &amp; Print Receipt</span>';
+            window.ActionButtonStates?.failure(submitSaleBtn, 'Try Again');
         }
     });
 

@@ -55,13 +55,13 @@
     <div class="panel" style="padding: 18px;">
         <span class="muted" style="font-size: 12px; text-transform: uppercase; font-weight: 600;">Total Invoiced</span>
         <div style="font-size: 20px; font-weight: bold; margin-top: 4px;">KES {{ number_format((float) $revenue['total_invoiced'], 2) }}</div>
-        <div class="muted" style="font-size: 12px; margin-top: 4px;">Incl. KES {{ number_format((float) $revenue['total_vat'], 2) }} VAT (16%)</div>
+        <div class="muted" style="font-size: 12px; margin-top: 4px;">Incl. KES {{ number_format((float) $revenue['total_vat'], 2) }} recorded invoice tax</div>
     </div>
 
     <div class="panel" style="padding: 18px;">
         <span class="muted" style="font-size: 12px; text-transform: uppercase; font-weight: 600;">Total Collected</span>
         <div style="font-size: 20px; font-weight: bold; margin-top: 4px; color: var(--clr-green-hover);">KES {{ number_format((float) $revenue['total_collected'], 2) }}</div>
-        <div class="muted" style="font-size: 12px; margin-top: 4px;">Collection Efficiency: {{ $revenue['collection_rate'] }}%</div>
+        <div class="muted" style="font-size: 12px; margin-top: 4px;">Collection Efficiency: {{ $revenue['collection_rate'] === null ? 'No invoice data' : $revenue['collection_rate'].'%' }}</div>
     </div>
 
     <div class="panel" style="padding: 18px;">
@@ -84,7 +84,7 @@
     <div class="panel" style="padding: 16px;">
         <span class="muted" style="font-size: 12px; text-transform: uppercase;">Active Tenants</span>
         <div style="font-size: 20px; font-weight: bold; margin-top: 4px; color: var(--clr-green-hover);">{{ $growth['active_tenants'] }}</div>
-        <div class="muted" style="font-size: 11px; margin-top: 2px;">Retention Rate: {{ $growth['retention_rate'] }}%</div>
+        <div class="muted" style="font-size: 11px; margin-top: 2px;">Retention Rate: {{ $growth['retention_rate'] === null ? 'No tenant data' : $growth['retention_rate'].'%' }}</div>
     </div>
 
     <div class="panel" style="padding: 16px;">
@@ -142,19 +142,21 @@
     <div class="panel" style="max-width: none;">
         <h2 style="font-size: 17px; margin-top: 0; margin-bottom: 14px;">Industry Blueprint Breakdown</h2>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px;">
-            @foreach($industries as $ind => $cnt)
+            @forelse($industries as $ind => $cnt)
                 <div style="background: transparent; border-radius: 6px; padding: 12px; text-align: center; box-shadow: var(--shadow-sm);">
                     <div style="font-size: 20px; font-weight: bold; color: var(--clr-green);">{{ $cnt }}</div>
                     <div class="muted" style="font-size: 12px; text-transform: capitalize; margin-top: 2px;">{{ str_replace('-', ' ', $ind) }}</div>
                 </div>
-            @endforeach
+            @empty
+                <div class="muted">No tenant industry data is available.</div>
+            @endforelse
         </div>
 
         <div style="margin-top: 20px; border-top: 1px solid #e4e4e7; padding-top: 14px;">
             <div style="font-size: 14px; font-weight: 600; margin-bottom: 6px;">Support SLA & Operational Reliability</div>
             <div style="display: flex; justify-content: space-between; font-size: 13px;">
                 <span>Support SLA Resolution Rate:</span>
-                <strong>{{ $operations['support']['sla_rate'] }}% ({{ $operations['support']['resolved'] }} of {{ $operations['support']['total'] }})</strong>
+                <strong>{{ $operations['support']['sla_rate'] === null ? 'No resolved case data' : $operations['support']['sla_rate'].'% ('.$operations['support']['resolved'].' of '.$operations['support']['total'].')' }}</strong>
             </div>
             <div style="display: flex; justify-content: space-between; font-size: 13px; margin-top: 4px;">
                 <span>Security Threats (Critical/High 30d):</span>
@@ -173,7 +175,7 @@
 <!-- Module Adoption Overview -->
 <div class="panel" style="max-width: none;">
     <h2 style="font-size: 17px; margin-top: 0; margin-bottom: 14px;">Module Catalogue Adoption & Entitlements</h2>
-    <div class="muted" style="font-size: 13px; margin-bottom: 14px;">Adoption penetration across the versioned 25-module catalogue.</div>
+    <div class="muted" style="font-size: 13px; margin-bottom: 14px;">Adoption penetration across modules currently configured in the database.</div>
     <table cellpadding="8" cellspacing="0" border="1" style="width: 100%; border-collapse: collapse; font-size: 13px;">
         <thead>
             <tr>
@@ -186,7 +188,7 @@
             </tr>
         </thead>
         <tbody>
-            @foreach($modules as $mod)
+            @forelse($modules as $mod)
                 <tr>
                     <td><strong>{{ $mod['name'] }}</strong></td>
                     <td><code>{{ $mod['slug'] }}</code></td>
@@ -208,7 +210,9 @@
                         </div>
                     </td>
                 </tr>
-            @endforeach
+            @empty
+                <tr><td colspan="6" class="muted" style="text-align: center;">No modules are configured.</td></tr>
+            @endforelse
         </tbody>
     </table>
 </div>

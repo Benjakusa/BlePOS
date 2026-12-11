@@ -81,6 +81,10 @@ Spec modifiers and rush multipliers are stored as **integer basis points (`10000
 3. `MpesaCallbackController` verifies the Daraja callback and delegates `print_job_*` transactions to `PrintJobPaymentService::confirm()`.
 4. `confirm()` locks the payment and job rows, marks `status = 'paid'`, stores `provider_receipt`, recomputes `deposit_paid`/`final_paid`/`balance_due`, and auto-transitions `approved → in_production` once `deposit_paid >= deposit_required`.
 
+### Split Cash + M-Pesa
+
+On a job's payment form, choose **Split: Cash + M-Pesa** and enter the cash portion. The server records that portion as a normal cash payment under the open cashier shift, updates the job balance, and returns to the job. Then choose **M-Pesa** and send an STK prompt for the updated remaining deposit or balance. The two legs are recorded separately so a failed or pending M-Pesa attempt never duplicates the already-recorded cash.
+
 ---
 
 ## 5. eTIMS Timing & Retry
