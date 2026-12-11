@@ -101,6 +101,24 @@
             @endif
 
             {{-- Industry-specific operations follow Point of Sale. --}}
+            @if($currentTenant && auth()->user()->hasPermission('printing.view') && $moduleService->isModuleAccessible($currentTenant, 'printing'))
+            <span class="nav-section">Printing &amp; Branding</span>
+            <a href="{{ route('tenant.printing.index') }}"
+               class="nav-link {{ request()->routeIs('tenant.printing.index') ? 'active' : '' }}"
+               data-tooltip="Printing Management" aria-label="Printing Management">
+                <i class="bi bi-printer"></i>
+                <span class="nav-label">Print &amp; Branding</span>
+            </a>
+            @if(auth()->user()->hasPermission('print.job.create'))
+            <a href="{{ route('tenant.printing.jobs') }}"
+               class="nav-link {{ request()->routeIs('tenant.printing.jobs*') ? 'active' : '' }}"
+               data-tooltip="Print Jobs" aria-label="Print Jobs">
+                <i class="bi bi-file-earmark-plus"></i>
+                <span class="nav-label">Print Jobs</span>
+            </a>
+            @endif
+            @endif
+
             @if($currentTenant && auth()->user()->hasPermission('agrovet.view') && $moduleService->isModuleAccessible($currentTenant, 'agrovet'))
             <span class="nav-section">Agrovet</span>
             <a href="{{ route('tenant.agrovet.index') }}"
@@ -593,24 +611,6 @@
                data-tooltip="Sales History" aria-label="Sales History">
                 <i class="bi bi-receipt"></i>
                 <span class="nav-label">Waybill Receipts</span>
-            </a>
-            @endif
-            @endif
-
-            @if($currentTenant && auth()->user()->hasPermission('printing.view') && $moduleService->isModuleAccessible($currentTenant, 'printing'))
-            <span class="nav-section">Printing &amp; Branding</span>
-            <a href="{{ route('tenant.printing.index') }}"
-               class="nav-link {{ request()->routeIs('tenant.printing.index') ? 'active' : '' }}"
-               data-tooltip="Printing Management" aria-label="Printing Management">
-                <i class="bi bi-printer"></i>
-                <span class="nav-label">Print &amp; Branding</span>
-            </a>
-            @if(auth()->user()->hasPermission('print.job.create'))
-            <a href="{{ route('tenant.printing.jobs') }}"
-               class="nav-link {{ request()->routeIs('tenant.printing.jobs*') ? 'active' : '' }}"
-               data-tooltip="Print Jobs" aria-label="Print Jobs">
-                <i class="bi bi-file-earmark-plus"></i>
-                <span class="nav-label">Print Jobs</span>
             </a>
             @endif
             @endif
