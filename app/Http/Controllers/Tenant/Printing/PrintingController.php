@@ -242,11 +242,10 @@ class PrintingController extends Controller
     public function showJob(PrintJob $job): View
     {
         $this->authorizeTenantJob($job);
-        $job->load(['client', 'items', 'materials.inventoryItem', 'jobPayments.mpesaTransaction', 'statusHistory.changer', 'notifications']);
+        $job->load(['client', 'items', 'jobPayments', 'statusHistory.changer']);
 
         return view('tenant.printing.jobs-show', [
             'job' => $job,
-            'products' => Product::orderBy('name')->get(),
         ]);
     }
 
