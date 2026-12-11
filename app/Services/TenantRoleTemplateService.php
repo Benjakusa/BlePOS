@@ -39,6 +39,8 @@ class TenantRoleTemplateService
         'gym.checkin.manage' => ['group' => 'Gym', 'description' => 'Manage member check-ins.'],
         'gym.trainer.manage' => ['group' => 'Gym', 'description' => 'Manage trainers.'],
         'print.job.create' => ['group' => 'Printing', 'description' => 'Create and progress print jobs.'],
+        'print.job.edit' => ['group' => 'Printing', 'description' => 'Edit existing print jobs and line items.'],
+        'print.job.delete' => ['group' => 'Printing', 'description' => 'Delete print jobs and restore unconsumed stock.'],
         'printing.view' => ['group' => 'Printing', 'description' => 'Open the printing operations workspace.'],
         'print.job.approve' => ['group' => 'Printing', 'description' => 'Approve or advance print jobs.'],
         'print.quote.manage' => ['group' => 'Printing', 'description' => 'Create and manage quotes.'],

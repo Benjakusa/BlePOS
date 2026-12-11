@@ -8,6 +8,7 @@ use App\Http\Requests\Printing\StoreClientRequest;
 use App\Http\Requests\Printing\StorePricingRuleRequest;
 use App\Http\Requests\Printing\StorePrintDesignRateRequest;
 use App\Http\Requests\Printing\StorePrintJobRequest;
+use App\Http\Requests\Printing\UpdatePrintJobRequest;
 use App\Models\Client;
 use App\Models\MpesaTransaction;
 use App\Models\PrintDesignRate;
@@ -109,45 +110,8 @@ class PrintingController extends Controller
     public function createJob(): View
     {
         $tenantId = TenantContext::getTenant()->id;
-        $this->pricing->seedDefaultRulesForTenant($tenantId);
 
-        $designRatesForToday = PrintDesignRate::withTrashed()
-            ->whereDate('effective_from', '<=', today())
-            ->where(fn ($query) => $query->whereNull('effective_to')->orWhereDate('effective_to', '>=', today()))
-            ->orderByDesc('effective_from')
-            ->get()
-            ->unique('item_type');
-        $designFeesByType = $designRatesForToday
-            ->mapWithKeys(fn ($rate) => [$rate->item_type => $rate->active && ! $rate->trashed() ? round($rate->rate / 100, 2) : 0])
-            ->all();
-        $configuredDesignTypes = $designRatesForToday->pluck('item_type')->all();
-        PrintPricingRule::where('active', true)
-            ->orderByDesc('effective_from')
-            ->get()
-            ->unique('item_type')
-            ->each(function (PrintPricingRule $rule) use (&$designFeesByType, $configuredDesignTypes): void {
-                if (! in_array($rule->item_type, $configuredDesignTypes, true)) {
-                    $designFeesByType[$rule->item_type] ??= round(($rule->design_fee ?? 0) / 100, 2);
-                }
-            });
-
-        $activePricingRules = PrintPricingRule::where('active', true)
-            ->whereDate('effective_from', '<=', today())
-            ->where(fn ($query) => $query->whereNull('effective_to')->orWhereDate('effective_to', '>=', today()))
-            ->orderByDesc('effective_from')
-            ->get()
-            ->unique('item_type');
-        $itemTypes = collect(PrintJobItem::ITEM_TYPES)
-            ->merge($activePricingRules->pluck('item_type'))
-            ->unique()
-            ->values();
-
-        return view('tenant.printing.jobs-create', [
-            'clients' => Client::orderBy('name')->get(),
-            'itemTypes' => $itemTypes,
-            'pricingModelsByType' => $activePricingRules->mapWithKeys(fn (PrintPricingRule $rule) => [$rule->item_type => $rule->pricing_model])->all(),
-            'designFeesByType' => $designFeesByType,
-        ]);
+        return view('tenant.printing.jobs-create', $this->jobFormPayload($tenantId));
     }
 
     public function quotePreview(QuotePreviewRequest $r): JsonResponse
@@ -156,12 +120,13 @@ class PrintingController extends Controller
         $data = $r->validated();
         $rush = (bool) ($data['rush'] ?? false);
         $deadline = ! empty($data['deadline_at']) ? Carbon::parse($data['deadline_at']) : null;
+        $items = $this->resolveCustomItemTypes($tenantId, $data['items']);
 
         $quotedItems = [];
         $totalMinor = 0;
 
         try {
-            foreach ($data['items'] as $idx => $item) {
+            foreach ($items as $idx => $item) {
                 $customDesignMinor = isset($item['design_fee_kes']) && $item['design_fee_kes'] !== ''
                     ? (int) round(((float) $item['design_fee_kes']) * 100)
                     : null;
@@ -219,6 +184,7 @@ class PrintingController extends Controller
 
         $deadline = ! empty($data['deadline_at']) ? Carbon::parse($data['deadline_at']) : null;
         $rush = (bool) ($data['rush'] ?? false);
+        $items = $this->resolveCustomItemTypes($tenant->id, $data['items']);
 
         try {
             $job = $this->jobs->create(
@@ -226,7 +192,7 @@ class PrintingController extends Controller
                 shopId: (int) $shopId,
                 clientId: $client->id,
                 title: $data['title'],
-                items: $data['items'],
+                items: $items,
                 deadlineAt: $deadline,
                 rush: $rush,
                 notes: $data['notes'] ?? null,
@@ -247,6 +213,58 @@ class PrintingController extends Controller
         return view('tenant.printing.jobs-show', [
             'job' => $job,
         ]);
+    }
+
+    public function editJob(Request $request, PrintJob $job): View
+    {
+        $this->authorizeTenantJob($job);
+        $this->assertTenantAdminForPrintJob($request, 'print.job.edit');
+        $job->load(['client', 'items']);
+
+        return view('tenant.printing.jobs-edit', $this->jobFormPayload(TenantContext::getTenant()->id) + [
+            'job' => $job,
+        ]);
+    }
+
+    public function updateJob(UpdatePrintJobRequest $request, PrintJob $job): RedirectResponse
+    {
+        $this->authorizeTenantJob($job);
+        $this->assertTenantAdminForPrintJob($request, 'print.job.edit');
+
+        $tenant = TenantContext::getTenant();
+        $data = $request->validated();
+        $client = Client::where('tenant_id', $tenant->id)->findOrFail((int) $data['client_id']);
+        $deadline = ! empty($data['deadline_at']) ? Carbon::parse($data['deadline_at']) : null;
+        $rush = (bool) ($data['rush'] ?? false);
+        $items = $this->resolveCustomItemTypes($tenant->id, $data['items']);
+
+        try {
+            $this->jobs->updateJob(
+                job: $job,
+                clientId: $client->id,
+                title: $data['title'],
+                items: $items,
+                deadlineAt: $deadline,
+                rush: $rush,
+                notes: $data['notes'] ?? null,
+                actor: $request->user(),
+            );
+        } catch (PricingRuleNotFoundException $e) {
+            return back()->withInput()->withErrors(['items' => $e->getMessage()]);
+        }
+
+        return redirect()->route('tenant.printing.jobs.show', $job)->with('success', "Print job {$job->job_number} updated.");
+    }
+
+    public function destroyJob(Request $request, PrintJob $job): RedirectResponse
+    {
+        $this->authorizeTenantJob($job);
+        $this->assertTenantAdminForPrintJob($request, 'print.job.delete');
+        $jobNumber = $job->job_number ?? '#'.$job->id;
+
+        $this->jobs->deleteJob($job, $request->user());
+
+        return redirect()->route('tenant.printing.jobs')->with('success', "Print job {$jobNumber} deleted.");
     }
 
     public function paymentReceipt(PrintJob $job, PrintJobPayment $payment): View
@@ -759,6 +777,82 @@ class PrintingController extends Controller
         return redirect()->route('tenant.inventory.index');
     }
 
+    private function jobFormPayload(int $tenantId): array
+    {
+        $this->pricing->seedDefaultRulesForTenant($tenantId);
+
+        $designRatesForToday = PrintDesignRate::withTrashed()
+            ->whereDate('effective_from', '<=', today())
+            ->where(fn ($query) => $query->whereNull('effective_to')->orWhereDate('effective_to', '>=', today()))
+            ->orderByDesc('effective_from')
+            ->get()
+            ->unique('item_type');
+        $designFeesByType = $designRatesForToday
+            ->mapWithKeys(fn ($rate) => [$rate->item_type => $rate->active && ! $rate->trashed() ? round($rate->rate / 100, 2) : 0])
+            ->all();
+        $configuredDesignTypes = $designRatesForToday->pluck('item_type')->all();
+        PrintPricingRule::where('active', true)
+            ->orderByDesc('effective_from')
+            ->get()
+            ->unique('item_type')
+            ->each(function (PrintPricingRule $rule) use (&$designFeesByType, $configuredDesignTypes): void {
+                if (! in_array($rule->item_type, $configuredDesignTypes, true)) {
+                    $designFeesByType[$rule->item_type] ??= round(($rule->design_fee ?? 0) / 100, 2);
+                }
+            });
+
+        $activePricingRules = PrintPricingRule::where('active', true)
+            ->whereDate('effective_from', '<=', today())
+            ->where(fn ($query) => $query->whereNull('effective_to')->orWhereDate('effective_to', '>=', today()))
+            ->orderByDesc('effective_from')
+            ->get()
+            ->unique('item_type');
+
+        $historicalTypes = PrintJobItem::where('tenant_id', $tenantId)
+            ->distinct()
+            ->pluck('item_type');
+
+        $itemTypes = collect(PrintJobItem::ITEM_TYPES)
+            ->merge($activePricingRules->pluck('item_type'))
+            ->merge($historicalTypes)
+            ->map(fn ($t) => trim((string) $t))
+            ->filter()
+            ->unique(fn (string $t) => strtolower($t))
+            ->reject(fn (string $t) => strtolower($t) === 'other')
+            ->push('other')
+            ->values();
+
+        return [
+            'clients' => Client::orderBy('name')->get(),
+            'itemTypes' => $itemTypes,
+            'pricingModelsByType' => $activePricingRules->mapWithKeys(fn (PrintPricingRule $rule) => [$rule->item_type => $rule->pricing_model])->all(),
+            'designFeesByType' => $designFeesByType,
+        ];
+    }
+
+    /**
+     * Resolve custom item types submitted via "Other" and persist their pricing rules for future selections.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     * @return array<int, array<string, mixed>>
+     */
+    private function resolveCustomItemTypes(int $tenantId, array $items): array
+    {
+        foreach ($items as $idx => $item) {
+            $type = trim((string) ($item['item_type'] ?? 'other'));
+            $custom = trim((string) ($item['custom_item_type'] ?? ''));
+
+            if (strtolower($type) === 'other' && $custom !== '') {
+                $items[$idx]['item_type'] = $this->pricing->ensureCustomItemTypeRule($tenantId, $custom);
+            } elseif (! in_array(strtolower($type), PrintJobItem::ITEM_TYPES, true) && $type !== '') {
+                $items[$idx]['item_type'] = $this->pricing->ensureCustomItemTypeRule($tenantId, $type);
+            }
+            unset($items[$idx]['custom_item_type']);
+        }
+
+        return $items;
+    }
+
     private function authorizeTenantJob(PrintJob $job): void
     {
         abort_unless((int) $job->tenant_id === (int) TenantContext::getTenant()->id, 404);
@@ -767,6 +861,18 @@ class PrintingController extends Controller
     private function assertTenantOwner(Request $request): void
     {
         abort_unless($request->user()?->isTenantOwner(), 403, 'Only the tenant owner can change printing rates and material configurations.');
+    }
+
+    private function assertTenantAdminForPrintJob(Request $request, string $permission): void
+    {
+        $user = $request->user();
+        $allowed = $user !== null && (
+            $user->isTenantOwner()
+            || $user->hasRole('owner')
+            || $user->hasPermission('users.manage')
+            || $user->hasPermission($permission)
+        );
+        abort_unless($allowed, 403, 'Only tenant administrators can edit or delete print jobs.');
     }
 
     private function runTransition(Request $request, PrintJob $job, callable $fn, string $successMessage): RedirectResponse|JsonResponse

@@ -49,6 +49,11 @@
     </form>
 </div>
 
+@php
+    $canEditPrintJob = auth()->user()?->isTenantOwner() || auth()->user()?->hasRole('owner') || auth()->user()?->hasPermission('users.manage') || auth()->user()?->hasPermission('print.job.edit');
+    $canDeletePrintJob = auth()->user()?->isTenantOwner() || auth()->user()?->hasRole('owner') || auth()->user()?->hasPermission('users.manage') || auth()->user()?->hasPermission('print.job.delete');
+@endphp
+
 <div style="display: flex; flex-wrap: wrap; gap: 14px;">
     @forelse($jobs as $job)
         <div class="card" style="flex: 1 1 310px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding: 16px;">
@@ -79,11 +84,23 @@
                 </div>
             </div>
 
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--clr-muted);">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--clr-muted);">
                 <span>Due: {{ $job->deadline_at ? $job->deadline_at->format('Y-m-d H:i') : '—' }}
                     @if($job->current_production_stage) &middot; Handler: {{ $job->statusHistory->last()?->changer?->name ?? '—' }} @endif
                 </span>
-                <a href="{{ route('tenant.printing.jobs.show', $job) }}" class="btn btn-sm btn-primary">Open &amp; Pay</a>
+                <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                    @if($canEditPrintJob)
+                        <a href="{{ route('tenant.printing.jobs.edit', $job) }}" class="btn btn-sm btn-secondary">Edit</a>
+                    @endif
+                    @if($canDeletePrintJob)
+                        <form method="POST" action="{{ route('tenant.printing.jobs.destroy', $job) }}" onsubmit="return confirm('Delete print job {{ $job->job_number ?? '#'.$job->id }}?');" style="display:inline;">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                        </form>
+                    @endif
+                    <a href="{{ route('tenant.printing.jobs.show', $job) }}" class="btn btn-sm btn-primary">Open &amp; Pay</a>
+                </div>
             </div>
         </div>
     @empty
@@ -123,7 +140,19 @@
                                 <td><span class="badge badge-success">{{ ucwords(str_replace('_', ' ', $job->status)) }}</span></td>
                                 <td>KES {{ number_format(($job->deposit_paid + $job->final_paid) / 100, 2) }}</td>
                                 <td>{{ ($job->completed_at ?? $job->collected_at)?->format('Y-m-d H:i') ?? '—' }}</td>
-                                <td><a href="{{ route('tenant.printing.jobs.show', $job) }}" class="btn btn-sm btn-secondary">View</a></td>
+                                <td style="display: flex; gap: 6px; align-items: center;">
+                                    @if($canEditPrintJob)
+                                        <a href="{{ route('tenant.printing.jobs.edit', $job) }}" class="btn btn-sm btn-secondary">Edit</a>
+                                    @endif
+                                    @if($canDeletePrintJob)
+                                        <form method="POST" action="{{ route('tenant.printing.jobs.destroy', $job) }}" onsubmit="return confirm('Delete print job {{ $job->job_number ?? '#'.$job->id }}?');" style="display:inline;">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                                        </form>
+                                    @endif
+                                    <a href="{{ route('tenant.printing.jobs.show', $job) }}" class="btn btn-sm btn-secondary">View</a>
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>

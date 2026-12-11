@@ -760,6 +760,9 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.pas
         });
 
         Route::get('/jobs/{job}', [PrintingController::class, 'showJob'])->middleware('tenant.permission:printing.view|print.view')->name('jobs.show');
+        Route::get('/jobs/{job}/edit', [PrintingController::class, 'editJob'])->middleware('tenant.permission:print.job.edit|users.manage')->name('jobs.edit');
+        Route::put('/jobs/{job}', [PrintingController::class, 'updateJob'])->middleware('tenant.permission:print.job.edit|users.manage')->name('jobs.update');
+        Route::delete('/jobs/{job}', [PrintingController::class, 'destroyJob'])->middleware('tenant.permission:print.job.delete|users.manage')->name('jobs.destroy');
         Route::get('/jobs/{job}/payments/{payment}/receipt', [PrintingController::class, 'paymentReceipt'])->middleware('tenant.permission:printing.view|print.view')->name('jobs.payments.receipt');
         Route::post('/jobs/{job}/approve', [PrintingController::class, 'approveJob'])->middleware('tenant.permission:print.approve|print.job.approve')->name('jobs.approve');
         Route::post('/jobs/{job}/start', [PrintingController::class, 'startJob'])->middleware('tenant.permission:print.production')->name('jobs.start');

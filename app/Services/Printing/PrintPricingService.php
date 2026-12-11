@@ -207,6 +207,83 @@ class PrintPricingService
     }
 
     /**
+     * Ensure a custom item type (added via "Other" when creating/editing a job) has an active rule
+     * so server-side quoting works and the item type appears on future job selections.
+     */
+    public function ensureCustomItemTypeRule(int $tenantId, string $itemType): string
+    {
+        $normalized = trim($itemType);
+        if ($normalized === '' || strtolower($normalized) === 'other') {
+            return 'other';
+        }
+
+        $today = now()->toDateString();
+        $existing = PrintPricingRule::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->whereRaw('LOWER(item_type) = ?', [strtolower($normalized)])
+            ->whereNull('deleted_at')
+            ->where('active', true)
+            ->whereDate('effective_from', '<=', $today)
+            ->where(function ($q) use ($today): void {
+                $q->whereNull('effective_to')->orWhereDate('effective_to', '>=', $today);
+            })
+            ->orderByDesc('effective_from')
+            ->first();
+
+        if ($existing) {
+            return $existing->item_type;
+        }
+
+        $fallbackRule = PrintPricingRule::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->where('item_type', 'other')
+            ->whereNull('deleted_at')
+            ->where('active', true)
+            ->orderByDesc('effective_from')
+            ->first();
+
+        PrintPricingRule::withoutGlobalScopes()->create([
+            'tenant_id' => $tenantId,
+            'item_type' => $normalized,
+            'pricing_model' => $fallbackRule?->pricing_model ?? 'per_unit',
+            'base_rate' => $fallbackRule?->base_rate ?? 50000,
+            'min_charge' => $fallbackRule?->min_charge ?? 50000,
+            'design_fee' => $fallbackRule?->design_fee ?? 50000,
+            'spec_modifiers' => $fallbackRule?->spec_modifiers,
+            'finishing_rates' => $fallbackRule?->finishing_rates,
+            'tier_breaks' => $fallbackRule?->tier_breaks,
+            'rush_multiplier' => $fallbackRule?->rush_multiplier ?? 12500,
+            'rush_threshold_hours' => $fallbackRule?->rush_threshold_hours ?? 48,
+            'active' => true,
+            'effective_from' => $today,
+        ]);
+
+        $fallbackDesign = PrintDesignRate::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->where('item_type', 'other')
+            ->whereNull('deleted_at')
+            ->where('active', true)
+            ->orderByDesc('effective_from')
+            ->first();
+
+        if ($fallbackDesign || ($fallbackRule?->design_fee ?? 0) > 0) {
+            PrintDesignRate::withoutGlobalScopes()->firstOrCreate(
+                [
+                    'tenant_id' => $tenantId,
+                    'item_type' => $normalized,
+                    'effective_from' => $today,
+                ],
+                [
+                    'rate' => $fallbackDesign?->rate ?? ($fallbackRule?->design_fee ?? 50000),
+                    'active' => true,
+                ]
+            );
+        }
+
+        return $normalized;
+    }
+
+    /**
      * Seed default rate-card rules for a tenant when enabling the printing module.
      */
     public function seedDefaultRulesForTenant(int $tenantId): void

@@ -439,6 +439,82 @@ class PrintJobService
         });
     }
 
+    public function updateJob(
+        PrintJob $job,
+        int $clientId,
+        string $title,
+        array $items,
+        ?CarbonInterface $deadlineAt = null,
+        bool $rush = false,
+        ?string $notes = null,
+        ?User $actor = null,
+    ): PrintJob {
+        return DB::transaction(function () use ($job, $clientId, $title, $items, $deadlineAt, $rush, $notes, $actor): PrintJob {
+            $locked = PrintJob::withoutGlobalScopes()->lockForUpdate()->findOrFail($job->id);
+            $client = Client::withoutGlobalScopes()->where('tenant_id', $locked->tenant_id)->findOrFail($clientId);
+
+            $locked->items()->delete();
+            $quotedTotal = $this->syncItems($locked, $items, $rush, $deadlineAt);
+
+            $paidTotal = (int) $locked->deposit_paid + (int) $locked->final_paid;
+            $depositRequired = $locked->payment_plan === 'full'
+                ? $quotedTotal
+                : min((int) $locked->deposit_required, $quotedTotal);
+
+            $locked->update([
+                'client_id' => $client->id,
+                'customer_name' => $client->name,
+                'customer_phone' => $client->phone,
+                'title' => $title,
+                'rush' => $rush,
+                'deadline_at' => $deadlineAt,
+                'notes' => $notes,
+                'quoted_total' => $quotedTotal,
+                'deposit_required' => $depositRequired,
+                'balance_due' => max(0, $quotedTotal - $paidTotal),
+                'total_amount' => round($quotedTotal / 100, 2),
+                'updated_by' => $actor?->id,
+            ]);
+
+            $this->recordTransition($locked, $locked->status, $locked->status, $actor, 'Job details updated');
+
+            return $locked->fresh(['client', 'items']);
+        });
+    }
+
+    public function deleteJob(PrintJob $job, ?User $actor = null): void
+    {
+        DB::transaction(function () use ($job, $actor): void {
+            $locked = PrintJob::withoutGlobalScopes()->lockForUpdate()->findOrFail($job->id);
+
+            $this->restoreConsumedInventory(
+                $locked,
+                $actor,
+                'print-delete',
+                "Restored from deleted print job {$locked->job_number}"
+            );
+
+            app(AccountingService::class)->reversePrintJobJournals($locked, $actor);
+
+            TenantActivityLog::withoutGlobalScopes()->create([
+                'tenant_id' => $locked->tenant_id,
+                'shop_id' => $locked->shop_id,
+                'user_id' => $actor?->id,
+                'action' => 'print_job.deleted',
+                'description' => "Deleted print job {$locked->job_number} ({$locked->title})",
+                'occurred_at' => now(),
+                'context' => [
+                    'print_job_id' => $locked->id,
+                    'job_number' => $locked->job_number,
+                    'status' => $locked->status,
+                ],
+            ]);
+
+            $locked->update(['updated_by' => $actor?->id]);
+            $locked->delete();
+        });
+    }
+
     public function cancel(PrintJob $job, string $reason, int $refundAmountMinor = 0, ?User $actor = null): PrintJob
     {
         if (trim($reason) === '') {
@@ -454,65 +530,12 @@ class PrintJobService
 
             $from = $locked->status;
 
-            // Restore consumed materials back to inventory atomically via StockMovement ledger
-            $shop = Shop::withoutGlobalScopes()->find($locked->shop_id);
-            if ($shop) {
-                $printMovements = StockMovement::withoutGlobalScopes()
-                    ->where('tenant_id', $locked->tenant_id)
-                    ->where('shop_id', $locked->shop_id)
-                    ->where('reference_type', PrintJob::class)
-                    ->where('reference_id', (string) $locked->id)
-                    ->whereIn('type', [StockMovementType::SALE->value, StockMovementType::INTERNAL_USE->value])
-                    ->orderBy('product_id')
-                    ->get();
-
-                $restorations = [];
-                if ($printMovements->isNotEmpty()) {
-                    $byProduct = [];
-                    foreach ($printMovements as $m) {
-                        $pid = (int) $m->product_id;
-                        $absQty = ltrim($this->inventory->normalizeDecimal((string) $m->quantity, 4), '-');
-                        $byProduct[$pid] = isset($byProduct[$pid]) ? bcadd($byProduct[$pid], $absQty, 4) : $absQty;
-                    }
-                    ksort($byProduct, SORT_NUMERIC);
-                    $products = Product::withoutGlobalScopes()->whereIn('id', array_keys($byProduct))->get()->keyBy('id');
-                    $voidGroupId = (string) Str::ulid();
-                    foreach ($byProduct as $pid => $restoreQty) {
-                        $product = $products->get($pid);
-                        if ($product && bccomp($restoreQty, '0.0000', 4) > 0) {
-                            $restorations[] = [
-                                'product' => $product,
-                                'quantity_delta' => $restoreQty,
-                                'type' => StockMovementType::RETURN,
-                                'movement_group_id' => $voidGroupId,
-                                'idempotency_key' => "print-cancel:{$locked->id}:{$pid}",
-                                'reason' => "Restored from cancelled print job {$locked->job_number}",
-                                'reference_type' => PrintJob::class,
-                                'reference_id' => (string) $locked->id,
-                            ];
-                        }
-                    }
-                } else {
-                    $materials = PrintJobMaterial::where('print_job_id', $locked->id)->get();
-                    foreach ($materials as $mat) {
-                        $product = Product::withoutGlobalScopes()->find($mat->inventory_item_id);
-                        if ($product) {
-                            $restorations[] = [
-                                'product' => $product,
-                                'quantity_delta' => $this->inventory->normalizeDecimal((string) $mat->quantity_used, 4),
-                                'type' => StockMovementType::RETURN,
-                                'reason' => "Restored from cancelled print job {$locked->job_number}",
-                                'reference_type' => PrintJob::class,
-                                'reference_id' => (string) $locked->id,
-                            ];
-                        }
-                    }
-                }
-
-                if ($restorations !== []) {
-                    $this->inventory->adjustStockBatch($shop, $restorations, $actor);
-                }
-            }
+            $this->restoreConsumedInventory(
+                $locked,
+                $actor,
+                'print-cancel',
+                "Restored from cancelled print job {$locked->job_number}"
+            );
 
             if ($refundAmountMinor > 0 && $locked->deposit_paid > 0) {
                 $refund = min($refundAmountMinor, (int) $locked->deposit_paid);
@@ -530,6 +553,81 @@ class PrintJobService
 
             return $locked->fresh();
         });
+    }
+
+    private function restoreConsumedInventory(PrintJob $locked, ?User $actor, string $idempotencyPrefix, string $reason): void
+    {
+        $alreadyRestored = StockMovement::withoutGlobalScopes()
+            ->where('tenant_id', $locked->tenant_id)
+            ->where('shop_id', $locked->shop_id)
+            ->where('reference_type', PrintJob::class)
+            ->where('reference_id', (string) $locked->id)
+            ->where('type', StockMovementType::RETURN->value)
+            ->exists();
+        if ($alreadyRestored) {
+            return;
+        }
+
+        $shop = Shop::withoutGlobalScopes()->find($locked->shop_id);
+        if (! $shop) {
+            return;
+        }
+
+        $printMovements = StockMovement::withoutGlobalScopes()
+            ->where('tenant_id', $locked->tenant_id)
+            ->where('shop_id', $locked->shop_id)
+            ->where('reference_type', PrintJob::class)
+            ->where('reference_id', (string) $locked->id)
+            ->whereIn('type', [StockMovementType::SALE->value, StockMovementType::INTERNAL_USE->value])
+            ->orderBy('product_id')
+            ->get();
+
+        $restorations = [];
+        if ($printMovements->isNotEmpty()) {
+            $byProduct = [];
+            foreach ($printMovements as $m) {
+                $pid = (int) $m->product_id;
+                $absQty = ltrim($this->inventory->normalizeDecimal((string) $m->quantity, 4), '-');
+                $byProduct[$pid] = isset($byProduct[$pid]) ? bcadd($byProduct[$pid], $absQty, 4) : $absQty;
+            }
+            ksort($byProduct, SORT_NUMERIC);
+            $products = Product::withoutGlobalScopes()->whereIn('id', array_keys($byProduct))->get()->keyBy('id');
+            $voidGroupId = (string) Str::ulid();
+            foreach ($byProduct as $pid => $restoreQty) {
+                $product = $products->get($pid);
+                if ($product && bccomp($restoreQty, '0.0000', 4) > 0) {
+                    $restorations[] = [
+                        'product' => $product,
+                        'quantity_delta' => $restoreQty,
+                        'type' => StockMovementType::RETURN,
+                        'movement_group_id' => $voidGroupId,
+                        'idempotency_key' => "{$idempotencyPrefix}:{$locked->id}:{$pid}",
+                        'reason' => $reason,
+                        'reference_type' => PrintJob::class,
+                        'reference_id' => (string) $locked->id,
+                    ];
+                }
+            }
+        } else {
+            $materials = PrintJobMaterial::where('print_job_id', $locked->id)->get();
+            foreach ($materials as $mat) {
+                $product = Product::withoutGlobalScopes()->find($mat->inventory_item_id);
+                if ($product) {
+                    $restorations[] = [
+                        'product' => $product,
+                        'quantity_delta' => $this->inventory->normalizeDecimal((string) $mat->quantity_used, 4),
+                        'type' => StockMovementType::RETURN,
+                        'reason' => $reason,
+                        'reference_type' => PrintJob::class,
+                        'reference_id' => (string) $locked->id,
+                    ];
+                }
+            }
+        }
+
+        if ($restorations !== []) {
+            $this->inventory->adjustStockBatch($shop, $restorations, $actor);
+        }
     }
 
     public function hold(PrintJob $job, string $reason, ?User $actor = null): PrintJob

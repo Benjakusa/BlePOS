@@ -802,4 +802,104 @@ class PrintWorkOrderTest extends TestCase
             ->get(route('tenant.printing.pricing-rules'))->assertOk();
         $this->assertSoftDeleted('print_pricing_rules', ['id' => $rule->id]);
     }
+
+    public function test_tenant_admin_can_edit_and_delete_print_jobs_while_non_admin_is_forbidden(): void
+    {
+        [$tenant, $shop, $staff] = $this->createPrintingTenantUser(['print.view', 'print.create']);
+        $ownerRole = TenantRole::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Business Owner',
+            'slug' => 'owner',
+            'is_system' => true,
+        ]);
+        $admin = User::factory()->forTenant($tenant)->create();
+        $admin->roles()->attach($ownerRole->id);
+        $admin->shops()->attach($shop->id, ['is_primary' => true]);
+
+        $client = Client::create(['tenant_id' => $tenant->id, 'name' => 'Edit Delete Client', 'phone' => '0712345678']);
+        $job = app(PrintJobService::class)->create($tenant->id, $shop->id, $client->id, 'Initial Title', [[
+            'item_type' => 'banner',
+            'description' => 'Vinyl 2x1',
+            'quantity' => 1,
+            'specs' => ['width_cm' => 200, 'height_cm' => 100, 'material' => 'vinyl', 'sides' => 'single'],
+        ]], actor: $admin);
+
+        // Non-admin staff cannot edit or delete
+        $this->actingAs($staff)->withSession(['active_shop_id' => $shop->id])
+            ->get(route('tenant.printing.jobs.edit', $job))
+            ->assertForbidden();
+        $this->actingAs($staff)->withSession(['active_shop_id' => $shop->id])
+            ->delete(route('tenant.printing.jobs.destroy', $job))
+            ->assertForbidden();
+
+        // Tenant admin can edit and delete
+        $this->actingAs($admin)->withSession(['active_shop_id' => $shop->id])
+            ->get(route('tenant.printing.jobs.edit', $job))
+            ->assertOk()
+            ->assertSee('Initial Title');
+
+        $this->actingAs($admin)->withSession(['active_shop_id' => $shop->id])
+            ->put(route('tenant.printing.jobs.update', $job), [
+                'client_id' => $client->id,
+                'title' => 'Updated Banner Title',
+                'items' => [[
+                    'item_type' => 'banner',
+                    'description' => 'Updated Vinyl 2x2',
+                    'quantity' => 2,
+                    'specs' => ['width_cm' => 200, 'height_cm' => 100, 'material' => 'vinyl', 'sides' => 'single'],
+                ]],
+            ])
+            ->assertRedirect(route('tenant.printing.jobs.show', $job));
+
+        $job->refresh();
+        $this->assertSame('Updated Banner Title', $job->title);
+        $this->assertSame(340000, $job->quoted_total);
+
+        $this->actingAs($admin)->withSession(['active_shop_id' => $shop->id])
+            ->delete(route('tenant.printing.jobs.destroy', $job))
+            ->assertRedirect(route('tenant.printing.jobs'));
+
+        $this->assertSoftDeleted('print_jobs', ['id' => $job->id]);
+    }
+
+    public function test_custom_item_type_added_via_other_persists_for_future_selections(): void
+    {
+        [$tenant, $shop, $user] = $this->createPrintingTenantUser(['print.view', 'print.create', 'print.job.create']);
+        $client = Client::create(['tenant_id' => $tenant->id, 'name' => 'Custom Type Client', 'phone' => '0712345679']);
+
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->postJson(route('tenant.printing.jobs.quote.preview'), [
+                'items' => [[
+                    'item_type' => 'other',
+                    'custom_item_type' => 'Roll-Up Stand',
+                    'quantity' => 2,
+                ]],
+            ])
+            ->assertOk()
+            ->assertJson(['success' => true]);
+
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->post(route('tenant.printing.jobs.store'), [
+                'client_id' => $client->id,
+                'title' => 'Trade Show Stands',
+                'items' => [[
+                    'item_type' => 'other',
+                    'custom_item_type' => 'Roll-Up Stand',
+                    'description' => 'Aluminium roll-up stand',
+                    'quantity' => 2,
+                ]],
+            ])
+            ->assertRedirect(route('tenant.printing.jobs'));
+
+        $job = PrintJob::withoutGlobalScopes()->where('tenant_id', $tenant->id)->firstOrFail();
+        $this->assertSame('Roll-Up Stand', $job->items()->firstOrFail()->item_type);
+
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->get(route('tenant.printing.jobs.create'))
+            ->assertOk()
+            ->assertSee('Roll-Up Stand');
+    }
 }

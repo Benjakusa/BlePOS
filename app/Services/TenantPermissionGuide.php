@@ -53,6 +53,8 @@ class TenantPermissionGuide
             'gym.checkin.manage' => 'Record and manage member check-ins and attendance. This does not grant permission to change member profiles or subscriptions.',
             'gym.trainer.manage' => 'Create and manage trainer records used by the gym, including trainer details and assignments available in the workspace.',
             'print.job.create' => 'Create print jobs and move them through the basic job workflow where permitted. Separate permissions control quote approval, payments, production, completion, cancellation, and pricing overrides.',
+            'print.job.edit' => 'Edit print job details, client assignment, and line items. Assign only to tenant administrators.',
+            'print.job.delete' => 'Delete print jobs and reverse associated inventory or ledger records. Assign only to tenant administrators.',
             'printing.view' => 'Open the printing operations workspace. This provides workspace access only; individual print actions remain controlled by their specific permissions.',
             'print.job.approve' => 'Approve or advance print jobs through workflow stages that require job approval. It does not grant authority to override prices or record payments.',
             'print.quote.manage' => 'Create and manage customer print quotes and their quote records. Approval of quote pricing or deposit requirements is controlled separately.',

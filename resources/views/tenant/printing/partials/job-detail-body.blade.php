@@ -1,3 +1,7 @@
+@php
+    $canEditPrintJob = auth()->user()?->isTenantOwner() || auth()->user()?->hasRole('owner') || auth()->user()?->hasPermission('users.manage') || auth()->user()?->hasPermission('print.job.edit');
+    $canDeletePrintJob = auth()->user()?->isTenantOwner() || auth()->user()?->hasRole('owner') || auth()->user()?->hasPermission('users.manage') || auth()->user()?->hasPermission('print.job.delete');
+@endphp
 <div class="page-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
     <div>
         <h1 class="page-title" style="margin: 0;">{{ $job->job_number ?? '#'.$job->id }} — {{ $job->title }}</h1>
@@ -7,7 +11,19 @@
             @if($job->rush)<span class="badge badge-danger">RUSH</span>@endif
         </p>
     </div>
-    <a href="{{ route('tenant.printing.jobs') }}" class="btn btn-secondary">All Jobs</a>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+        @if($canEditPrintJob)
+            <a href="{{ route('tenant.printing.jobs.edit', $job) }}" class="btn btn-secondary">Edit Job</a>
+        @endif
+        @if($canDeletePrintJob)
+            <form method="POST" action="{{ route('tenant.printing.jobs.destroy', $job) }}" onsubmit="return confirm('Delete print job {{ $job->job_number ?? '#'.$job->id }}?');" style="display:inline;">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn btn-danger">Delete Job</button>
+            </form>
+        @endif
+        <a href="{{ route('tenant.printing.jobs') }}" class="btn btn-secondary">All Jobs</a>
+    </div>
 </div>
 
 <div id="pj-action-feedback">

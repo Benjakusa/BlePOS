@@ -715,6 +715,74 @@ class AccountingService
     }
 
     /**
+     * Reverse any posted ledger entries associated with a deleted print job idempotently.
+     */
+    public function reversePrintJobJournals(PrintJob $job, ?User $actor = null): void
+    {
+        $tenant = Tenant::findOrFail($job->tenant_id);
+        $shop = $job->shop_id ? Shop::withoutGlobalScopes()->find($job->shop_id) : null;
+
+        $paymentIds = PrintJobPayment::withoutGlobalScopes()
+            ->where('print_job_id', $job->id)
+            ->pluck('id')
+            ->map(fn ($id) => (string) $id)
+            ->all();
+
+        $materialIds = PrintJobMaterial::query()
+            ->where('print_job_id', $job->id)
+            ->pluck('id')
+            ->map(fn ($id) => (string) $id)
+            ->all();
+
+        $reversePairs = [
+            ['PrintJobPayment', 'PrintJobPaymentDelete', $paymentIds],
+            ['PrintJobMaterial', 'PrintJobMaterialDelete', $materialIds],
+        ];
+
+        foreach ($reversePairs as [$sourceType, $reversalType, $refIds]) {
+            if ($refIds === []) {
+                continue;
+            }
+            $originals = JournalEntry::withoutGlobalScopes()
+                ->where('tenant_id', $tenant->id)
+                ->where('reference_type', $sourceType)
+                ->whereIn('reference_id', $refIds)
+                ->where('status', 'posted')
+                ->with('lines')
+                ->get();
+
+            foreach ($originals as $entry) {
+                $alreadyReversed = JournalEntry::withoutGlobalScopes()
+                    ->where('tenant_id', $tenant->id)
+                    ->where('reference_type', $reversalType)
+                    ->where('reference_id', (string) $entry->reference_id)
+                    ->exists();
+                if ($alreadyReversed || $entry->lines->count() < 2) {
+                    continue;
+                }
+
+                $lines = $entry->lines->map(fn (JournalEntryLine $line): array => [
+                    'account_id' => $line->account_id,
+                    'debit' => (string) $line->credit,
+                    'credit' => (string) $line->debit,
+                    'memo' => "Deleted print job #{$job->job_number} reversal",
+                ])->all();
+
+                $this->recordJournalEntry(
+                    tenant: $tenant,
+                    lines: $lines,
+                    description: "Reversal for Deleted Print Job #{$job->job_number}",
+                    shop: $shop,
+                    referenceType: $reversalType,
+                    referenceId: (string) $entry->reference_id,
+                    user: $actor,
+                    entryDate: now()->toDateString()
+                );
+            }
+        }
+    }
+
+    /**
      * Record a module payment or fee collection in the double-entry ledger idempotently.
      */
     public function recordModuleRevenueJournal(
@@ -904,16 +972,17 @@ class AccountingService
             }
         }
 
-        // 3. Backfill Print Job payments & material consumptions
+        // 3. Backfill Print Job payments & material consumptions (for active non-deleted jobs)
         $printPayIds = PrintJobPayment::withoutGlobalScopes()
-            ->where('tenant_id', $tenantId)
-            ->whereIn('status', ['paid', 'refunded'])
-            ->where('amount', '!=', 0)
-            ->pluck('id');
+            ->join('print_jobs', 'print_job_payments.print_job_id', '=', 'print_jobs.id')
+            ->where('print_job_payments.tenant_id', $tenantId)
+            ->whereNull('print_jobs.deleted_at')
+            ->whereIn('print_job_payments.status', ['paid', 'refunded'])
+            ->where('print_job_payments.amount', '!=', 0)
+            ->pluck('print_job_payments.id');
         $missingPrintPayIds = $missingIds($printPayIds, 'PrintJobPayment');
         if ($missingPrintPayIds !== []) {
             PrintJobPayment::withoutGlobalScopes()
-                ->where('tenant_id', $tenantId)
                 ->whereIn('id', $missingPrintPayIds)
                 ->get()
                 ->each(fn (PrintJobPayment $p) => $this->recordPrintJobPaymentJournal($p));
@@ -922,6 +991,7 @@ class AccountingService
         $printMatIds = PrintJobMaterial::query()
             ->join('print_jobs', 'print_job_materials.print_job_id', '=', 'print_jobs.id')
             ->where('print_jobs.tenant_id', $tenantId)
+            ->whereNull('print_jobs.deleted_at')
             ->where('print_job_materials.line_total', '>', 0)
             ->pluck('print_job_materials.id');
         $missingPrintMatIds = $missingIds($printMatIds, 'PrintJobMaterial');
