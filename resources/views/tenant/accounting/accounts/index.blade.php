@@ -78,8 +78,8 @@
                                 {{ ucwords(str_replace('_', ' ', $account->sub_type ?? '—')) }}
                             </td>
                             <td><code>{{ $account->currency }}</code></td>
-                            <td style="text-align: right; font-weight: 600;" class="{{ (float) $account->current_balance < 0 ? 'text-red' : 'text-green' }}" title="{{ number_format((float) $account->current_balance, 2) }}">
-                                {{ number_format((float) $account->current_balance, 2) }}
+                            <td style="text-align: right; font-weight: 600;" class="{{ (float) $account->ledger_balance < 0 ? 'text-red' : 'text-green' }}" title="{{ number_format((float) $account->ledger_balance, 2) }}">
+                                {{ number_format((float) $account->ledger_balance, 2) }}
                             </td>
                             <td>
                                 <span class="badge {{ $account->is_active ? 'badge-success' : 'badge-secondary' }}">

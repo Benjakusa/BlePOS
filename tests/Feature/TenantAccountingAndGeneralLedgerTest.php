@@ -501,6 +501,48 @@ class TenantAccountingAndGeneralLedgerTest extends TestCase
         $bsResponse->assertSee('BALANCED');
     }
 
+    public function test_trial_balance_and_balance_sheet_use_tenant_saved_opening_balances(): void
+    {
+        $this->accounting->seedChartOfAccounts($this->tenantA);
+        $this->accounting->seedChartOfAccounts($this->tenantB);
+
+        Account::where('tenant_id', $this->tenantA->id)->where('code', '1010')->update(['opening_balance' => 1250.00]);
+        Account::where('tenant_id', $this->tenantA->id)->where('code', '3010')->update(['opening_balance' => 1250.00]);
+        Account::where('tenant_id', $this->tenantB->id)->where('code', '1010')->update(['opening_balance' => 9000.00]);
+        Account::where('tenant_id', $this->tenantB->id)->where('code', '3010')->update(['opening_balance' => 9000.00]);
+
+        $trialBalanceA = $this->accounting->getTrialBalance($this->tenantA);
+        $balanceSheetA = $this->accounting->getBalanceSheet($this->tenantA);
+
+        $this->assertSame('1250.00', $trialBalanceA['total_debit']);
+        $this->assertSame('1250.00', $trialBalanceA['total_credit']);
+        $this->assertSame('1250.00', $balanceSheetA['total_assets']);
+        $this->assertSame('1250.00', $balanceSheetA['total_equity']);
+
+        $trialBalanceB = $this->accounting->getTrialBalance($this->tenantB);
+        $this->assertSame('9000.00', $trialBalanceB['total_debit']);
+        $this->assertSame('9000.00', $trialBalanceB['total_credit']);
+
+        $response = $this->actingAs($this->userA, 'web')
+            ->withSession(['active_shop_id' => $this->shopA->id])
+            ->get(route('tenant.accounting.reports.general-ledger', [
+                'account_id' => Account::where('tenant_id', $this->tenantA->id)->where('code', '1010')->value('id'),
+            ]));
+
+        $response->assertOk();
+        $response->assertSee('1,250.00');
+        $response->assertSee('Opening balance from this tenant’s account record');
+        $response->assertDontSee('9,000.00');
+
+        $accountsResponse = $this->actingAs($this->userA, 'web')
+            ->withSession(['active_shop_id' => $this->shopA->id])
+            ->get(route('tenant.accounting.accounts.index'));
+
+        $accountsResponse->assertOk();
+        $accountsResponse->assertSee('1,250.00');
+        $accountsResponse->assertDontSee('9,000.00');
+    }
+
     public function test_tenant_accounting_isolation(): void
     {
         $this->accounting->seedChartOfAccounts($this->tenantA);

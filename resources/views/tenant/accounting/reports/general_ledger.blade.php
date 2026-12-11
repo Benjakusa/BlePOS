@@ -35,7 +35,7 @@
             <div>
                 <span class="muted" style="font-size: 13px; text-transform: uppercase;">Current Balance:</span>
                 <span style="font-weight: 750; font-size: 18px; font-family: Helvetica, Arial, sans-serif; margin-left: 8px; color: var(--clr-green-hover);">
-                    KES {{ number_format((float) $selectedAccount->current_balance, 2) }}
+                    KES {{ number_format((float) $selectedAccountBalance, 2) }}
                 </span>
             </div>
         </div>
@@ -54,6 +54,20 @@
                 </tr>
             </thead>
             <tbody>
+                @if(bccomp($openingBalanceDebit, '0.00', 2) > 0 || bccomp($openingBalanceCredit, '0.00', 2) > 0)
+                    <tr>
+                        <td>—</td>
+                        <td>—</td>
+                        <td><span class="badge badge-secondary">Balance Forward</span></td>
+                        <td>Opening balance from this tenant’s account record</td>
+                        <td style="text-align: right; font-family: Helvetica, Arial, sans-serif; font-weight: 600;">
+                            {{ bccomp($openingBalanceDebit, '0.00', 2) > 0 ? number_format((float) $openingBalanceDebit, 2) : '—' }}
+                        </td>
+                        <td style="text-align: right; font-family: Helvetica, Arial, sans-serif; font-weight: 600;">
+                            {{ bccomp($openingBalanceCredit, '0.00', 2) > 0 ? number_format((float) $openingBalanceCredit, 2) : '—' }}
+                        </td>
+                    </tr>
+                @endif
                 @forelse($lines as $line)
                     <tr>
                         <td>{{ $line->journalEntry->entry_date->format('M d, Y') }}</td>

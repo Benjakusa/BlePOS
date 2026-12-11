@@ -567,8 +567,9 @@ class AccountingService
      */
     public function getTrialBalance(Tenant $tenant, ?string $asOfDate = null): array
     {
+        $tenantId = (int) $tenant->id;
         $accounts = Account::query()
-            ->where('tenant_id', $tenant->id)
+            ->where('tenant_id', $tenantId)
             ->where('is_active', true)
             ->orderBy('code')
             ->get();
@@ -580,8 +581,9 @@ class AccountingService
         foreach ($accounts as $account) {
             $linesQuery = JournalEntryLine::query()
                 ->where('account_id', $account->id)
-                ->whereHas('journalEntry', function ($q) use ($asOfDate): void {
-                    $q->where('status', 'posted');
+                ->whereHas('journalEntry', function ($q) use ($asOfDate, $tenantId): void {
+                    $q->where('tenant_id', $tenantId)
+                        ->where('status', 'posted');
                     if ($asOfDate) {
                         $q->whereDate('entry_date', '<=', $asOfDate);
                     }
@@ -590,7 +592,11 @@ class AccountingService
             $totalDebit = (string) $linesQuery->sum('debit');
             $totalCredit = (string) $linesQuery->sum('credit');
 
+            $openingBalance = (string) $account->opening_balance;
             $netBalance = bcsub($totalDebit, $totalCredit, 2);
+            $netBalance = $account->isDebitNormal()
+                ? bcadd($netBalance, $openingBalance, 2)
+                : bcsub($netBalance, $openingBalance, 2);
 
             $debitBalance = '0.00';
             $creditBalance = '0.00';
@@ -603,6 +609,7 @@ class AccountingService
                 }
             } else {
                 $creditNet = bcsub($totalCredit, $totalDebit, 2);
+                $creditNet = bcadd($creditNet, $openingBalance, 2);
                 if (bccomp($creditNet, '0.00', 2) >= 0) {
                     $creditBalance = $creditNet;
                 } else {
@@ -639,8 +646,9 @@ class AccountingService
      */
     public function getProfitAndLoss(Tenant $tenant, string $startDate, string $endDate): array
     {
+        $tenantId = (int) $tenant->id;
         $accounts = Account::query()
-            ->where('tenant_id', $tenant->id)
+            ->where('tenant_id', $tenantId)
             ->whereIn('type', ['revenue', 'expense'])
             ->orderBy('code')
             ->get();
@@ -656,8 +664,9 @@ class AccountingService
         foreach ($accounts as $account) {
             $lines = JournalEntryLine::query()
                 ->where('account_id', $account->id)
-                ->whereHas('journalEntry', function ($q) use ($startDate, $endDate): void {
-                    $q->where('status', 'posted')
+                ->whereHas('journalEntry', function ($q) use ($startDate, $endDate, $tenantId): void {
+                    $q->where('tenant_id', $tenantId)
+                        ->where('status', 'posted')
                         ->whereDate('entry_date', '>=', $startDate)
                         ->whereDate('entry_date', '<=', $endDate);
                 })
@@ -723,8 +732,9 @@ class AccountingService
      */
     public function getBalanceSheet(Tenant $tenant, ?string $asOfDate = null): array
     {
+        $tenantId = (int) $tenant->id;
         $accounts = Account::query()
-            ->where('tenant_id', $tenant->id)
+            ->where('tenant_id', $tenantId)
             ->whereIn('type', ['asset', 'liability', 'equity'])
             ->orderBy('code')
             ->get();
@@ -740,8 +750,9 @@ class AccountingService
         foreach ($accounts as $account) {
             $lines = JournalEntryLine::query()
                 ->where('account_id', $account->id)
-                ->whereHas('journalEntry', function ($q) use ($asOfDate): void {
-                    $q->where('status', 'posted');
+                ->whereHas('journalEntry', function ($q) use ($asOfDate, $tenantId): void {
+                    $q->where('tenant_id', $tenantId)
+                        ->where('status', 'posted');
                     if ($asOfDate) {
                         $q->whereDate('entry_date', '<=', $asOfDate);
                     }
@@ -750,21 +761,22 @@ class AccountingService
 
             $debit = (string) $lines->sum('debit');
             $credit = (string) $lines->sum('credit');
+            $openingBalance = (string) $account->opening_balance;
 
             if ($account->type === 'asset') {
-                $amount = bcsub($debit, $credit, 2);
+                $amount = bcadd(bcsub($debit, $credit, 2), $openingBalance, 2);
                 if (bccomp($amount, '0.00', 2) !== 0) {
                     $assetRows->push(['code' => $account->code, 'name' => $account->name, 'amount' => $amount]);
                     $totalAssets = bcadd($totalAssets, $amount, 2);
                 }
             } elseif ($account->type === 'liability') {
-                $amount = bcsub($credit, $debit, 2);
+                $amount = bcadd(bcsub($credit, $debit, 2), $openingBalance, 2);
                 if (bccomp($amount, '0.00', 2) !== 0) {
                     $liabilityRows->push(['code' => $account->code, 'name' => $account->name, 'amount' => $amount]);
                     $totalLiabilities = bcadd($totalLiabilities, $amount, 2);
                 }
             } elseif ($account->type === 'equity') {
-                $amount = bcsub($credit, $debit, 2);
+                $amount = bcadd(bcsub($credit, $debit, 2), $openingBalance, 2);
                 if (bccomp($amount, '0.00', 2) !== 0) {
                     $equityRows->push(['code' => $account->code, 'name' => $account->name, 'amount' => $amount]);
                     $totalEquityBase = bcadd($totalEquityBase, $amount, 2);

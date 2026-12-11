@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tenant\Accounting;
 
 use App\Http\Controllers\Controller;
 use App\Models\Account;
+use App\Models\JournalEntryLine;
 use App\Services\AccountingService;
 use App\Services\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -39,6 +40,29 @@ class ChartOfAccountsController extends Controller
         }
 
         $accounts = $query->orderBy('code')->get();
+        $balances = JournalEntryLine::query()
+            ->select('account_id')
+            ->selectRaw('COALESCE(SUM(debit), 0) as total_debits, COALESCE(SUM(credit), 0) as total_credits')
+            ->whereIn('account_id', $accounts->modelKeys())
+            ->whereHas('journalEntry', function ($entryQuery) use ($tenant): void {
+                $entryQuery->where('tenant_id', $tenant->id)->where('status', 'posted');
+            })
+            ->groupBy('account_id')
+            ->get()
+            ->keyBy('account_id');
+
+        foreach ($accounts as $account) {
+            $totals = $balances->get($account->id);
+            $debits = (string) ($totals?->total_debits ?? '0.00');
+            $credits = (string) ($totals?->total_credits ?? '0.00');
+            $opening = (string) $account->opening_balance;
+            $account->setAttribute(
+                'ledger_balance',
+                $account->isDebitNormal()
+                    ? bcadd(bcsub($debits, $credits, 2), $opening, 2)
+                    : bcadd(bcsub($credits, $debits, 2), $opening, 2)
+            );
+        }
 
         return view('tenant.accounting.accounts.index', [
             'tenant' => $tenant,

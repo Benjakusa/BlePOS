@@ -81,14 +81,35 @@ class AccountingReportController extends Controller
         $selectedAccount = $accounts->firstWhere('id', $selectedAccountId);
 
         $lines = collect();
+        $selectedAccountBalance = null;
+        $openingBalanceDebit = '0.00';
+        $openingBalanceCredit = '0.00';
         if ($selectedAccount) {
-            $lines = JournalEntryLine::query()
+            $postedLines = JournalEntryLine::query()
                 ->where('account_id', $selectedAccount->id)
-                ->whereHas('journalEntry', function ($q): void {
-                    $q->where('status', 'posted');
-                })
+                ->whereHas('journalEntry', function ($q) use ($tenant): void {
+                    $q->where('tenant_id', $tenant->id)
+                        ->where('status', 'posted');
+                });
+
+            $debits = (string) (clone $postedLines)->sum('debit');
+            $credits = (string) (clone $postedLines)->sum('credit');
+            $openingBalance = (string) $selectedAccount->opening_balance;
+            $openingIsDebit = $selectedAccount->isDebitNormal() === (bccomp($openingBalance, '0.00', 2) >= 0);
+            if ($openingIsDebit) {
+                $openingBalanceDebit = ltrim($openingBalance, '-');
+            } else {
+                $openingBalanceCredit = ltrim($openingBalance, '-');
+            }
+            $selectedAccountBalance = $selectedAccount->isDebitNormal()
+                ? bcadd(bcsub($debits, $credits, 2), $openingBalance, 2)
+                : bcadd(bcsub($credits, $debits, 2), $openingBalance, 2);
+
+            $lines = (clone $postedLines)
                 ->with(['journalEntry'])
                 ->join('journal_entries', 'journal_entry_lines.journal_entry_id', '=', 'journal_entries.id')
+                ->where('journal_entries.tenant_id', $tenant->id)
+                ->where('journal_entries.status', 'posted')
                 ->orderBy('journal_entries.entry_date')
                 ->orderBy('journal_entries.id')
                 ->select('journal_entry_lines.*')
@@ -99,6 +120,9 @@ class AccountingReportController extends Controller
             'tenant' => $tenant,
             'accounts' => $accounts,
             'selectedAccount' => $selectedAccount,
+            'selectedAccountBalance' => $selectedAccountBalance,
+            'openingBalanceDebit' => $openingBalanceDebit,
+            'openingBalanceCredit' => $openingBalanceCredit,
             'lines' => $lines,
         ]);
     }
