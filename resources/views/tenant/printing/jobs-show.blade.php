@@ -230,13 +230,21 @@
     </div>
 </div>
 
+@php
+    $pjLatestMpesaPayment = $job->jobPayments
+        ->where('method', 'mpesa')
+        ->sortByDesc('id')
+        ->first()
+        ?->only(['status', 'kind', 'mpesa_transaction_id']);
+@endphp
+
 <script>
 const pjStkUrl = @json(route('tenant.printing.jobs.mpesa.stk-push', $job));
 const pjStatusTpl = @json(route('tenant.printing.mpesa.status', ['transaction' => '__TX__']));
 const pjCsrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || @json(csrf_token());
 const pjDepositDueKes = {{ round(max(0, $job->deposit_required - $job->deposit_paid) / 100, 2) }};
 const pjBalanceDueKes = {{ round(max(0, $job->balance_due) / 100, 2) }};
-const pjLatestMpesaPayment = @json($job->jobPayments->where('method', 'mpesa')->sortByDesc('id')->first()?->only(['status', 'kind', 'mpesa_transaction_id']));
+const pjLatestMpesaPayment = @json($pjLatestMpesaPayment);
 function toggleApprovalDeposit() {
     const full = document.getElementById('pj-approval-plan')?.value === 'full';
     const wrap = document.getElementById('pj-deposit-wrap');
