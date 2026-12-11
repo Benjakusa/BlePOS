@@ -16,7 +16,7 @@ use Illuminate\Validation\Rules\Password;
 use function Laravel\Prompts\password;
 use function Laravel\Prompts\text;
 
-#[Signature('platform:create-superadmin {--name=} {--email=} {--password=}')]
+#[Signature('platform:create-superadmin {--name=} {--email=} {--password=} {--force}')]
 #[Description('Create the initial platform Super Administrator from a secure server prompt.')]
 class CreatePlatformSuperadmin extends Command
 {
