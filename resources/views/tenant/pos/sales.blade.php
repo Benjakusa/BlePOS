@@ -1,29 +1,40 @@
 @extends('tenant.layout')
 
-@section('title', 'Sales History')
+@section('title', 'Sales & Print Job History')
 
 @section('content')
 <div class="card">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
         <div>
-            <h2 class="section-title" style="font-size: 18px;">Sales History</h2>
-            <p class="muted" style="margin-top: 2px;">All sales transactions, receipts, and order statuses</p>
+            <h2 class="section-title" style="font-size: 18px;">Sales &amp; Print Job History</h2>
+            <p class="muted" style="margin-top: 2px;">Search POS sales and printing work orders from one dashboard.</p>
         </div>
-        <div>
+        @if(auth()->user()?->hasPermission('pos.sale.create'))<div>
             <a href="{{ route('tenant.pos.checkout') }}" class="btn btn-primary" aria-label="New POS Sale">
                 <i class="bi bi-cart-plus"></i>
                 <span>New POS Sale</span>
             </a>
-        </div>
+        </div>@endif
     </div>
 
     <form action="{{ route('tenant.pos.sales') }}" method="GET" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 24px;">
+        <div style="min-width: 220px; flex: 1 1 220px;">
+            <x-input name="search" label="Search sales and print jobs" :value="request('search')" placeholder="Receipt, job number, client, staff" />
+        </div>
+        <div style="min-width: 160px;">
+            <x-input type="select" name="shop_id" label="Shop" :selected="request('shop_id')">
+                <option value="">All Shops</option>
+                @foreach($shops as $shop)<option value="{{ $shop->id }}" @selected((string) request('shop_id') === (string) $shop->id)>{{ $shop->name }}</option>@endforeach
+            </x-input>
+        </div>
         <div style="min-width: 160px;">
             <x-input type="select" name="status" label="Status" :selected="request('status')">
                 <option value="">All Statuses</option>
-                <option value="completed" {{ request('status') === 'completed' ? 'selected' : '' }}>Completed</option>
-                <option value="held" {{ request('status') === 'held' ? 'selected' : '' }}>Held</option>
-                <option value="voided" {{ request('status') === 'voided' ? 'selected' : '' }}>Voided</option>
+                <option value="completed" @selected(request('status') === 'completed')>Completed (POS &amp; Print)</option>
+                @foreach(['held', 'payment_pending', 'pending_payment', 'voided'] as $status)<option value="{{ $status }}" @selected(request('status') === $status)>POS: {{ ucwords(str_replace('_', ' ', $status)) }}</option>@endforeach
+                @foreach(\App\Models\PrintJob::STATUSES as $status)
+                    @if($status !== 'completed')<option value="{{ $status }}" @selected(request('status') === $status)>Print: {{ ucwords(str_replace('_', ' ', $status)) }}</option>@endif
+                @endforeach
             </x-input>
         </div>
         <div style="min-width: 160px;">
@@ -36,7 +47,7 @@
             <i class="bi bi-funnel"></i>
             <span>Filter</span>
         </button>
-        @if(request()->hasAny(['status', 'date_from', 'date_to']))
+        @if(request()->hasAny(['search', 'shop_id', 'status', 'date_from', 'date_to']))
             <a href="{{ route('tenant.pos.sales') }}" class="btn btn-ghost" aria-label="Reset filters">
                 <i class="bi bi-x-circle"></i>
                 <span>Reset</span>
@@ -44,6 +55,8 @@
         @endif
     </form>
 
+    @if($canViewSales)
+    <h3 style="font-size:16px;margin:0 0 12px;">POS Sales ({{ $sales->total() }})</h3>
     <div class="table-container">
         <div class="table-scroll">
             <table>
@@ -99,7 +112,7 @@
                                     <a href="{{ route('tenant.pos.receipt', $sale) }}" class="btn-ghost" target="_blank" data-tooltip="Print Receipt" aria-label="Print Receipt">
                                         <i class="bi bi-receipt"></i>
                                     </a>
-                                    @if($sale->status === 'completed')
+                                    @if($sale->status === 'completed' && auth()->user()?->hasPermission('pos.sale.void'))
                                         <form action="{{ route('tenant.pos.void', $sale) }}" method="POST" onsubmit="return prompt('Enter void reason:') ? true : false" style="margin: 0;">
                                             @csrf
                                             <input type="hidden" name="void_reason" value="Void requested by supervisor">
@@ -127,5 +140,35 @@
     <div style="margin-top: 20px;">
         {{ $sales->links() }}
     </div>
+    @endif
+
+    @if($canViewPrintJobs)
+    <section style="margin-top:28px;">
+        <h3 style="font-size:16px;margin:0 0 12px;">Print Jobs ({{ $printJobs->total() }})</h3>
+        <div class="table-container"><div class="table-scroll"><table>
+            <thead><tr><th>Job #</th><th>Created</th><th>Shop</th><th>Client / Job</th><th>Stage</th><th>Status</th><th style="text-align:right;">Quoted</th><th style="text-align:right;">Paid</th><th style="text-align:right;">Balance</th><th>Handled by</th><th></th></tr></thead>
+            <tbody>
+                @forelse($printJobs as $job)
+                    <tr>
+                        <td><strong>{{ $job->job_number }}</strong></td>
+                        <td>{{ $job->created_at?->format('Y-m-d H:i') ?? '—' }}</td>
+                        <td>{{ $job->shop?->name ?? '—' }}</td>
+                        <td>{{ $job->client?->name ?? $job->customer_name }}<br><span class="muted">{{ $job->title }}</span></td>
+                        <td>{{ $job->current_production_stage ? ucwords(str_replace('_', ' ', $job->current_production_stage)) : '—' }}</td>
+                        <td><span class="badge">{{ ucwords(str_replace('_', ' ', $job->status)) }}</span></td>
+                        <td style="text-align:right;">KES {{ number_format($job->quoted_total / 100, 2) }}</td>
+                        <td style="text-align:right;">KES {{ number_format(($job->deposit_paid + $job->final_paid) / 100, 2) }}</td>
+                        <td style="text-align:right;">KES {{ number_format($job->balance_due / 100, 2) }}</td>
+                        <td>{{ $job->statusHistory->last()?->changer?->name ?? '—' }}</td>
+                        <td><a href="{{ route('tenant.printing.jobs.show', $job) }}" class="btn btn-secondary btn-sm">View Job</a></td>
+                    </tr>
+                @empty
+                    <tr><td colspan="11" style="text-align:center;padding:24px;" class="muted">No print jobs match these filters.</td></tr>
+                @endforelse
+            </tbody>
+        </table></div></div>
+        <div style="margin-top:20px;">{{ $printJobs->links() }}</div>
+    </section>
+    @endif
 </div>
 @endsection

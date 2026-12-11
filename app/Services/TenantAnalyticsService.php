@@ -111,7 +111,11 @@ class TenantAnalyticsService
                     'user_id' => $userId,
                     'name' => $user?->name ?? 'Unknown Cashier',
                     'shift_count' => $shifts->count(),
-                    'total_sales' => (float) $shifts->sum('cash_sales'),
+                    'cash_sales' => (float) $shifts->sum('cash_sales'),
+                    'mpesa_sales' => (float) $shifts->sum('mpesa_sales'),
+                    'card_sales' => (float) $shifts->sum('card_sales'),
+                    'bank_sales' => (float) $shifts->sum('bank_sales'),
+                    'total_sales' => (float) $shifts->sum(fn ($shift) => (float) $shift->cash_sales + (float) $shift->mpesa_sales + (float) $shift->card_sales + (float) $shift->bank_sales),
                     'cash_variance' => (float) $shifts->sum('variance'),
                 ];
             })
@@ -288,7 +292,7 @@ class TenantAnalyticsService
                     ->with(['user', 'shop'])
                     ->orderByDesc('opened_at');
 
-                $rows[] = ['Shift #', 'Cashier', 'Shop', 'Status', 'Opened At', 'Closed At', 'Opening Float (KES)', 'Cash Sales (KES)', 'Expected Cash (KES)', 'Actual Cash (KES)', 'Variance (KES)'];
+                $rows[] = ['Shift #', 'Cashier', 'Shop', 'Status', 'Opened At', 'Closed At', 'Opening Float (KES)', 'Cash Sales (KES)', 'M-Pesa Sales (KES)', 'Card Sales (KES)', 'Bank Payments (KES)', 'Expected Cash (KES)', 'Actual Cash (KES)', 'Variance (KES)'];
 
                 foreach ($query->get() as $sh) {
                     $rows[] = [
@@ -300,6 +304,9 @@ class TenantAnalyticsService
                         $sh->closed_at?->format('Y-m-d H:i:s') ?? 'Still Open',
                         number_format($sh->opening_float, 2, '.', ''),
                         number_format($sh->cash_sales, 2, '.', ''),
+                        number_format($sh->mpesa_sales, 2, '.', ''),
+                        number_format($sh->card_sales, 2, '.', ''),
+                        number_format($sh->bank_sales, 2, '.', ''),
                         number_format($sh->expected_cash, 2, '.', ''),
                         number_format($sh->actual_cash ?? 0, 2, '.', ''),
                         number_format($sh->variance ?? 0, 2, '.', ''),

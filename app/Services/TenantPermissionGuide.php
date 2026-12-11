@@ -62,6 +62,7 @@ class TenantPermissionGuide
             'print.create' => 'Create print work orders and quotes from the printing workflow. Pricing approvals and payment recording remain controlled by separate permissions.',
             'print.approve' => 'Approve print quotes and their deposit requirements before work proceeds where approval is required. This is distinct from advancing production stages.',
             'print.production' => 'Manage production progress, finishing, holds, and rework for print jobs. It does not by itself mark a job collected or complete.',
+            'print.override.approve' => 'Approve and apply print job price overrides. Grant this only to tenant administrators.',
             'print.complete' => 'Mark a print job as collected and completed. This closes the operational job workflow and should be used only after the handover is complete.',
             'print.cancel' => 'Cancel print jobs and process refunds through the cancellation workflow. This can affect customer and payment records, so grant it only to trusted staff.',
             'print.override_price' => 'Override a server-calculated price for print job items. This can change the amount charged and should be granted sparingly.',

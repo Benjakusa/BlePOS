@@ -118,6 +118,7 @@ class CashierShiftController extends Controller
             'cash_sales' => '0.00',
             'mpesa_sales' => '0.00',
             'card_sales' => '0.00',
+            'bank_sales' => '0.00',
             'expected_cash' => number_format((float) $validated['opening_float'], 2, '.', ''),
             'actual_cash' => null,
             'variance' => null,
@@ -135,7 +136,7 @@ class CashierShiftController extends Controller
         abort_if($tenant === null, 403, 'Tenant context not established.');
         abort_if((int) $shift->tenant_id !== (int) $tenant->id, 403);
 
-        $shift->load(['shop', 'register', 'user', 'sales' => function ($q) {
+        $shift->load(['shop', 'register', 'user', 'printJobPayments.printJob', 'printJobPayments.recorder', 'sales' => function ($q) {
             $q->latest()->limit(50);
         }]);
 

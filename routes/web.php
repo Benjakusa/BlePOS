@@ -615,7 +615,7 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.pas
     Route::get('/pos/mpesa/transactions/{transaction}/status', [PosController::class, 'mpesaStkStatus'])->middleware('tenant.permission:pos.sale.create')->name('pos.mpesa.status');
     Route::post('/pos/mpesa/fetch', [PosController::class, 'fetchMpesaPayment'])->middleware(['tenant.permission:pos.sale.create', 'throttle:30,1'])->name('pos.mpesa.fetch');
     Route::get('/pos/receipt/{sale}', [PosController::class, 'receipt'])->middleware('tenant.permission:pos.sales.view')->name('pos.receipt');
-    Route::get('/pos/sales', [PosController::class, 'sales'])->middleware('tenant.permission:pos.sales.view')->name('pos.sales');
+    Route::get('/pos/sales', [PosController::class, 'sales'])->middleware('tenant.permission:pos.sales.view|print.view|printing.view')->name('pos.sales');
     Route::post('/pos/sales/{sale}/void', [PosController::class, 'voidSale'])->middleware(['tenant.permission:pos.sale.void', 'tenant.step-up'])->name('pos.void');
 
     // Industry-Specific POS Terminal Operations
@@ -760,8 +760,10 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.pas
         });
 
         Route::get('/jobs/{job}', [PrintingController::class, 'showJob'])->middleware('tenant.permission:printing.view|print.view')->name('jobs.show');
+        Route::get('/jobs/{job}/payments/{payment}/receipt', [PrintingController::class, 'paymentReceipt'])->middleware('tenant.permission:printing.view|print.view')->name('jobs.payments.receipt');
         Route::post('/jobs/{job}/approve', [PrintingController::class, 'approveJob'])->middleware('tenant.permission:print.approve|print.job.approve')->name('jobs.approve');
         Route::post('/jobs/{job}/start', [PrintingController::class, 'startJob'])->middleware('tenant.permission:print.production')->name('jobs.start');
+        Route::post('/jobs/{job}/stage/advance', [PrintingController::class, 'advanceProductionStage'])->middleware('tenant.permission:print.production')->name('jobs.stage.advance');
         Route::post('/jobs/{job}/finishing', [PrintingController::class, 'finishingJob'])->middleware('tenant.permission:print.production')->name('jobs.finishing');
         Route::post('/jobs/{job}/ready', [PrintingController::class, 'readyJob'])->middleware('tenant.permission:print.production')->name('jobs.ready');
         Route::post('/jobs/{job}/hold', [PrintingController::class, 'holdJob'])->middleware('tenant.permission:print.production')->name('jobs.hold');
@@ -773,7 +775,7 @@ Route::prefix('tenant')->name('tenant.')->middleware(['web', 'auth', 'tenant.pas
         Route::post('/jobs/{job}/payments', [PrintingController::class, 'recordJobPayment'])->middleware('tenant.permission:print.payment.record|print.approve')->name('jobs.payments.store');
         Route::post('/jobs/{job}/mpesa-stk-push', [PrintingController::class, 'initiateJobMpesaStkPush'])->middleware(['tenant.permission:print.payment.record|print.approve', 'throttle:mpesa-stk'])->name('jobs.mpesa.stk-push');
         Route::get('/mpesa/transactions/{transaction}/status', [PrintingController::class, 'jobMpesaStkStatus'])->middleware('tenant.permission:printing.view|print.view')->name('mpesa.status');
-        Route::post('/jobs/{job}/items/{item}/override-price', [PrintingController::class, 'overrideItemPrice'])->middleware('tenant.permission:print.override_price')->name('jobs.items.override-price');
+        Route::post('/jobs/{job}/items/{item}/override-price', [PrintingController::class, 'overrideItemPrice'])->middleware('tenant.permission:print.override.approve')->name('jobs.items.override-price');
 
         Route::middleware('tenant.permission:print.manage_clients|print.create')->group(function (): void {
             Route::get('/clients', [PrintingController::class, 'clients'])->name('clients');

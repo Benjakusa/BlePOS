@@ -7,6 +7,7 @@
         <p style="font-size: 13px; color: var(--clr-muted); margin: 4px 0 0 0;">Filter by status, client, date range, or overdue deadlines.</p>
     </div>
     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <a href="{{ route('tenant.pos.sales') }}" class="btn btn-secondary">Sales History</a>
         <a href="{{ route('tenant.printing.reports') }}" class="btn btn-secondary">Reports</a>
         <a href="{{ route('tenant.printing.jobs.create') }}" class="btn btn-primary">New Work Order</a>
     </div>
@@ -59,6 +60,7 @@
                 <div style="display: flex; gap: 4px; flex-wrap: wrap;">
                     @if($job->rush)<span class="badge badge-danger">RUSH</span>@endif
                     <span class="badge">{{ ucwords(str_replace('_', ' ', $job->status)) }}</span>
+                    @if($job->current_production_stage)<span class="badge">Stage: {{ ucwords(str_replace('_', ' ', $job->current_production_stage)) }}</span>@endif
                 </div>
             </div>
 
@@ -78,7 +80,9 @@
             </div>
 
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--clr-muted);">
-                <span>Due: {{ $job->deadline_at ? $job->deadline_at->format('Y-m-d H:i') : '—' }}</span>
+                <span>Due: {{ $job->deadline_at ? $job->deadline_at->format('Y-m-d H:i') : '—' }}
+                    @if($job->current_production_stage) &middot; Handler: {{ $job->statusHistory->last()?->changer?->name ?? '—' }} @endif
+                </span>
                 <a href="{{ route('tenant.printing.jobs.show', $job) }}" class="btn btn-sm btn-primary">Open &amp; Pay</a>
             </div>
         </div>

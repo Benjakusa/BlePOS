@@ -13,6 +13,7 @@ use App\Models\MpesaTransaction;
 use App\Models\PrintDesignRate;
 use App\Models\PrintJob;
 use App\Models\PrintJobItem;
+use App\Models\PrintJobPayment;
 use App\Models\PrintPricingRule;
 use App\Models\Product;
 use App\Services\MpesaStkPushService;
@@ -63,7 +64,7 @@ class PrintingController extends Controller
 
     public function jobs(Request $r): View
     {
-        $baseQuery = PrintJob::with(['client', 'jobPayments'])->latest();
+        $baseQuery = PrintJob::with(['client', 'jobPayments', 'statusHistory.changer'])->latest();
 
         if ($r->filled('client_id')) {
             $baseQuery->where('client_id', (int) $r->input('client_id'));
@@ -234,7 +235,7 @@ class PrintingController extends Controller
             return back()->withInput()->withErrors(['items' => $e->getMessage()]);
         }
 
-        return redirect()->route('tenant.printing.jobs.show', $job)->with('success', "Print job {$job->job_number} created.");
+        return redirect()->route('tenant.printing.jobs')->with('success', "Print job {$job->job_number} created and added to Print Jobs.");
     }
 
     public function showJob(PrintJob $job): View
@@ -248,16 +249,39 @@ class PrintingController extends Controller
         ]);
     }
 
+    public function paymentReceipt(PrintJob $job, PrintJobPayment $payment): View
+    {
+        $this->authorizeTenantJob($job);
+        abort_unless((int) $payment->print_job_id === (int) $job->id, 404);
+        abort_unless((int) $payment->tenant_id === (int) $job->tenant_id, 404);
+        abort_unless(in_array($payment->status, ['paid', 'refunded'], true), 404, 'A receipt is available after payment confirmation.');
+
+        if (! $payment->customer_receipt_number) {
+            $payment->forceFill([
+                'customer_receipt_number' => 'PPR-'.$job->job_number.'-'.str_pad((string) $payment->id, 6, '0', STR_PAD_LEFT),
+            ])->save();
+        }
+
+        $payment->load(['recorder', 'cashierShift.shop']);
+        $job->load(['client', 'shop', 'tenant']);
+
+        return view('tenant.printing.payment-receipt', compact('job', 'payment'));
+    }
+
     public function approveJob(Request $r, PrintJob $job): RedirectResponse
     {
         $this->authorizeTenantJob($job);
-        $data = $r->validate(['deposit_required_kes' => ['required', 'numeric', 'min:0']]);
+        $data = $r->validate([
+            'payment_plan' => ['required', 'in:deposit,full'],
+            'deposit_required_kes' => ['required_if:payment_plan,deposit', 'nullable', 'numeric', 'min:0.01'],
+        ]);
 
         return $this->runTransition(fn () => $this->jobs->approve(
             $job,
-            (int) round(((float) $data['deposit_required_kes']) * 100),
+            $data['payment_plan'],
+            (int) round(((float) ($data['deposit_required_kes'] ?? 0)) * 100),
             $r->user()
-        ), 'Job approved.');
+        ), '✓ Quote approved.');
     }
 
     public function startJob(Request $r, PrintJob $job): RedirectResponse
@@ -269,13 +293,23 @@ class PrintingController extends Controller
             'materials.*.quantity_used' => ['required_with:materials', 'numeric', 'min:0.001'],
             'materials.*.unit' => ['nullable', 'string', 'max:10'],
             'materials.*.wastage' => ['nullable', 'numeric', 'min:0'],
+            'stages' => ['required', 'array', 'min:1'],
+            'stages.*' => ['required', 'in:printing,folding,binding,assembly,completion', 'distinct'],
         ]);
 
         return $this->runTransition(fn () => $this->jobs->startProduction(
             $job,
             $data['materials'] ?? [],
-            $r->user()
+            $r->user(),
+            $data['stages']
         ), 'Production started.');
+    }
+
+    public function advanceProductionStage(Request $r, PrintJob $job): RedirectResponse
+    {
+        $this->authorizeTenantJob($job);
+
+        return $this->runTransition(fn () => $this->jobs->advanceProductionStage($job, $r->user()), 'Production stage completed successfully.');
     }
 
     public function finishingJob(Request $r, PrintJob $job): RedirectResponse
@@ -371,7 +405,7 @@ class PrintingController extends Controller
     {
         $this->authorizeTenantJob($job);
         $data = $r->validate([
-            'kind' => ['required', 'in:deposit,final'],
+            'kind' => ['required', 'in:deposit,final,full'],
             'method' => ['required', 'in:cash,card,bank'],
             'amount_kes' => ['required', 'numeric', 'min:1'],
             'receipt_number' => ['nullable', 'string', 'max:64'],
@@ -380,7 +414,7 @@ class PrintingController extends Controller
         $amountMinor = (int) round(((float) $data['amount_kes']) * 100);
 
         try {
-            $this->payments->recordOfflinePayment(
+            $payment = $this->payments->recordOfflinePayment(
                 $job,
                 $data['kind'],
                 $data['method'],
@@ -389,7 +423,7 @@ class PrintingController extends Controller
                 $data['receipt_number'] ?? null
             );
 
-            return back()->with('success', 'Payment recorded.');
+            return redirect()->route('tenant.printing.jobs.payments.receipt', [$job, $payment])->with('success', '✓ Payment recorded. Print or give this receipt to the customer.');
         } catch (PrintJobTransitionException $e) {
             return back()->withErrors(['payment' => $e->getMessage()]);
         } catch (\Throwable $e) {
@@ -401,7 +435,7 @@ class PrintingController extends Controller
     {
         $this->authorizeTenantJob($job);
         $data = $r->validate([
-            'kind' => ['required', 'in:deposit,final'],
+            'kind' => ['required', 'in:deposit,final,full'],
             'amount_kes' => ['required', 'numeric', 'min:1'],
             'phone_number' => ['required', 'string', 'min:9', 'max:20'],
         ]);
@@ -429,6 +463,7 @@ class PrintingController extends Controller
                 'success' => in_array($status, ['initiated', 'confirmed'], true),
                 'status' => $status,
                 'transaction_id' => $stk['transaction_id'] ?? null,
+                'payment_id' => $res['payment']->id,
                 'customer_message' => $stk['customer_message'] ?? 'M-Pesa STK Push sent.',
             ], $httpStatus);
         } catch (\Throwable $e) {
@@ -460,11 +495,19 @@ class PrintingController extends Controller
             $transaction->refresh();
         }
 
+        $payment = PrintJobPayment::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->where('mpesa_transaction_id', $transaction->id)
+            ->first();
+
         return response()->json([
             'transaction_status' => $transaction->status,
             'provider_receipt' => $transaction->provider_receipt,
             'result_description' => $transaction->result_description,
             'message' => $message,
+            'receipt_url' => $payment?->status === 'paid'
+                ? route('tenant.printing.jobs.payments.receipt', [$payment->print_job_id, $payment])
+                : null,
         ]);
     }
 
@@ -652,6 +695,7 @@ class PrintingController extends Controller
             'margins' => $this->reports->jobMargins($tenantId),
             'consumption' => $this->reports->materialConsumption($tenantId, $r->input('from'), $r->input('to')),
             'aged' => $this->reports->agedJobs($tenantId, (int) $r->input('aged_days', 7)),
+            'staffContributions' => $this->reports->staffContributions($tenantId),
             'clientStatement' => $clientId ? $this->reports->clientStatement($tenantId, $clientId) : null,
             'clients' => Client::orderBy('name')->get(),
         ]);

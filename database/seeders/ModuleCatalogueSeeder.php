@@ -455,7 +455,7 @@ class ModuleCatalogueSeeder extends Seeder
                 'description' => 'Print job workflows, versioned quotes, deposit gates, material consumption, and delivery tracking.',
                 'default_modules' => ['mod-pos', 'mod-products', 'mod-inventory', 'mod-cash', 'mod-staff', 'printing', 'printing.quotes', 'mod-mpesa'],
                 'tax_rates' => [16.0],
-                'default_roles' => ['Designer', 'Production Operator', 'Print Shop Manager'],
+                'default_roles' => ['Designer', 'Production Operator', 'Print Cashier', 'Print Shop Manager'],
             ],
             [
                 'slug' => 'agrovet',

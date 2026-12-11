@@ -199,6 +199,10 @@
                 <span>Card / POS:</span>
                 <strong>KES {{ number_format((float) $shift->card_sales, 2) }}</strong>
             </div>
+            <div class="row-item">
+                <span>Bank:</span>
+                <strong>KES {{ number_format((float) $shift->bank_sales, 2) }}</strong>
+            </div>
 
             <div class="double-divider"></div>
 

@@ -77,7 +77,7 @@
         <tbody>
             @forelse($shifts as $shift)
                 @php
-                    $totalSales = bcadd(bcadd((string) $shift->cash_sales, (string) $shift->mpesa_sales, 2), (string) $shift->card_sales, 2);
+                    $totalSales = bcadd(bcadd(bcadd((string) $shift->cash_sales, (string) $shift->mpesa_sales, 2), (string) $shift->card_sales, 2), (string) $shift->bank_sales, 2);
                 @endphp
                 <tr>
                     <td><strong>{{ $shift->shift_number }}</strong></td>

@@ -29,6 +29,7 @@ use App\Models\Parcel;
 use App\Models\ParcelEvent;
 use App\Models\PosHeldOrder;
 use App\Models\Product;
+use App\Models\PrintJob;
 use App\Models\Register;
 use App\Models\Sale;
 use App\Models\Shop;
@@ -1565,35 +1566,81 @@ class PosController extends Controller
     {
         $tenant = TenantContext::getTenant();
         abort_if($tenant === null, 403);
-        abort_unless($request->user()?->hasPermission('pos.sales.view'), 403);
+        $user = $request->user();
+        $canViewSales = $user?->hasPermission('pos.sales.view') ?? false;
+        $canViewPrintJobs = ($user?->hasPermission('print.view') ?? false) || ($user?->hasPermission('printing.view') ?? false);
+        abort_unless($canViewSales || $canViewPrintJobs, 403);
+
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'shop_id' => ['nullable', 'integer'],
+            'status' => ['nullable', 'string', 'in:completed,held,payment_pending,pending_payment,voided,'.implode(',', PrintJob::STATUSES)],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+        ]);
 
         $query = Sale::query()
             ->with(['shop', 'register', 'user', 'payments'])
             ->latest();
 
-        if ($request->filled('search')) {
-            $search = $request->string('search');
+        if (! empty($filters['search'])) {
+            $search = $filters['search'];
             $query->where(function ($q) use ($search): void {
                 $q->where('receipt_number', 'like', "%{$search}%")
+                    ->orWhere('sale_number', 'like', "%{$search}%")
                     ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"));
             });
         }
 
-        if ($request->filled('shop_id')) {
-            $query->where('shop_id', $request->integer('shop_id'));
+        if (! empty($filters['shop_id'])) {
+            $query->where('shop_id', (int) $filters['shop_id']);
         }
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->string('status'));
+        if (! empty($filters['status'])) {
+            $posStatuses = ['completed', 'held', 'payment_pending', 'pending_payment', 'voided'];
+            in_array($filters['status'], $posStatuses, true)
+                ? $query->where('status', $filters['status'])
+                : $query->whereRaw('1 = 0');
         }
+        if (! empty($filters['date_from'])) $query->whereDate('created_at', '>=', $filters['date_from']);
+        if (! empty($filters['date_to'])) $query->whereDate('created_at', '<=', $filters['date_to']);
 
-        $sales = $query->paginate(20)->withQueryString();
+        $sales = $canViewSales
+            ? $query->paginate(20, ['*'], 'sales_page')->withQueryString()
+            : Sale::query()->whereRaw('1 = 0')->paginate(20, ['*'], 'sales_page')->withQueryString();
+
+        $printQuery = PrintJob::query()->with(['shop', 'client', 'statusHistory.changer', 'jobPayments'])->latest();
+        if (! empty($filters['search'])) {
+            $search = $filters['search'];
+            $printQuery->where(function ($q) use ($search): void {
+                $q->where('job_number', 'like', "%{$search}%")
+                    ->orWhere('title', 'like', "%{$search}%")
+                    ->orWhere('customer_name', 'like', "%{$search}%")
+                    ->orWhere('customer_phone', 'like', "%{$search}%")
+                    ->orWhereHas('client', fn ($client) => $client->where('name', 'like', "%{$search}%")->orWhere('phone', 'like', "%{$search}%"));
+            });
+        }
+        if (! empty($filters['shop_id'])) $printQuery->where('shop_id', (int) $filters['shop_id']);
+        if (! empty($filters['status'])) {
+            in_array($filters['status'], PrintJob::STATUSES, true)
+                ? $printQuery->where('status', $filters['status'])
+                : $printQuery->whereRaw('1 = 0');
+        }
+        if (! empty($filters['date_from'])) $printQuery->whereDate('created_at', '>=', $filters['date_from']);
+        if (! empty($filters['date_to'])) $printQuery->whereDate('created_at', '<=', $filters['date_to']);
+
+        $printJobs = $canViewPrintJobs
+            ? $printQuery->paginate(20, ['*'], 'print_jobs_page')->withQueryString()
+            : PrintJob::query()->whereRaw('1 = 0')->paginate(20, ['*'], 'print_jobs_page')->withQueryString();
+
         $shops = Shop::query()->orderBy('name')->get();
 
         return view('tenant.pos.sales', [
             'tenant' => $tenant,
             'sales' => $sales,
+            'printJobs' => $printJobs,
             'shops' => $shops,
+            'canViewSales' => $canViewSales,
+            'canViewPrintJobs' => $canViewPrintJobs,
         ]);
     }
 

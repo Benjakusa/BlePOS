@@ -41,6 +41,10 @@
         <div class="label">Card Sales</div>
         <div class="value">KES {{ number_format((float) $shift->card_sales, 2) }}</div>
     </div>
+    <div class="stat-card">
+        <div class="label">Bank Payments</div>
+        <div class="value">KES {{ number_format((float) $shift->bank_sales, 2) }}</div>
+    </div>
 </div>
 
 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px;">
@@ -138,6 +142,29 @@
             </div>
         @endif
     </div>
+</div>
+
+<div class="panel" style="margin-bottom:24px;">
+    <h2 style="font-size:18px;margin-top:0;">Print Job Payments During This Shift</h2>
+    <div class="table-container"><table>
+        <thead><tr><th>Receipt</th><th>Job</th><th>Type</th><th>Method</th><th>Amount</th><th>Recorded by</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+            @forelse($shift->printJobPayments as $payment)
+                <tr>
+                    <td>{{ $payment->customer_receipt_number ?? '—' }}</td>
+                    <td>{{ $payment->printJob?->job_number ?? '—' }}</td>
+                    <td>{{ ucfirst($payment->kind === 'final' ? 'balance' : $payment->kind) }}</td>
+                    <td>{{ strtoupper($payment->method) }}</td>
+                    <td>KES {{ number_format($payment->amount / 100, 2) }}</td>
+                    <td>{{ $payment->recorder?->name ?? 'Staff' }}</td>
+                    <td>{{ ucfirst($payment->status) }}</td>
+                    <td>@if(in_array($payment->status, ['paid', 'refunded'], true))<a href="{{ route('tenant.printing.jobs.payments.receipt', [$payment->print_job_id, $payment]) }}" target="_blank" class="btn btn-secondary btn-sm">Receipt</a>@endif</td>
+                </tr>
+            @empty
+                <tr><td colspan="8" style="text-align:center;color:#64748b;padding:18px;">No print-job payments in this shift.</td></tr>
+            @endforelse
+        </tbody>
+    </table></div>
 </div>
 
 <div class="panel">

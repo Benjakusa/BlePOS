@@ -174,6 +174,9 @@ class PrintJobService
         return DB::transaction(function () use ($item, $newLineTotalMinor, $reason, $actor): PrintJobItem {
             $lockedItem = PrintJobItem::withoutGlobalScopes()->lockForUpdate()->findOrFail($item->id);
             $lockedJob = PrintJob::withoutGlobalScopes()->lockForUpdate()->findOrFail($lockedItem->print_job_id);
+            if (! in_array($lockedJob->status, [PrintJob::STATUS_DRAFT, PrintJob::STATUS_QUOTED], true)) {
+                throw new PrintJobTransitionException('override_after_approval', 'Price overrides must be approved before the quote is approved.', 422);
+            }
 
             $breakdown = $lockedItem->pricing_breakdown ?? ['steps' => []];
             $originalTotal = (int) $lockedItem->line_total;
@@ -221,20 +224,27 @@ class PrintJobService
         });
     }
 
-    public function approve(PrintJob $job, int $depositRequiredMinor, ?User $actor = null): PrintJob
+    public function approve(PrintJob $job, string $paymentPlan, int $depositRequiredMinor, ?User $actor = null): PrintJob
     {
-        return DB::transaction(function () use ($job, $depositRequiredMinor, $actor): PrintJob {
+        return DB::transaction(function () use ($job, $paymentPlan, $depositRequiredMinor, $actor): PrintJob {
             $locked = PrintJob::withoutGlobalScopes()->lockForUpdate()->findOrFail($job->id);
             if ($locked->status !== PrintJob::STATUS_QUOTED) {
                 throw new PrintJobTransitionException('invalid_transition', "Job must be 'quoted' to approve (current: '{$locked->status}').");
             }
-            if ($depositRequiredMinor < 0 || $depositRequiredMinor > $locked->quoted_total) {
+            if (! in_array($paymentPlan, ['deposit', 'full'], true)) {
+                throw new PrintJobTransitionException('invalid_payment_plan', 'Choose deposit or full payment.', 422);
+            }
+            if ($paymentPlan === 'full') {
+                $depositRequiredMinor = (int) $locked->quoted_total;
+            }
+            if ($depositRequiredMinor < 0 || $depositRequiredMinor > $locked->quoted_total || ($paymentPlan === 'deposit' && $depositRequiredMinor === 0)) {
                 throw new PrintJobTransitionException('invalid_deposit_required', 'Deposit required must be between 0 and quoted total.', 422);
             }
 
             $from = $locked->status;
             $locked->update([
                 'status' => PrintJob::STATUS_APPROVED,
+                'payment_plan' => $paymentPlan,
                 'deposit_required' => $depositRequiredMinor,
                 'approved_at' => now(),
                 'updated_by' => $actor?->id,
@@ -246,14 +256,17 @@ class PrintJobService
         });
     }
 
-    public function startProduction(PrintJob $job, array $materials = [], ?User $actor = null): PrintJob
+    public function startProduction(PrintJob $job, array $materials = [], ?User $actor = null, array $stages = []): PrintJob
     {
-        return DB::transaction(function () use ($job, $materials, $actor): PrintJob {
+        return DB::transaction(function () use ($job, $materials, $actor, $stages): PrintJob {
             $locked = PrintJob::withoutGlobalScopes()->lockForUpdate()->findOrFail($job->id);
             if (! in_array($locked->status, [PrintJob::STATUS_APPROVED, PrintJob::STATUS_REWORK], true)) {
                 throw new PrintJobTransitionException('invalid_transition', "Cannot start production from status '{$locked->status}'.");
             }
-            if ($locked->deposit_paid < $locked->deposit_required) {
+            $paymentGateMet = $locked->payment_plan === 'full'
+                ? (int) $locked->balance_due === 0
+                : (int) $locked->deposit_paid >= (int) $locked->deposit_required;
+            if (! $paymentGateMet) {
                 throw new PrintJobTransitionException('deposit_not_met', 'Required deposit has not been paid yet.');
             }
 
@@ -263,12 +276,56 @@ class PrintJobService
             $locked->update([
                 'status' => PrintJob::STATUS_IN_PRODUCTION,
                 'production_started_at' => $locked->production_started_at ?? now(),
+                'production_stages' => $stages !== [] ? $stages : $locked->production_stages,
+                'current_production_stage' => $stages[0] ?? $locked->current_production_stage,
                 'updated_by' => $actor?->id,
             ]);
 
-            $this->recordTransition($locked, $from, PrintJob::STATUS_IN_PRODUCTION, $actor, 'Production started');
+            $this->recordTransition($locked, $from, PrintJob::STATUS_IN_PRODUCTION, $actor, 'Production started', $stages !== [] ? [
+                'stage_action' => 'started', 'stages' => $stages, 'current_stage' => $stages[0], 'handled_by' => $actor?->name,
+            ] : []);
 
             return $locked->fresh(['materials']);
+        });
+    }
+
+    public function startProductionStages(PrintJob $job, array $materials, array $stages, ?User $actor = null): PrintJob
+    {
+        $allowed = ['printing', 'folding', 'binding', 'assembly', 'completion'];
+        $stages = array_values(array_unique(array_filter($stages, fn ($stage) => in_array($stage, $allowed, true))));
+        if ($stages === []) {
+            throw new PrintJobTransitionException('stages_required', 'Choose at least one production stage.', 422);
+        }
+
+        return $this->startProduction($job, $materials, $actor, $stages);
+    }
+
+    public function advanceProductionStage(PrintJob $job, ?User $actor = null): PrintJob
+    {
+        return DB::transaction(function () use ($job, $actor): PrintJob {
+            $locked = PrintJob::withoutGlobalScopes()->lockForUpdate()->findOrFail($job->id);
+            $stages = $locked->production_stages ?? [];
+            $current = $locked->current_production_stage;
+            $index = array_search($current, $stages, true);
+            if (! in_array($locked->status, [PrintJob::STATUS_IN_PRODUCTION, PrintJob::STATUS_FINISHING], true) || $index === false) {
+                throw new PrintJobTransitionException('invalid_stage_transition', 'There is no active production stage to complete.');
+            }
+
+            $next = $stages[$index + 1] ?? null;
+            $from = $locked->status;
+            $to = $next === null ? PrintJob::STATUS_READY_FOR_PICKUP : ($next === 'printing' ? PrintJob::STATUS_IN_PRODUCTION : PrintJob::STATUS_FINISHING);
+            $locked->update([
+                'current_production_stage' => $next,
+                'status' => $to,
+                'ready_at' => $next === null ? now() : $locked->ready_at,
+                'updated_by' => $actor?->id,
+            ]);
+            $this->recordTransition($locked, $from, $to, $actor, $next === null ? 'Production stages completed' : 'Production stage completed', [
+                'stage_action' => 'completed', 'completed_stage' => $current, 'next_stage' => $next,
+                'stages' => $stages, 'handled_by' => $actor?->name,
+            ]);
+
+            return $locked->fresh();
         });
     }
 
@@ -317,11 +374,13 @@ class PrintJobService
             if ($finalPaymentInput !== null && ! empty($finalPaymentInput['method']) && $locked->balance_due > 0) {
                 $amount = (int) ($finalPaymentInput['amount_minor'] ?? $locked->balance_due);
                 if ($finalPaymentInput['method'] === 'mpesa' && ! empty($finalPaymentInput['phone_number'])) {
-                    $this->paymentService->initiateMpesaPayment($locked, 'final', $finalPaymentInput['phone_number'], $actor, $amount);
+                    $kind = $locked->payment_plan === 'full' ? 'full' : 'final';
+                    $this->paymentService->initiateMpesaPayment($locked, $kind, $finalPaymentInput['phone_number'], $actor, $amount);
                 } else {
+                    $kind = $locked->payment_plan === 'full' ? 'full' : 'final';
                     $this->paymentService->recordOfflinePayment(
                         $locked,
-                        'final',
+                        $kind,
                         $finalPaymentInput['method'],
                         $amount,
                         $actor,

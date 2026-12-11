@@ -13,11 +13,13 @@ class PrintJobPayment extends Model
     protected $fillable = [
         'tenant_id',
         'print_job_id',
+        'cashier_shift_id',
         'kind',
         'method',
         'amount',
         'mpesa_transaction_id',
         'receipt_number',
+        'customer_receipt_number',
         'status',
         'paid_at',
         'recorded_by',
@@ -44,5 +46,10 @@ class PrintJobPayment extends Model
     public function recorder(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recorded_by');
+    }
+
+    public function cashierShift(): BelongsTo
+    {
+        return $this->belongsTo(CashierShift::class, 'cashier_shift_id');
     }
 }

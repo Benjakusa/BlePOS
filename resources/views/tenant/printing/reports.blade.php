@@ -18,12 +18,34 @@
         <div class="stat-value">KES {{ number_format($revenue['deposits_minor'] / 100, 2) }}</div>
     </div>
     <div class="card" style="flex: 1 1 200px;">
-        <div class="stat-label">Finals Collected</div>
+        <div class="stat-label">Balance / Full Payments</div>
         <div class="stat-value">KES {{ number_format($revenue['finals_minor'] / 100, 2) }}</div>
     </div>
     <div class="card" style="flex: 1 1 200px;">
         <div class="stat-label">Refunds</div>
         <div class="stat-value">KES {{ number_format($revenue['refunds_minor'] / 100, 2) }}</div>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+    <h3 style="margin-top:0;">Staff Activity &amp; Production Contributions</h3>
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Staff member</th><th>Jobs handled</th><th>Recorded actions</th><th>Stages completed</th><th>Last activity</th></tr></thead>
+            <tbody>
+                @forelse($staffContributions as $contribution)
+                    <tr>
+                        <td>{{ $contribution['staff'] }}</td>
+                        <td>{{ $contribution['jobs_touched'] }}</td>
+                        <td>{{ $contribution['actions'] }}</td>
+                        <td>{{ $contribution['stages_completed'] }}</td>
+                        <td>{{ $contribution['latest_activity']?->format('Y-m-d H:i') ?? '—' }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="5" style="text-align:center;color:var(--clr-muted);">No staff activity recorded yet.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
     </div>
 </div>
 

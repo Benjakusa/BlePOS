@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Models\PrintJob;
 use App\Models\PrintJobMaterial;
 use App\Models\PrintJobPayment;
+use App\Models\PrintJobStatusHistory;
 use Illuminate\Support\Collection;
 
 class PrintReportingService
@@ -62,7 +63,7 @@ class PrintReportingService
 
         return [
             'deposits_minor' => (int) $payments->where('kind', 'deposit')->where('status', 'paid')->sum('amount'),
-            'finals_minor' => (int) $payments->where('kind', 'final')->where('status', 'paid')->sum('amount'),
+            'finals_minor' => (int) $payments->whereIn('kind', ['final', 'balance', 'full'])->where('status', 'paid')->sum('amount'),
             'refunds_minor' => abs((int) $payments->where('kind', 'refund')->sum('amount')),
             'by_method' => $payments->where('status', 'paid')->groupBy('method')->map(fn ($g) => (int) $g->sum('amount'))->all(),
         ];
@@ -128,5 +129,31 @@ class PrintReportingService
             ->where('created_at', '<=', now()->subDays($olderThanDays))
             ->orderBy('created_at')
             ->get();
+    }
+
+    public function staffContributions(int $tenantId): Collection
+    {
+        return PrintJobStatusHistory::query()
+            ->with(['changer:id,name', 'printJob:id,tenant_id,job_number,title'])
+            ->whereHas('printJob', fn ($query) => $query->where('tenant_id', $tenantId))
+            ->latest('created_at')
+            ->get()
+            ->filter(fn (PrintJobStatusHistory $history) => $history->changed_by !== null)
+            ->groupBy('changed_by')
+            ->map(function (Collection $events): array {
+                $user = $events->first()?->changer;
+                $stageCompletions = $events->filter(fn ($event) => ($event->metadata['stage_action'] ?? null) === 'completed');
+
+                return [
+                    'staff' => $user?->name ?? 'Former staff member',
+                    'jobs_touched' => $events->pluck('print_job_id')->unique()->count(),
+                    'actions' => $events->count(),
+                    'stages_completed' => $stageCompletions->count(),
+                    'latest_activity' => $events->first()?->created_at,
+                    'recent_events' => $events->take(5),
+                ];
+            })
+            ->sortByDesc('stages_completed')
+            ->values();
     }
 }

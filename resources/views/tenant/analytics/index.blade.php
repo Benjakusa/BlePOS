@@ -255,7 +255,10 @@
                     <tr>
                         <th>Staff Member</th>
                         <th style="text-align: center;">Shifts</th>
-                        <th style="text-align: right;">Cash Handled</th>
+                        <th style="text-align: right;">Cash</th>
+                        <th style="text-align: right;">M-Pesa</th>
+                        <th style="text-align: right;">Card / Bank</th>
+                        <th style="text-align: right;">Total Handled</th>
                         <th style="text-align: right;">Variance</th>
                     </tr>
                 </thead>
@@ -264,6 +267,9 @@
                         <tr>
                             <td><strong>{{ $cs['name'] }}</strong></td>
                             <td style="text-align: center;">{{ $cs['shift_count'] }}</td>
+                            <td style="text-align: right;">KES {{ number_format($cs['cash_sales'], 2) }}</td>
+                            <td style="text-align: right;">KES {{ number_format($cs['mpesa_sales'], 2) }}</td>
+                            <td style="text-align: right;">KES {{ number_format($cs['card_sales'] + $cs['bank_sales'], 2) }}</td>
                             <td style="text-align: right; font-weight: 600;">KES {{ number_format($cs['total_sales'], 2) }}</td>
                             <td style="text-align: right; {{ $cs['cash_variance'] < 0 ? 'color: var(--industry-highlight);' : ($cs['cash_variance'] > 0 ? 'color: var(--industry-supporting);' : 'color: var(--clr-muted);') }}">
                                 {{ $cs['cash_variance'] > 0 ? '+' : '' }}KES {{ number_format($cs['cash_variance'], 2) }}
@@ -271,7 +277,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="muted" style="text-align: center; padding: 16px;">No cashier shifts logged in this period.</td>
+                            <td colspan="7" class="muted" style="text-align: center; padding: 16px;">No cashier shifts logged in this period.</td>
                         </tr>
                     @endforelse
                 </tbody>

@@ -51,6 +51,7 @@ class TenantRoleTemplateService
         'print.complete' => ['group' => 'Printing', 'description' => 'Mark print jobs collected and completed.'],
         'print.cancel' => ['group' => 'Printing', 'description' => 'Cancel print jobs and process refunds.'],
         'print.override_price' => ['group' => 'Printing', 'description' => 'Override server-computed print job item prices.'],
+        'print.override.approve' => ['group' => 'Printing', 'description' => 'Approve and apply print job price overrides. Assign only to tenant administrators.'],
         'print.manage_pricing' => ['group' => 'Printing', 'description' => 'Manage print pricing rate cards and rules.'],
         'print.manage_clients' => ['group' => 'Printing', 'description' => 'Create and manage printing clients.'],
         'agrovet.product.manage' => ['group' => 'Agrovet', 'description' => 'Manage agrovet products.'],
@@ -196,6 +197,9 @@ class TenantRoleTemplateService
         }
 
         if (in_array($industry, ['printing-branding', 'printing'], true)) {
+            if (str_contains($slug, 'print-cashier')) {
+                return ['printing.view', 'print.view', 'print.payment.record', 'shifts.view', 'shifts.manage'];
+            }
             if (str_contains($slug, 'designer')) {
                 return ['printing.view', 'print.view', 'print.create', 'print.job.create', 'print.quote.manage', 'print.manage_clients'];
             }
@@ -205,10 +209,11 @@ class TenantRoleTemplateService
             if (str_contains($slug, 'print-shop-manager')) {
                 return [
                     'printing.view', 'print.view', 'print.create', 'print.approve', 'print.production',
-                    'print.complete', 'print.cancel', 'print.override_price', 'print.manage_pricing',
+                    'print.complete', 'print.cancel', 'print.override.approve', 'print.manage_pricing',
                     'print.manage_clients', 'print.job.create', 'print.job.approve', 'print.quote.manage',
                     'print.material.manage', 'print.payment.record', 'reports.sales.view',
                     'catalog.products.manage', 'inventory.view', 'inventory.receive', 'inventory.adjust',
+                    'shifts.view', 'shifts.manage',
                 ];
             }
         }

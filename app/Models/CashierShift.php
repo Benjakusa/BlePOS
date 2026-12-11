@@ -29,6 +29,7 @@ class CashierShift extends Model
             'cash_sales' => 'decimal:2',
             'mpesa_sales' => 'decimal:2',
             'card_sales' => 'decimal:2',
+            'bank_sales' => 'decimal:2',
             'expected_cash' => 'decimal:2',
             'actual_cash' => 'decimal:2',
             'variance' => 'decimal:2',
@@ -50,6 +51,11 @@ class CashierShift extends Model
     public function sales(): HasMany
     {
         return $this->hasMany(Sale::class);
+    }
+
+    public function printJobPayments(): HasMany
+    {
+        return $this->hasMany(PrintJobPayment::class, 'cashier_shift_id');
     }
 
     public function isOpen(): bool
