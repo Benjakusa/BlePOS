@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CashierShift;
 use App\Models\Register;
 use App\Models\Shop;
+use App\Services\AccountingService;
 use App\Services\ShopContext;
 use App\Services\TenantAuditIssueService;
 use App\Services\TenantContext;
@@ -206,6 +207,7 @@ class CashierShiftController extends Controller
 
             if (bccomp($varianceStr, '0.00', 2) !== 0) {
                 $auditIssues->reportCashShiftVariance($shift, (int) $request->user()->id);
+                app(AccountingService::class)->recordCashierShiftReconciliation($shift);
             }
         });
 

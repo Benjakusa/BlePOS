@@ -3,12 +3,21 @@
 namespace App\Services;
 
 use App\Models\Account;
+use App\Models\AgrovetCreditLedger;
+use App\Models\AgrovetSale;
 use App\Models\CashierShift;
 use App\Models\Expense;
+use App\Models\FleetPayment;
+use App\Models\GaragePayment;
+use App\Models\GymPayment;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
+use App\Models\Parcel;
 use App\Models\PlatformInvoice;
 use App\Models\PlatformPayment;
+use App\Models\PrintJob;
+use App\Models\PrintJobMaterial;
+use App\Models\PrintJobPayment;
 use App\Models\Sale;
 use App\Models\Shop;
 use App\Models\Tenant;
@@ -47,7 +56,7 @@ class AccountingService
     public function seedChartOfAccounts(Tenant $tenant): void
     {
         foreach (self::STANDARD_CHART_OF_ACCOUNTS as $accountData) {
-            Account::query()->firstOrCreate(
+            Account::withoutGlobalScopes()->firstOrCreate(
                 [
                     'tenant_id' => $tenant->id,
                     'code' => $accountData['code'],
@@ -122,7 +131,7 @@ class AccountingService
         ): JournalEntry {
             $entryNumber = 'JE-'.now()->format('Ymd').'-'.strtoupper(Str::random(6));
 
-            $journalEntry = JournalEntry::query()->create([
+            $journalEntry = JournalEntry::withoutGlobalScopes()->create([
                 'tenant_id' => $tenant->id,
                 'shop_id' => $shop?->id,
                 'created_by_user_id' => $user?->id,
@@ -137,7 +146,7 @@ class AccountingService
             ]);
 
             foreach ($lines as $lineData) {
-                $account = Account::query()
+                $account = Account::withoutGlobalScopes()
                     ->where('tenant_id', $tenant->id)
                     ->findOrFail($lineData['account_id']);
 
@@ -175,25 +184,35 @@ class AccountingService
      */
     public function recordSaleJournal(Sale $sale): JournalEntry
     {
+        $existing = JournalEntry::withoutGlobalScopes()
+            ->where('tenant_id', $sale->tenant_id)
+            ->where('reference_type', 'Sale')
+            ->where('reference_id', (string) $sale->id)
+            ->first();
+        if ($existing) {
+            return $existing;
+        }
+
         $tenant = $sale->tenant;
         $this->seedChartOfAccounts($tenant);
 
         // Fetch accounts
-        $accounts = Account::query()
+        $accounts = Account::withoutGlobalScopes()
             ->where('tenant_id', $tenant->id)
-            ->whereIn('code', ['1010', '1020', '1030', '1050', '2020', '4010', '5010'])
+            ->whereIn('code', ['1010', '1020', '1030', '1040', '1050', '2020', '4010', '5010'])
             ->get()
             ->keyBy('code');
 
         $lines = [];
 
-        // 1. Debits: Payment accounts (Cash, M-Pesa, Bank/Card)
+        // 1. Debits: Payment accounts (Cash, M-Pesa, Bank/Card, Accounts Receivable for Credit)
         $changeRemaining = (string) ($sale->change_due ?? '0.00');
 
         foreach ($sale->payments as $payment) {
             $code = match ($payment->payment_method) {
                 'mpesa' => '1020',
                 'card', 'bank', 'cheque' => '1030',
+                'credit' => '1040',
                 default => '1010',
             };
 
@@ -290,9 +309,9 @@ class AccountingService
     /**
      * Record a reversing journal entry when a sale is voided.
      */
-    public function voidSaleJournal(Sale $sale, User $user, string $reason): ?JournalEntry
+    public function voidSaleJournal(Sale $sale, ?User $user, string $reason): ?JournalEntry
     {
-        $alreadyReversed = JournalEntry::query()
+        $alreadyReversed = JournalEntry::withoutGlobalScopes()
             ->where('tenant_id', $sale->tenant_id)
             ->where('reference_type', 'SaleVoid')
             ->where('reference_id', (string) $sale->id)
@@ -303,7 +322,7 @@ class AccountingService
             return null;
         }
 
-        $originalEntry = JournalEntry::query()
+        $originalEntry = JournalEntry::withoutGlobalScopes()
             ->where('tenant_id', $sale->tenant_id)
             ->where('reference_type', 'Sale')
             ->where('reference_id', (string) $sale->id)
@@ -337,8 +356,6 @@ class AccountingService
             entryDate: now()->toDateString()
         );
 
-        $originalEntry->update(['status' => 'voided']);
-
         return $reversalEntry;
     }
 
@@ -354,8 +371,8 @@ class AccountingService
 
         return DB::transaction(function () use ($shop, $user, $data, $tenant): Expense {
             $expenseAccount = isset($data['account_id'])
-                ? Account::query()->where('tenant_id', $tenant->id)->findOrFail($data['account_id'])
-                : Account::query()->where('tenant_id', $tenant->id)->where('code', '5020')->firstOrFail();
+                ? Account::withoutGlobalScopes()->where('tenant_id', $tenant->id)->findOrFail($data['account_id'])
+                : Account::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('code', '5020')->firstOrFail();
 
             $paymentCode = match ($data['payment_method'] ?? 'cash') {
                 'mpesa' => '1020',
@@ -364,13 +381,13 @@ class AccountingService
             };
 
             $paymentAccount = isset($data['payment_account_id'])
-                ? Account::query()->where('tenant_id', $tenant->id)->findOrFail($data['payment_account_id'])
-                : Account::query()->where('tenant_id', $tenant->id)->where('code', $paymentCode)->firstOrFail();
+                ? Account::withoutGlobalScopes()->where('tenant_id', $tenant->id)->findOrFail($data['payment_account_id'])
+                : Account::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('code', $paymentCode)->firstOrFail();
 
             $amount = (string) $data['amount'];
             $expenseNumber = 'EXP-'.now()->format('Ymd').'-'.strtoupper(Str::random(6));
 
-            $expense = Expense::query()->create([
+            $expense = Expense::withoutGlobalScopes()->create([
                 'tenant_id' => $tenant->id,
                 'shop_id' => $shop?->id,
                 'user_id' => $user?->id,
@@ -497,10 +514,19 @@ class AccountingService
             return null;
         }
 
-        $tenant = $shift->tenant;
+        $existing = JournalEntry::withoutGlobalScopes()
+            ->where('tenant_id', $shift->tenant_id)
+            ->where('reference_type', 'CashierShift')
+            ->where('reference_id', (string) $shift->id)
+            ->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        $tenant = $shift->tenant ?? Tenant::findOrFail($shift->tenant_id);
         $this->seedChartOfAccounts($tenant);
 
-        $accounts = Account::query()
+        $accounts = Account::withoutGlobalScopes()
             ->where('tenant_id', $tenant->id)
             ->whereIn('code', ['1010', '5030'])
             ->get()
@@ -556,8 +582,565 @@ class AccountingService
             referenceType: 'CashierShift',
             referenceId: (string) $shift->id,
             user: $shift->user,
-            entryDate: now()->toDateString()
+            entryDate: $shift->closed_at?->toDateString() ?? now()->toDateString()
         );
+    }
+
+    /**
+     * Record a settled print job payment (or refund) in the double-entry ledger idempotently.
+     */
+    public function recordPrintJobPaymentJournal(PrintJobPayment $payment, ?PrintJob $job = null, ?User $actor = null): ?JournalEntry
+    {
+        if (! in_array($payment->status, ['paid', 'refunded'], true) || (int) $payment->amount === 0) {
+            return null;
+        }
+
+        $job ??= PrintJob::withoutGlobalScopes()->find($payment->print_job_id);
+        if (! $job) {
+            return null;
+        }
+
+        $existing = JournalEntry::withoutGlobalScopes()
+            ->where('tenant_id', $job->tenant_id)
+            ->where('reference_type', 'PrintJobPayment')
+            ->where('reference_id', (string) $payment->id)
+            ->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        $tenant = Tenant::findOrFail($job->tenant_id);
+        $this->seedChartOfAccounts($tenant);
+
+        $amountMajor = bcdiv((string) abs((int) $payment->amount), '100', 2);
+        if (bccomp($amountMajor, '0.00', 2) <= 0) {
+            return null;
+        }
+
+        $payCode = $this->paymentAccountCode((string) $payment->method);
+        $accounts = Account::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->whereIn('code', [$payCode, '4010'])
+            ->get()
+            ->keyBy('code');
+
+        $payAccount = $accounts->get($payCode);
+        $revenueAccount = $accounts->get('4010');
+        if (! $payAccount || ! $revenueAccount) {
+            return null;
+        }
+
+        $shop = Shop::withoutGlobalScopes()->find($job->shop_id);
+        $user = $actor ?? ($payment->recorded_by ? User::withoutGlobalScopes()->find($payment->recorded_by) : null);
+        $isRefund = $payment->kind === 'refund' || (int) $payment->amount < 0;
+        $label = $payment->customer_receipt_number ?: "Print Job #{$job->job_number}";
+
+        $lines = $isRefund
+            ? [
+                ['account_id' => $revenueAccount->id, 'debit' => $amountMajor, 'credit' => '0.00', 'memo' => "Print job refund {$label}"],
+                ['account_id' => $payAccount->id, 'debit' => '0.00', 'credit' => $amountMajor, 'memo' => "Refund paid via {$payment->method} ({$label})"],
+            ]
+            : [
+                ['account_id' => $payAccount->id, 'debit' => $amountMajor, 'credit' => '0.00', 'memo' => "Print job {$payment->kind} via {$payment->method} ({$label})"],
+                ['account_id' => $revenueAccount->id, 'debit' => '0.00', 'credit' => $amountMajor, 'memo' => "Print job revenue {$job->job_number}"],
+            ];
+
+        return $this->recordJournalEntry(
+            tenant: $tenant,
+            lines: $lines,
+            description: $isRefund ? "Print Job Refund #{$job->job_number}" : "Print Job Payment #{$job->job_number}",
+            shop: $shop,
+            referenceType: 'PrintJobPayment',
+            referenceId: (string) $payment->id,
+            user: $user,
+            entryDate: $payment->paid_at?->toDateString() ?? $payment->created_at?->toDateString() ?? now()->toDateString()
+        );
+    }
+
+    /**
+     * Record printing material consumption (Dr COGS, Cr Inventory Asset) idempotently.
+     */
+    public function recordPrintJobMaterialJournal(PrintJobMaterial $material, ?PrintJob $job = null, ?User $actor = null): ?JournalEntry
+    {
+        if ((int) $material->line_total <= 0) {
+            return null;
+        }
+
+        $job ??= PrintJob::withoutGlobalScopes()->find($material->print_job_id);
+        if (! $job) {
+            return null;
+        }
+
+        $existing = JournalEntry::withoutGlobalScopes()
+            ->where('tenant_id', $job->tenant_id)
+            ->where('reference_type', 'PrintJobMaterial')
+            ->where('reference_id', (string) $material->id)
+            ->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        $tenant = Tenant::findOrFail($job->tenant_id);
+        $this->seedChartOfAccounts($tenant);
+
+        $amountMajor = bcdiv((string) $material->line_total, '100', 2);
+        $accounts = Account::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->whereIn('code', ['5010', '1050'])
+            ->get()
+            ->keyBy('code');
+
+        $cogsAccount = $accounts->get('5010');
+        $invAccount = $accounts->get('1050');
+        if (! $cogsAccount || ! $invAccount) {
+            return null;
+        }
+
+        $shop = Shop::withoutGlobalScopes()->find($job->shop_id);
+        $user = $actor ?? ($material->recorded_by ? User::withoutGlobalScopes()->find($material->recorded_by) : null);
+
+        return $this->recordJournalEntry(
+            tenant: $tenant,
+            lines: [
+                ['account_id' => $cogsAccount->id, 'debit' => $amountMajor, 'credit' => '0.00', 'memo' => "Material cost for {$job->job_number}"],
+                ['account_id' => $invAccount->id, 'debit' => '0.00', 'credit' => $amountMajor, 'memo' => "Inventory consumed for {$job->job_number}"],
+            ],
+            description: "Print Job Material Cost #{$job->job_number}",
+            shop: $shop,
+            referenceType: 'PrintJobMaterial',
+            referenceId: (string) $material->id,
+            user: $user,
+            entryDate: $material->recorded_at?->toDateString() ?? $material->created_at?->toDateString() ?? now()->toDateString()
+        );
+    }
+
+    /**
+     * Record a module payment or fee collection in the double-entry ledger idempotently.
+     */
+    public function recordModuleRevenueJournal(
+        Tenant $tenant,
+        ?Shop $shop,
+        string $method,
+        string $amount,
+        string $description,
+        string $referenceType,
+        string $referenceId,
+        ?User $user = null,
+        ?string $entryDate = null,
+        string $creditCode = '4010',
+    ): ?JournalEntry {
+        $amountStr = number_format((float) $amount, 2, '.', '');
+        if (bccomp($amountStr, '0.00', 2) <= 0) {
+            return null;
+        }
+
+        $existing = JournalEntry::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->where('reference_type', $referenceType)
+            ->where('reference_id', $referenceId)
+            ->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        $this->seedChartOfAccounts($tenant);
+
+        $debitCode = $this->paymentAccountCode($method);
+        $accounts = Account::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->whereIn('code', [$debitCode, $creditCode])
+            ->get()
+            ->keyBy('code');
+
+        $debitAccount = $accounts->get($debitCode);
+        $creditAccount = $accounts->get($creditCode);
+        if (! $debitAccount || ! $creditAccount) {
+            return null;
+        }
+
+        return $this->recordJournalEntry(
+            tenant: $tenant,
+            lines: [
+                ['account_id' => $debitAccount->id, 'debit' => $amountStr, 'credit' => '0.00', 'memo' => "{$description} ({$method})"],
+                ['account_id' => $creditAccount->id, 'debit' => '0.00', 'credit' => $amountStr, 'memo' => $description],
+            ],
+            description: $description,
+            shop: $shop,
+            referenceType: $referenceType,
+            referenceId: $referenceId,
+            user: $user,
+            entryDate: $entryDate ?? now()->toDateString()
+        );
+    }
+
+    /**
+     * Record an Agrovet sale (cash/mpesa/credit + COGS/inventory) idempotently.
+     */
+    public function recordAgrovetSaleJournal(AgrovetSale $sale, ?User $user = null): ?JournalEntry
+    {
+        $amountStr = number_format((float) $sale->total_amount, 2, '.', '');
+        if (bccomp($amountStr, '0.00', 2) <= 0) {
+            return null;
+        }
+
+        $existing = JournalEntry::withoutGlobalScopes()
+            ->where('tenant_id', $sale->tenant_id)
+            ->where('reference_type', 'AgrovetSale')
+            ->where('reference_id', (string) $sale->id)
+            ->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        $tenant = Tenant::findOrFail($sale->tenant_id);
+        $this->seedChartOfAccounts($tenant);
+
+        $debitCode = $this->paymentAccountCode((string) $sale->payment_type);
+        $accounts = Account::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->whereIn('code', [$debitCode, '4010', '5010', '1050'])
+            ->get()
+            ->keyBy('code');
+
+        $debitAccount = $accounts->get($debitCode);
+        $revAccount = $accounts->get('4010');
+        if (! $debitAccount || ! $revAccount) {
+            return null;
+        }
+
+        $lines = [
+            ['account_id' => $debitAccount->id, 'debit' => $amountStr, 'credit' => '0.00', 'memo' => "Agrovet Sale #{$sale->sale_number} ({$sale->payment_type})"],
+            ['account_id' => $revAccount->id, 'debit' => '0.00', 'credit' => $amountStr, 'memo' => "Agrovet Revenue #{$sale->sale_number}"],
+        ];
+
+        $sale->loadMissing('product.inventoryProduct');
+        $invProduct = $sale->product?->inventoryProduct;
+        if ($invProduct && (float) $invProduct->cost_price > 0) {
+            $costStr = bcmul(number_format((float) $invProduct->cost_price, 2, '.', ''), number_format((float) $sale->quantity, 4, '.', ''), 2);
+            if (bccomp($costStr, '0.00', 2) > 0 && $accounts->get('5010') && $accounts->get('1050')) {
+                $lines[] = ['account_id' => $accounts->get('5010')->id, 'debit' => $costStr, 'credit' => '0.00', 'memo' => "Agrovet COGS #{$sale->sale_number}"];
+                $lines[] = ['account_id' => $accounts->get('1050')->id, 'debit' => '0.00', 'credit' => $costStr, 'memo' => "Inventory Stock Deduction #{$sale->sale_number}"];
+            }
+        }
+
+        $shop = $sale->shop_id ? Shop::withoutGlobalScopes()->find($sale->shop_id) : null;
+
+        return $this->recordJournalEntry(
+            tenant: $tenant,
+            lines: $lines,
+            description: "Agrovet Sale #{$sale->sale_number}",
+            shop: $shop,
+            referenceType: 'AgrovetSale',
+            referenceId: (string) $sale->id,
+            user: $user,
+            entryDate: $sale->sold_at?->toDateString() ?? $sale->created_at?->toDateString() ?? now()->toDateString()
+        );
+    }
+
+    /**
+     * Ensure every posted operational transaction for a tenant is reflected in the double-entry ledger.
+     */
+    public function syncTenantLedger(Tenant $tenant): void
+    {
+        $tenantId = (int) $tenant->id;
+        $this->seedChartOfAccounts($tenant);
+
+        // 1. Heal historical voided Sale entries that have a posted SaleVoid reversal so nets equal 0.00
+        $voidedSaleIdsWithPostedReversal = JournalEntry::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->where('reference_type', 'SaleVoid')
+            ->where('status', 'posted')
+            ->pluck('reference_id')
+            ->all();
+
+        if ($voidedSaleIdsWithPostedReversal !== []) {
+            JournalEntry::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->where('reference_type', 'Sale')
+                ->where('status', 'voided')
+                ->whereIn('reference_id', $voidedSaleIdsWithPostedReversal)
+                ->update(['status' => 'posted']);
+        }
+
+        $refTypes = [
+            'Sale', 'SaleVoid', 'PrintJobPayment', 'PrintJobMaterial',
+            'GymPayment', 'FleetPayment', 'GaragePayment', 'AgrovetSale',
+            'AgrovetCreditRepayment', 'Parcel', 'CashierShift', 'Expense',
+        ];
+        $existingRefs = JournalEntry::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->whereIn('reference_type', $refTypes)
+            ->get(['reference_type', 'reference_id'])
+            ->groupBy('reference_type')
+            ->map(fn (Collection $rows): array => $rows->pluck('reference_id')->filter()->flip()->all());
+
+        $missingIds = function (Collection $candidateIds, string $refType) use ($existingRefs): array {
+            $recorded = $existingRefs->get($refType, []);
+
+            return $candidateIds
+                ->reject(fn ($id): bool => isset($recorded[(string) $id]))
+                ->map(fn ($id): int => (int) $id)
+                ->values()
+                ->all();
+        };
+
+        // 2. Backfill completed/voided POS sales missing a Sale or SaleVoid journal entry
+        $saleIds = Sale::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->whereIn('status', ['completed', 'voided'])
+            ->pluck('id');
+        $missingSaleIds = $missingIds($saleIds, 'Sale');
+        if ($missingSaleIds !== []) {
+            $missingSales = Sale::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->whereIn('id', $missingSaleIds)
+                ->with(['payments', 'items.product', 'shop', 'user', 'tenant'])
+                ->get();
+            foreach ($missingSales as $sale) {
+                $this->recordSaleJournal($sale);
+                if ($sale->status === 'voided') {
+                    $this->voidSaleJournal($sale, $sale->user, (string) ($sale->void_reason ?? 'Voided sale'));
+                }
+            }
+        }
+
+        // 3. Backfill Print Job payments & material consumptions
+        $printPayIds = PrintJobPayment::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->whereIn('status', ['paid', 'refunded'])
+            ->where('amount', '!=', 0)
+            ->pluck('id');
+        $missingPrintPayIds = $missingIds($printPayIds, 'PrintJobPayment');
+        if ($missingPrintPayIds !== []) {
+            PrintJobPayment::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->whereIn('id', $missingPrintPayIds)
+                ->get()
+                ->each(fn (PrintJobPayment $p) => $this->recordPrintJobPaymentJournal($p));
+        }
+
+        $printMatIds = PrintJobMaterial::query()
+            ->join('print_jobs', 'print_job_materials.print_job_id', '=', 'print_jobs.id')
+            ->where('print_jobs.tenant_id', $tenantId)
+            ->where('print_job_materials.line_total', '>', 0)
+            ->pluck('print_job_materials.id');
+        $missingPrintMatIds = $missingIds($printMatIds, 'PrintJobMaterial');
+        if ($missingPrintMatIds !== []) {
+            PrintJobMaterial::query()
+                ->whereIn('id', $missingPrintMatIds)
+                ->get()
+                ->each(fn (PrintJobMaterial $m) => $this->recordPrintJobMaterialJournal($m));
+        }
+
+        // 4. Backfill Gym, Fleet, Garage, Agrovet, Parcel, Shift Variance
+        $gymPayIds = GymPayment::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->where('amount', '>', 0)
+            ->pluck('id');
+        $missingGymPayIds = $missingIds($gymPayIds, 'GymPayment');
+        if ($missingGymPayIds !== []) {
+            GymPayment::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->whereIn('id', $missingGymPayIds)
+                ->get()
+                ->each(function (GymPayment $gp) use ($tenant): void {
+                    $shop = $gp->shop_id ? Shop::withoutGlobalScopes()->find($gp->shop_id) : null;
+                    $this->recordModuleRevenueJournal(
+                        tenant: $tenant,
+                        shop: $shop,
+                        method: (string) $gp->method,
+                        amount: (string) $gp->amount,
+                        description: 'Gym Membership Payment '.($gp->reference ? "#{$gp->reference}" : "#{$gp->id}"),
+                        referenceType: 'GymPayment',
+                        referenceId: (string) $gp->id,
+                        entryDate: $gp->paid_at?->toDateString() ?? $gp->created_at?->toDateString()
+                    );
+                });
+        }
+
+        $fleetPayIds = FleetPayment::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->where('amount', '>', 0)
+            ->pluck('id');
+        $missingFleetPayIds = $missingIds($fleetPayIds, 'FleetPayment');
+        if ($missingFleetPayIds !== []) {
+            FleetPayment::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->whereIn('id', $missingFleetPayIds)
+                ->get()
+                ->each(function (FleetPayment $fp) use ($tenant): void {
+                    $shop = $fp->shop_id ? Shop::withoutGlobalScopes()->find($fp->shop_id) : null;
+                    $this->recordModuleRevenueJournal(
+                        tenant: $tenant,
+                        shop: $shop,
+                        method: (string) $fp->method,
+                        amount: (string) $fp->amount,
+                        description: 'Fleet Booking Payment '.($fp->reference ? "#{$fp->reference}" : "#{$fp->id}"),
+                        referenceType: 'FleetPayment',
+                        referenceId: (string) $fp->id,
+                        entryDate: $fp->paid_at?->toDateString() ?? $fp->created_at?->toDateString()
+                    );
+                });
+        }
+
+        $garagePayIds = GaragePayment::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->where('amount', '>', 0)
+            ->pluck('id');
+        $missingGaragePayIds = $missingIds($garagePayIds, 'GaragePayment');
+        if ($missingGaragePayIds !== []) {
+            GaragePayment::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->whereIn('id', $missingGaragePayIds)
+                ->get()
+                ->each(function (GaragePayment $grp) use ($tenant): void {
+                    $shop = $grp->shop_id ? Shop::withoutGlobalScopes()->find($grp->shop_id) : null;
+                    $this->recordModuleRevenueJournal(
+                        tenant: $tenant,
+                        shop: $shop,
+                        method: (string) $grp->method,
+                        amount: (string) $grp->amount,
+                        description: 'Garage Job Payment '.($grp->reference ? "#{$grp->reference}" : "#{$grp->id}"),
+                        referenceType: 'GaragePayment',
+                        referenceId: (string) $grp->id,
+                        entryDate: $grp->paid_at?->toDateString() ?? $grp->created_at?->toDateString()
+                    );
+                });
+        }
+
+        $agrovetSaleIds = AgrovetSale::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->where('total_amount', '>', 0)
+            ->pluck('id');
+        $missingAgrovetSaleIds = $missingIds($agrovetSaleIds, 'AgrovetSale');
+        if ($missingAgrovetSaleIds !== []) {
+            AgrovetSale::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->whereIn('id', $missingAgrovetSaleIds)
+                ->get()
+                ->each(fn (AgrovetSale $as) => $this->recordAgrovetSaleJournal($as));
+        }
+
+        $agrovetRepIds = AgrovetCreditLedger::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->where('type', 'repayment')
+            ->where('amount', '>', 0)
+            ->pluck('id');
+        $missingAgrovetRepIds = $missingIds($agrovetRepIds, 'AgrovetCreditRepayment');
+        if ($missingAgrovetRepIds !== []) {
+            AgrovetCreditLedger::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->whereIn('id', $missingAgrovetRepIds)
+                ->get()
+                ->each(function (AgrovetCreditLedger $rep) use ($tenant): void {
+                    $shop = $rep->shop_id ? Shop::withoutGlobalScopes()->find($rep->shop_id) : null;
+                    $this->recordModuleRevenueJournal(
+                        tenant: $tenant,
+                        shop: $shop,
+                        method: (string) ($rep->method ?? 'cash'),
+                        amount: (string) $rep->amount,
+                        description: 'Agrovet Credit Repayment '.($rep->reference ? "#{$rep->reference}" : "#{$rep->id}"),
+                        referenceType: 'AgrovetCreditRepayment',
+                        referenceId: (string) $rep->id,
+                        entryDate: $rep->created_at?->toDateString(),
+                        creditCode: '1040'
+                    );
+                });
+        }
+
+        $parcelIds = Parcel::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->where('fee', '>', 0)
+            ->pluck('id');
+        $missingParcelIds = $missingIds($parcelIds, 'Parcel');
+        if ($missingParcelIds !== []) {
+            Parcel::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->whereIn('id', $missingParcelIds)
+                ->get()
+                ->each(function (Parcel $parcel) use ($tenant): void {
+                    $shop = $parcel->origin_shop_id ? Shop::withoutGlobalScopes()->find($parcel->origin_shop_id) : null;
+                    $user = $parcel->received_by ? User::withoutGlobalScopes()->find($parcel->received_by) : null;
+                    $this->recordModuleRevenueJournal(
+                        tenant: $tenant,
+                        shop: $shop,
+                        method: 'cash',
+                        amount: (string) $parcel->fee,
+                        description: "Parcel Waybill #{$parcel->tracking_number}",
+                        referenceType: 'Parcel',
+                        referenceId: (string) $parcel->id,
+                        user: $user,
+                        entryDate: $parcel->received_at?->toDateString() ?? $parcel->created_at?->toDateString()
+                    );
+                });
+        }
+
+        $shiftIds = CashierShift::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->where('status', 'closed')
+            ->whereNotNull('variance')
+            ->where('variance', '!=', 0)
+            ->pluck('id');
+        $missingShiftIds = $missingIds($shiftIds, 'CashierShift');
+        if ($missingShiftIds !== []) {
+            CashierShift::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->whereIn('id', $missingShiftIds)
+                ->get()
+                ->each(fn (CashierShift $shift) => $this->recordCashierShiftReconciliation($shift));
+        }
+
+        // 5. Backfill settled platform subscription payments into Expenses & Journal Entries
+        $recordedPlatformPayIds = Expense::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->whereNotNull('platform_payment_id')
+            ->pluck('platform_payment_id')
+            ->flip()
+            ->all();
+
+        $paidPlatformPayments = PlatformPayment::query()
+            ->where('tenant_id', $tenantId)
+            ->where('status', 'paid')
+            ->where('amount', '>', 0)
+            ->whereNotNull('platform_invoice_id')
+            ->with('invoice.tenant')
+            ->get();
+
+        foreach ($paidPlatformPayments as $platformPayment) {
+            if (! isset($recordedPlatformPayIds[$platformPayment->id]) && $platformPayment->invoice && $platformPayment->invoice->tenant) {
+                $this->recordPlatformInvoiceExpense($platformPayment->invoice, $platformPayment);
+            }
+        }
+    }
+
+    private function paymentAccountCode(string $method): string
+    {
+        return match (strtolower(trim($method))) {
+            'mpesa' => '1020',
+            'card', 'bank', 'cheque' => '1030',
+            'credit' => '1040',
+            default => '1010',
+        };
+    }
+
+    /**
+     * Aggregate posted debit and credit sums per account for a tenant.
+     *
+     * @return Collection<int, object{account_id: int, total_debits: string|float, total_credits: string|float}>
+     */
+    private function postedSumsByAccount(int $tenantId, ?string $startDate = null, ?string $endDate = null): Collection
+    {
+        return JournalEntryLine::query()
+            ->join('journal_entries', 'journal_entry_lines.journal_entry_id', '=', 'journal_entries.id')
+            ->where('journal_entries.tenant_id', $tenantId)
+            ->where('journal_entries.status', 'posted')
+            ->when($startDate, fn ($q) => $q->whereDate('journal_entries.entry_date', '>=', $startDate))
+            ->when($endDate, fn ($q) => $q->whereDate('journal_entries.entry_date', '<=', $endDate))
+            ->groupBy('journal_entry_lines.account_id')
+            ->select('journal_entry_lines.account_id')
+            ->selectRaw('COALESCE(SUM(journal_entry_lines.debit), 0) as total_debits, COALESCE(SUM(journal_entry_lines.credit), 0) as total_credits')
+            ->get()
+            ->keyBy('account_id');
     }
 
     /**
@@ -568,48 +1151,35 @@ class AccountingService
     public function getTrialBalance(Tenant $tenant, ?string $asOfDate = null): array
     {
         $tenantId = (int) $tenant->id;
-        $accounts = Account::query()
+        $accounts = Account::withoutGlobalScopes()
             ->where('tenant_id', $tenantId)
-            ->where('is_active', true)
             ->orderBy('code')
             ->get();
+
+        $sums = $this->postedSumsByAccount($tenantId, null, $asOfDate);
 
         $rows = collect();
         $grandDebit = '0.00';
         $grandCredit = '0.00';
 
         foreach ($accounts as $account) {
-            $linesQuery = JournalEntryLine::query()
-                ->where('account_id', $account->id)
-                ->whereHas('journalEntry', function ($q) use ($asOfDate, $tenantId): void {
-                    $q->where('tenant_id', $tenantId)
-                        ->where('status', 'posted');
-                    if ($asOfDate) {
-                        $q->whereDate('entry_date', '<=', $asOfDate);
-                    }
-                });
-
-            $totalDebit = (string) $linesQuery->sum('debit');
-            $totalCredit = (string) $linesQuery->sum('credit');
-
-            $openingBalance = (string) $account->opening_balance;
-            $netBalance = bcsub($totalDebit, $totalCredit, 2);
-            $netBalance = $account->isDebitNormal()
-                ? bcadd($netBalance, $openingBalance, 2)
-                : bcsub($netBalance, $openingBalance, 2);
+            $totals = $sums->get($account->id);
+            $totalDebit = number_format((float) ($totals?->total_debits ?? 0), 2, '.', '');
+            $totalCredit = number_format((float) ($totals?->total_credits ?? 0), 2, '.', '');
+            $openingBalance = number_format((float) $account->opening_balance, 2, '.', '');
 
             $debitBalance = '0.00';
             $creditBalance = '0.00';
 
             if ($account->isDebitNormal()) {
+                $netBalance = bcadd(bcsub($totalDebit, $totalCredit, 2), $openingBalance, 2);
                 if (bccomp($netBalance, '0.00', 2) >= 0) {
                     $debitBalance = $netBalance;
                 } else {
                     $creditBalance = bcsub('0.00', $netBalance, 2);
                 }
             } else {
-                $creditNet = bcsub($totalCredit, $totalDebit, 2);
-                $creditNet = bcadd($creditNet, $openingBalance, 2);
+                $creditNet = bcadd(bcsub($totalCredit, $totalDebit, 2), $openingBalance, 2);
                 if (bccomp($creditNet, '0.00', 2) >= 0) {
                     $creditBalance = $creditNet;
                 } else {
@@ -647,11 +1217,13 @@ class AccountingService
     public function getProfitAndLoss(Tenant $tenant, string $startDate, string $endDate): array
     {
         $tenantId = (int) $tenant->id;
-        $accounts = Account::query()
+        $accounts = Account::withoutGlobalScopes()
             ->where('tenant_id', $tenantId)
             ->whereIn('type', ['revenue', 'expense'])
             ->orderBy('code')
             ->get();
+
+        $sums = $this->postedSumsByAccount($tenantId, $startDate, $endDate);
 
         $revenueRows = collect();
         $cogsRows = collect();
@@ -662,18 +1234,9 @@ class AccountingService
         $totalExpenses = '0.00';
 
         foreach ($accounts as $account) {
-            $lines = JournalEntryLine::query()
-                ->where('account_id', $account->id)
-                ->whereHas('journalEntry', function ($q) use ($startDate, $endDate, $tenantId): void {
-                    $q->where('tenant_id', $tenantId)
-                        ->where('status', 'posted')
-                        ->whereDate('entry_date', '>=', $startDate)
-                        ->whereDate('entry_date', '<=', $endDate);
-                })
-                ->get();
-
-            $debit = (string) $lines->sum('debit');
-            $credit = (string) $lines->sum('credit');
+            $totals = $sums->get($account->id);
+            $debit = number_format((float) ($totals?->total_debits ?? 0), 2, '.', '');
+            $credit = number_format((float) ($totals?->total_credits ?? 0), 2, '.', '');
 
             if ($account->type === 'revenue') {
                 // Revenue: Credit - Debit (contra revenues like discounts reduce revenue)
@@ -733,11 +1296,13 @@ class AccountingService
     public function getBalanceSheet(Tenant $tenant, ?string $asOfDate = null): array
     {
         $tenantId = (int) $tenant->id;
-        $accounts = Account::query()
+        $accounts = Account::withoutGlobalScopes()
             ->where('tenant_id', $tenantId)
             ->whereIn('type', ['asset', 'liability', 'equity'])
             ->orderBy('code')
             ->get();
+
+        $sums = $this->postedSumsByAccount($tenantId, null, $asOfDate);
 
         $assetRows = collect();
         $liabilityRows = collect();
@@ -748,20 +1313,10 @@ class AccountingService
         $totalEquityBase = '0.00';
 
         foreach ($accounts as $account) {
-            $lines = JournalEntryLine::query()
-                ->where('account_id', $account->id)
-                ->whereHas('journalEntry', function ($q) use ($asOfDate, $tenantId): void {
-                    $q->where('tenant_id', $tenantId)
-                        ->where('status', 'posted');
-                    if ($asOfDate) {
-                        $q->whereDate('entry_date', '<=', $asOfDate);
-                    }
-                })
-                ->get();
-
-            $debit = (string) $lines->sum('debit');
-            $credit = (string) $lines->sum('credit');
-            $openingBalance = (string) $account->opening_balance;
+            $totals = $sums->get($account->id);
+            $debit = number_format((float) ($totals?->total_debits ?? 0), 2, '.', '');
+            $credit = number_format((float) ($totals?->total_credits ?? 0), 2, '.', '');
+            $openingBalance = number_format((float) $account->opening_balance, 2, '.', '');
 
             if ($account->type === 'asset') {
                 $amount = bcadd(bcsub($debit, $credit, 2), $openingBalance, 2);
@@ -785,7 +1340,7 @@ class AccountingService
         }
 
         // Net income from inception to asOfDate flows into Retained Earnings
-        $pnl = $this->getProfitAndLoss($tenant, '2000-01-01', $asOfDate ?? now()->toDateString());
+        $pnl = $this->getProfitAndLoss($tenant, '1970-01-01', $asOfDate ?? now()->toDateString());
         $retainedEarnings = $pnl['net_profit'];
 
         $totalEquity = bcadd($totalEquityBase, $retainedEarnings, 2);

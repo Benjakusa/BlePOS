@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Parcel;
 use App\Models\ParcelEvent;
 use App\Models\Shop;
+use App\Services\AccountingService;
 use App\Services\ShopContext;
 use App\Services\SmsAutomationDispatcher;
 use App\Services\TenantContext;
@@ -131,6 +132,20 @@ class ParcelController extends Controller
             ]);
 
             $this->recordEvent($parcel, $request, 'received', null, 'received', $data['note'] ?? 'Parcel accepted at counter.', $shopId);
+
+            if ((float) $parcel->fee > 0) {
+                app(AccountingService::class)->recordModuleRevenueJournal(
+                    tenant: $tenant,
+                    shop: ShopContext::getShop(),
+                    method: 'cash',
+                    amount: (string) $parcel->fee,
+                    description: "Parcel Waybill #{$parcel->tracking_number}",
+                    referenceType: 'Parcel',
+                    referenceId: (string) $parcel->id,
+                    user: $request->user(),
+                    entryDate: now()->toDateString()
+                );
+            }
 
             return $parcel;
         });

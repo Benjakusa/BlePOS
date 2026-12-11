@@ -14,6 +14,7 @@ use App\Models\GaragePayment;
 use App\Models\GarageVehicle;
 use App\Models\Product;
 use App\Models\Shop;
+use App\Services\AccountingService;
 use App\Services\InventoryService;
 use App\Services\ModulePaymentService;
 use App\Services\ShopContext;
@@ -255,7 +256,7 @@ class GarageController extends Controller
         ]);
         $tenant = TenantContext::getTenant();
         $payMeta = $this->payments->preparePayment($tenant->id, TenantContext::getShopId(), $data['method'], $data['amount'], 'garage', $data['reference'] ?? null);
-        GaragePayment::create([
+        $grp = GaragePayment::create([
             'job_id' => $jobCard->id,
             'amount' => $data['amount'],
             'method' => $data['method'],
@@ -264,6 +265,17 @@ class GarageController extends Controller
             'paid_at' => now(),
             'notes' => $data['notes'] ?? null,
         ]);
+        app(AccountingService::class)->recordModuleRevenueJournal(
+            tenant: $tenant,
+            shop: ShopContext::getShop(),
+            method: (string) $data['method'],
+            amount: (string) $data['amount'],
+            description: 'Garage Job Payment '.($grp->reference ? "#{$grp->reference}" : "#{$grp->id}"),
+            referenceType: 'GaragePayment',
+            referenceId: (string) $grp->id,
+            user: $r->user(),
+            entryDate: now()->toDateString()
+        );
 
         return back()->with('success', 'Payment recorded.');
     }

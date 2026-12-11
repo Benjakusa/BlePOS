@@ -24,6 +24,8 @@ class JournalEntryController extends Controller
         $tenant = TenantContext::getTenant();
         abort_if($tenant === null, 403);
 
+        $this->accountingService->syncTenantLedger($tenant);
+
         $query = JournalEntry::query()
             ->where('tenant_id', $tenant->id)
             ->with(['lines.account', 'shop', 'createdByUser'])

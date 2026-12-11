@@ -90,9 +90,11 @@
                         </td>
                     </tr>
                 @empty
-                    <tr>
-                        <td colspan="6" class="muted" style="text-align: center; padding: 24px;">No transactions recorded for this account.</td>
-                    </tr>
+                    @if(bccomp($openingBalanceDebit, '0.00', 2) === 0 && bccomp($openingBalanceCredit, '0.00', 2) === 0)
+                        <tr>
+                            <td colspan="6" class="muted" style="text-align: center; padding: 24px;">No transactions recorded for this account.</td>
+                        </tr>
+                    @endif
                 @endforelse
             </tbody>
         </table>

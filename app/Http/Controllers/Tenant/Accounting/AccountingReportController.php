@@ -21,7 +21,7 @@ class AccountingReportController extends Controller
         $tenant = TenantContext::getTenant();
         abort_if($tenant === null, 403);
 
-        $this->accountingService->seedChartOfAccounts($tenant);
+        $this->accountingService->syncTenantLedger($tenant);
         $asOfDate = $request->string('as_of_date', now()->toDateString())->value();
 
         $report = $this->accountingService->getTrialBalance($tenant, $asOfDate);
@@ -38,7 +38,7 @@ class AccountingReportController extends Controller
         $tenant = TenantContext::getTenant();
         abort_if($tenant === null, 403);
 
-        $this->accountingService->seedChartOfAccounts($tenant);
+        $this->accountingService->syncTenantLedger($tenant);
         $startDate = $request->string('start_date', now()->startOfMonth()->toDateString())->value();
         $endDate = $request->string('end_date', now()->toDateString())->value();
 
@@ -57,7 +57,7 @@ class AccountingReportController extends Controller
         $tenant = TenantContext::getTenant();
         abort_if($tenant === null, 403);
 
-        $this->accountingService->seedChartOfAccounts($tenant);
+        $this->accountingService->syncTenantLedger($tenant);
         $asOfDate = $request->string('as_of_date', now()->toDateString())->value();
 
         $report = $this->accountingService->getBalanceSheet($tenant, $asOfDate);
@@ -74,7 +74,7 @@ class AccountingReportController extends Controller
         $tenant = TenantContext::getTenant();
         abort_if($tenant === null, 403);
 
-        $this->accountingService->seedChartOfAccounts($tenant);
+        $this->accountingService->syncTenantLedger($tenant);
         $accounts = Account::query()->where('tenant_id', $tenant->id)->orderBy('code')->get();
 
         $selectedAccountId = $request->integer('account_id', $accounts->first()?->id ?? 0);

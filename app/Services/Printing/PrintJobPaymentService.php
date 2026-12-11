@@ -8,6 +8,7 @@ use App\Models\PrintJob;
 use App\Models\PrintJobPayment;
 use App\Models\TenantActivityLog;
 use App\Models\User;
+use App\Services\AccountingService;
 use App\Services\MpesaStkPushService;
 use App\Services\Printing\Exceptions\PrintJobTransitionException;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,7 @@ class PrintJobPaymentService
     public function __construct(
         private readonly MpesaStkPushService $stkPush,
         private readonly PrintFiscalizationService $fiscalization,
+        private readonly ?AccountingService $accounting = null,
     ) {}
 
     /**
@@ -66,6 +68,7 @@ class PrintJobPaymentService
             }
 
             $this->recomputeJobTotals($lockedJob);
+            $this->accounting()->recordPrintJobPaymentJournal($payment, $lockedJob, $actor);
 
             TenantActivityLog::withoutGlobalScopes()->create([
                 'tenant_id' => $lockedJob->tenant_id,
@@ -161,6 +164,7 @@ class PrintJobPaymentService
 
         if ($payment->status === 'paid') {
             $this->recomputeJobTotals($job);
+            $this->accounting()->recordPrintJobPaymentJournal($payment, $job, $actor);
         }
         if ($transitionedToPaid) {
             $this->addPaymentToShift($shift, 'mpesa', (int) $payment->amount);
@@ -209,6 +213,7 @@ class PrintJobPaymentService
 
             $job = PrintJob::withoutGlobalScopes()->lockForUpdate()->findOrFail($payment->print_job_id);
             $this->recomputeJobTotals($job);
+            $this->accounting()->recordPrintJobPaymentJournal($payment, $job);
 
             // Out-of-order guard: if already cancelled, keep cancelled and log for refund review
             if ($job->status === PrintJob::STATUS_CANCELLED) {
@@ -332,5 +337,10 @@ class PrintJobPaymentService
                 'customer_receipt_number' => 'PPR-'.$job->job_number.'-'.str_pad((string) $payment->id, 6, '0', STR_PAD_LEFT),
             ])->save();
         }
+    }
+
+    private function accounting(): AccountingService
+    {
+        return $this->accounting ?? app(AccountingService::class);
     }
 }

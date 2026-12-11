@@ -22,8 +22,8 @@ class ChartOfAccountsController extends Controller
         $tenant = TenantContext::getTenant();
         abort_if($tenant === null, 403);
 
-        // Ensure baseline accounts exist
-        $this->accountingService->seedChartOfAccounts($tenant);
+        // Ensure baseline accounts and operational ledger entries exist
+        $this->accountingService->syncTenantLedger($tenant);
 
         $query = Account::query()->where('tenant_id', $tenant->id);
 

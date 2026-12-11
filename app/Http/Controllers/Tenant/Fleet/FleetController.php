@@ -10,7 +10,9 @@ use App\Models\FleetInspection;
 use App\Models\FleetMaintenance;
 use App\Models\FleetPayment;
 use App\Models\FleetVehicle;
+use App\Services\AccountingService;
 use App\Services\ModulePaymentService;
+use App\Services\ShopContext;
 use App\Services\TenantContext;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -125,7 +127,7 @@ class FleetController extends Controller
         $tenant = TenantContext::getTenant();
         $payMeta = $this->payments->preparePayment($tenant->id, TenantContext::getShopId(), $data['method'], $data['amount'], 'fleet', $data['reference'] ?? null);
 
-        FleetPayment::create([
+        $fp = FleetPayment::create([
             'booking_id' => $booking->id,
             'type' => $data['type'],
             'amount' => $data['amount'],
@@ -134,6 +136,17 @@ class FleetController extends Controller
             'payment_meta' => $payMeta,
             'paid_at' => now(),
         ]);
+        app(AccountingService::class)->recordModuleRevenueJournal(
+            tenant: $tenant,
+            shop: ShopContext::getShop(),
+            method: (string) $data['method'],
+            amount: (string) $data['amount'],
+            description: 'Fleet Booking Payment '.($fp->reference ? "#{$fp->reference}" : "#{$fp->id}"),
+            referenceType: 'FleetPayment',
+            referenceId: (string) $fp->id,
+            user: $r->user(),
+            entryDate: now()->toDateString()
+        );
         if ($data['type'] === 'deposit') {
             $booking->update(['deposit_paid' => true]);
         }

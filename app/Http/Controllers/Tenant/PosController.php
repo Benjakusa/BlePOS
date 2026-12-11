@@ -34,6 +34,7 @@ use App\Models\Register;
 use App\Models\Sale;
 use App\Models\Shop;
 use App\Models\UnmatchedMpesaCallback;
+use App\Services\AccountingService;
 use App\Services\GymCheckinService;
 use App\Services\ModuleService;
 use App\Services\MpesaStkPushService;
@@ -571,6 +572,20 @@ class PosController extends Controller
                 $lockedShift->save();
             }
 
+            if ((float) $parcel->fee > 0) {
+                app(AccountingService::class)->recordModuleRevenueJournal(
+                    tenant: $tenant,
+                    shop: $lockedShift->shop,
+                    method: (string) $validated['payment_method'],
+                    amount: $feeStr,
+                    description: "Parcel Waybill #{$parcel->tracking_number}",
+                    referenceType: 'Parcel',
+                    referenceId: (string) $parcel->id,
+                    user: $request->user(),
+                    entryDate: now()->toDateString()
+                );
+            }
+
             return $parcel;
         });
         if ($request->wantsJson()) {
@@ -856,7 +871,7 @@ class PosController extends Controller
 
             $lockedVehicle->update(['status' => 'booked']);
 
-            FleetPayment::create([
+            $fp = FleetPayment::create([
                 'booking_id' => $booking->id,
                 'tenant_id' => $tenant->id,
                 'shop_id' => $lockedShift->shop_id,
@@ -876,6 +891,18 @@ class PosController extends Controller
                 $lockedShift->mpesa_sales = bcadd((string) $lockedShift->mpesa_sales, $depositStr, 2);
                 $lockedShift->save();
             }
+
+            app(AccountingService::class)->recordModuleRevenueJournal(
+                tenant: $tenant,
+                shop: $lockedShift->shop,
+                method: (string) $validated['payment_method'],
+                amount: $depositStr,
+                description: 'Fleet Booking Payment #'.$fp->reference,
+                referenceType: 'FleetPayment',
+                referenceId: (string) $fp->id,
+                user: $request->user(),
+                entryDate: now()->toDateString()
+            );
 
             return [$booking, $customer];
         });
@@ -982,7 +1009,7 @@ class PosController extends Controller
             $jobCard->update(['estimate_id' => $estimate->id]);
 
             if ($depositAmount > 0 && ! empty($validated['payment_method'])) {
-                GaragePayment::create([
+                $grp = GaragePayment::create([
                     'tenant_id' => $tenant->id,
                     'shop_id' => $lockedShift->shop_id,
                     'job_id' => $jobCard->id,
@@ -1002,6 +1029,18 @@ class PosController extends Controller
                     $lockedShift->mpesa_sales = bcadd((string) $lockedShift->mpesa_sales, $depositStr, 2);
                     $lockedShift->save();
                 }
+
+                app(AccountingService::class)->recordModuleRevenueJournal(
+                    tenant: $tenant,
+                    shop: $lockedShift->shop,
+                    method: (string) $validated['payment_method'],
+                    amount: $depositStr,
+                    description: 'Garage Job Payment #'.$grp->reference,
+                    referenceType: 'GaragePayment',
+                    referenceId: (string) $grp->id,
+                    user: $request->user(),
+                    entryDate: now()->toDateString()
+                );
             }
 
             return [$jobCard, $vehicle];
@@ -1753,7 +1792,7 @@ class PosController extends Controller
             ];
             $splitNote = "{$note} (Split: Cash KES {$cashStr} + M-Pesa KES {$mpesaStr})";
 
-            GymPayment::create([
+            $cashPayment = GymPayment::create([
                 'tenant_id' => $tenantId,
                 'shop_id' => $lockedShift->shop_id,
                 'subscription_id' => $subscriptionId,
@@ -1784,6 +1823,13 @@ class PosController extends Controller
             $lockedShift->mpesa_sales = bcadd((string) $lockedShift->mpesa_sales, $mpesaStr, 2);
             $lockedShift->save();
 
+            $accounting = app(AccountingService::class);
+            $tenant = TenantContext::getTenant();
+            if ($tenant) {
+                $accounting->recordModuleRevenueJournal($tenant, $lockedShift->shop, 'cash', $cashStr, "Gym Membership Payment #{$cashPayment->reference}", 'GymPayment', (string) $cashPayment->id, $request->user(), now()->toDateString());
+                $accounting->recordModuleRevenueJournal($tenant, $lockedShift->shop, 'mpesa', $mpesaStr, "Gym Membership Payment #{$primaryPayment->reference}", 'GymPayment', (string) $primaryPayment->id, $request->user(), now()->toDateString());
+            }
+
             return $primaryPayment;
         }
 
@@ -1810,6 +1856,10 @@ class PosController extends Controller
         } else {
             $lockedShift->mpesa_sales = bcadd((string) $lockedShift->mpesa_sales, $totalStr, 2);
             $lockedShift->save();
+        }
+
+        if ($tenant = TenantContext::getTenant()) {
+            app(AccountingService::class)->recordModuleRevenueJournal($tenant, $lockedShift->shop, $method, $totalStr, "Gym Membership Payment #{$payment->reference}", 'GymPayment', (string) $payment->id, $request->user(), now()->toDateString());
         }
 
         return $payment;

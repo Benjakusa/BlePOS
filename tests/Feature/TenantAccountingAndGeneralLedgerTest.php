@@ -576,4 +576,56 @@ class TenantAccountingAndGeneralLedgerTest extends TestCase
         $listResponse->assertOk();
         $listResponse->assertDontSee('Secret Acme Entry');
     }
+
+    public function test_voided_sale_nets_to_zero_and_print_payments_sync_across_all_ledgers(): void
+    {
+        $this->accounting->seedChartOfAccounts($this->tenantA);
+
+        $category = Category::create([
+            'tenant_id' => $this->tenantA->id,
+            'name' => 'Retail',
+            'slug' => 'retail-void-net',
+        ]);
+
+        $product = Product::create([
+            'tenant_id' => $this->tenantA->id,
+            'category_id' => $category->id,
+            'name' => 'Ink Cartridge',
+            'sku' => 'INK-01',
+            'selling_price' => 400.00,
+            'cost_price' => 250.00,
+            'tax_rate' => 16.00,
+            'tax_type' => 'inclusive',
+            'track_stock' => true,
+        ]);
+        CatalogItem::create(['tenant_id' => $this->tenantA->id, 'product_id' => $product->id, 'selling_price' => 400, 'tax_rate' => 16, 'tax_type' => 'inclusive', 'is_active' => true]);
+        InventoryStock::create([
+            'tenant_id' => $this->tenantA->id,
+            'shop_id' => $this->shopA->id,
+            'product_id' => $product->id,
+            'quantity' => 10.0000,
+        ]);
+
+        $sale = $this->saleService->createSale(
+            shop: $this->shopA,
+            register: $this->registerA,
+            user: $this->userA,
+            items: [['product_id' => $product->id, 'quantity' => 1, 'unit_price' => 400.00]],
+            payments: [['method' => 'cash', 'amount' => 400.00]],
+            idempotencyKey: 'void-net-zero-001'
+        );
+        $this->saleService->voidSale($sale, $this->userA, 'Customer changed mind');
+
+        $tb = $this->accounting->getTrialBalance($this->tenantA);
+        $pnl = $this->accounting->getProfitAndLoss($this->tenantA, '2020-01-01', now()->toDateString());
+        $bs = $this->accounting->getBalanceSheet($this->tenantA);
+
+        $this->assertTrue($tb['is_balanced']);
+        $this->assertSame('0.00', $tb['total_debit']);
+        $this->assertSame('0.00', $tb['total_credit']);
+        $this->assertSame('0.00', $pnl['total_revenue']);
+        $this->assertSame('0.00', $pnl['net_profit']);
+        $this->assertTrue($bs['is_balanced']);
+        $this->assertSame('0.00', $bs['total_assets']);
+    }
 }

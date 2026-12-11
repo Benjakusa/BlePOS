@@ -15,8 +15,10 @@ use App\Models\InventoryStock;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\Shop;
+use App\Services\AccountingService;
 use App\Services\InventoryService;
 use App\Services\ModulePaymentService;
+use App\Services\ShopContext;
 use App\Services\TenantContext;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -225,6 +227,8 @@ class AgrovetController extends Controller
                 ]);
                 $customer->increment('credit_balance', $total);
             }
+
+            app(AccountingService::class)->recordAgrovetSaleJournal($sale, $r->user());
         });
 
         return redirect()->route('tenant.agrovet.sales')->with('success', 'Sale recorded.');
@@ -242,7 +246,7 @@ class AgrovetController extends Controller
         $tenant = TenantContext::getTenant();
         $payMeta = $this->payments->preparePayment($tenant->id, TenantContext::getShopId(), $data['method'], $data['amount'], 'agrovet', $data['reference'] ?? null);
 
-        AgrovetCreditLedger::create([
+        $rep = AgrovetCreditLedger::create([
             'customer_id' => $customer->id,
             'type' => 'repayment',
             'amount' => $data['amount'],
@@ -251,6 +255,18 @@ class AgrovetController extends Controller
             'payment_meta' => $payMeta,
         ]);
         $customer->decrement('credit_balance', min($data['amount'], $customer->credit_balance));
+        app(AccountingService::class)->recordModuleRevenueJournal(
+            tenant: $tenant,
+            shop: ShopContext::getShop(),
+            method: (string) $data['method'],
+            amount: (string) $data['amount'],
+            description: 'Agrovet Credit Repayment '.($rep->reference ? "#{$rep->reference}" : "#{$rep->id}"),
+            referenceType: 'AgrovetCreditRepayment',
+            referenceId: (string) $rep->id,
+            user: $r->user(),
+            entryDate: now()->toDateString(),
+            creditCode: '1040'
+        );
 
         return back()->with('success', 'Repayment recorded.');
     }

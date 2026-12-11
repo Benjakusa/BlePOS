@@ -13,6 +13,7 @@ use App\Models\GymSubscription;
 use App\Models\GymTrainer;
 use App\Models\MpesaTransaction;
 use App\Models\Shop;
+use App\Services\AccountingService;
 use App\Services\GymCheckinService;
 use App\Services\ModulePaymentService;
 use App\Services\MpesaStkPushService;
@@ -508,7 +509,7 @@ class GymController extends Controller
                 $reference
             ), $splitMetaBase);
 
-            GymPayment::create([
+            $cashPay = GymPayment::create([
                 'subscription_id' => $subscription->id,
                 'member_id' => $subscription->member_id,
                 'amount' => $cashStr,
@@ -518,6 +519,17 @@ class GymController extends Controller
                 'paid_at' => now(),
                 'notes' => $splitNote,
             ]);
+            app(AccountingService::class)->recordModuleRevenueJournal(
+                tenant: TenantContext::getTenant(),
+                shop: ShopContext::getShop(),
+                method: 'cash',
+                amount: $cashStr,
+                description: 'Gym Membership Payment #'.$cashPay->reference,
+                referenceType: 'GymPayment',
+                referenceId: (string) $cashPay->id,
+                user: auth()->user(),
+                entryDate: now()->toDateString()
+            );
 
             $mpesaMeta = array_merge($this->payments->preparePayment(
                 $tenantId,
@@ -530,7 +542,7 @@ class GymController extends Controller
             $mpesaMeta['mpesa_phone'] = $data['mpesa_phone'] ?? null;
             $mpesaMeta['mpesa_transaction_id'] = ! empty($data['mpesa_transaction_id']) ? (int) $data['mpesa_transaction_id'] : null;
 
-            GymPayment::create([
+            $mpesaPay = GymPayment::create([
                 'subscription_id' => $subscription->id,
                 'member_id' => $subscription->member_id,
                 'amount' => $mpesaStr,
@@ -540,6 +552,17 @@ class GymController extends Controller
                 'paid_at' => now(),
                 'notes' => $splitNote,
             ]);
+            app(AccountingService::class)->recordModuleRevenueJournal(
+                tenant: TenantContext::getTenant(),
+                shop: ShopContext::getShop(),
+                method: 'mpesa',
+                amount: $mpesaStr,
+                description: 'Gym Membership Payment #'.$mpesaPay->reference,
+                referenceType: 'GymPayment',
+                referenceId: (string) $mpesaPay->id,
+                user: auth()->user(),
+                entryDate: now()->toDateString()
+            );
 
             return;
         }
@@ -557,7 +580,7 @@ class GymController extends Controller
             $payMeta['mpesa_transaction_id'] = ! empty($data['mpesa_transaction_id']) ? (int) $data['mpesa_transaction_id'] : null;
         }
 
-        GymPayment::create([
+        $gp = GymPayment::create([
             'subscription_id' => $subscription->id,
             'member_id' => $subscription->member_id,
             'amount' => $totalAmount,
@@ -566,6 +589,17 @@ class GymController extends Controller
             'payment_meta' => $payMeta,
             'paid_at' => now(),
         ]);
+        app(AccountingService::class)->recordModuleRevenueJournal(
+            tenant: TenantContext::getTenant(),
+            shop: ShopContext::getShop(),
+            method: (string) $data['method'],
+            amount: (string) $totalAmount,
+            description: 'Gym Membership Payment #'.$gp->reference,
+            referenceType: 'GymPayment',
+            referenceId: (string) $gp->id,
+            user: auth()->user(),
+            entryDate: now()->toDateString()
+        );
     }
 
     public function renewalMpesaStkStatus(

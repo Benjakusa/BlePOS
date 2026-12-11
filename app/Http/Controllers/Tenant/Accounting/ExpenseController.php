@@ -24,6 +24,8 @@ class ExpenseController extends Controller
         $tenant = TenantContext::getTenant();
         abort_if($tenant === null, 403);
 
+        $this->accountingService->syncTenantLedger($tenant);
+
         $query = ShopContext::hasShop()
             ? Expense::withoutGlobalScope(ShopScope::class)
                 ->where('tenant_id', $tenant->id)

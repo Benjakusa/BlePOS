@@ -14,6 +14,7 @@ use App\Models\StockMovement;
 use App\Models\Tenant;
 use App\Models\TenantActivityLog;
 use App\Models\User;
+use App\Services\AccountingService;
 use App\Services\InventoryService;
 use App\Services\Printing\Exceptions\PrintJobTransitionException;
 use App\Services\StockConsumptionResolver;
@@ -709,7 +710,7 @@ class PrintJobService
                 $unitCostMinor = ($qty + $wastage) > 0 ? (int) round($lineTotalMinor / ($qty + $wastage)) : 0;
             }
 
-            PrintJobMaterial::create([
+            $material = PrintJobMaterial::create([
                 'print_job_id' => $job->id,
                 'print_job_item_id' => $m['print_job_item_id'] ?? null,
                 'inventory_item_id' => $product->id,
@@ -721,6 +722,8 @@ class PrintJobService
                 'recorded_by' => $actor?->id,
                 'recorded_at' => now(),
             ]);
+
+            app(AccountingService::class)->recordPrintJobMaterialJournal($material, $job, $actor);
 
             $addedCost += $lineTotalMinor;
         }
