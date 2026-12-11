@@ -47,6 +47,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if (config('app.env') === 'production') {
+            \Illuminate\Support\Facades\URL::forceScheme('https');
+        }
         Gate::policy(PrintJob::class, PrintJobPolicy::class);
         if (app()->isProduction() && ! app()->runningInConsole()) {
             $problems = app(ProductionConfiguration::class)->violations();
