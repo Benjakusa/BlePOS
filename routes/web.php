@@ -110,7 +110,7 @@ Route::post('/api/mpesa/callback/{token}', [MpesaCallbackController::class, 'han
     ->withoutMiddleware([VerifyCsrfToken::class])
     ->name('mpesa.callback');
 
-Route::prefix('platform-console')->name('platform.')->middleware(['platform.headers', 'platform.https', 'platform.ip-allowlist'])->group(function (): void {
+Route::prefix('platform-console')->name('platform.')->middleware(['platform.headers', 'platform.ip-allowlist'])->group(function (): void {
     Route::get('/login', [AuthController::class, 'create'])->name('login');
     Route::post('/login', [AuthController::class, 'store'])->middleware('throttle:platform-login')->name('login.store');
     Route::get('/password/forgot', [PlatformPasswordResetController::class, 'requestForm'])->name('password.request');
