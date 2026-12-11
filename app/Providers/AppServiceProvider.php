@@ -48,7 +48,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         if ($this->app->runningInConsole()) {
-            $command = \\Illuminate\\Console\\Application::getArtisan()->getCommandName();
+            $command = \Illuminate\Console\Application::getArtisan()->getCommandName();
             if ($command === 'package:discover') {
                 return;
             }
