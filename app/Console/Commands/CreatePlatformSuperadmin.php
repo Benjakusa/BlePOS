@@ -16,7 +16,7 @@ use Illuminate\Validation\Rules\Password;
 use function Laravel\Prompts\password;
 use function Laravel\Prompts\text;
 
-#[Signature('platform:create-superadmin')]
+#[Signature('platform:create-superadmin {--name=} {--email=} {--password=}')]
 #[Description('Create the initial platform Super Administrator from a secure server prompt.')]
 class CreatePlatformSuperadmin extends Command
 {
@@ -34,14 +34,14 @@ class CreatePlatformSuperadmin extends Command
             return self::FAILURE;
         }
 
-        $name = text('Administrator name');
-        $emailAddress = mb_strtolower(text('Administrator email', validate: function (string $value): ?string {
+        $name = (string) ($this->option('name') ?: text('Administrator name'));
+        $emailAddress = mb_strtolower((string) ($this->option('email') ?: text('Administrator email', validate: function (string $value): ?string {
             $emailValidator = Validator::make(['email' => $value], [
                 'email' => ['required', 'email:rfc', 'max:255'],
             ]);
 
             return $emailValidator->fails() ? $emailValidator->errors()->first('email') : null;
-        }));
+        })));
         $validator = Validator::make(['name' => $name, 'email' => $emailAddress], [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email:rfc', 'max:255', 'unique:platform_users,email'],
@@ -55,13 +55,13 @@ class CreatePlatformSuperadmin extends Command
             return self::FAILURE;
         }
 
-        $secret = password('Set a unique password (minimum 14 characters)', validate: function (string $value): ?string {
+        $secret = (string) ($this->option('password') ?: password('Set a unique password (minimum 14 characters)', validate: function (string $value): ?string {
             $passwordValidator = Validator::make(['password' => $value], [
                 'password' => ['required', Password::min(14)->letters()->mixedCase()->numbers()->symbols()],
             ]);
 
             return $passwordValidator->fails() ? $passwordValidator->errors()->first('password') : null;
-        });
+        }));
 
         $user = DB::transaction(function () use ($role, $name, $emailAddress, $secret, $audit): ?PlatformUser {
             $lockedRole = PlatformRole::query()->whereKey($role->id)->lockForUpdate()->firstOrFail();
