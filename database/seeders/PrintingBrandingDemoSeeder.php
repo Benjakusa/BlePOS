@@ -9,6 +9,7 @@ use App\Models\InventoryStock;
 use App\Models\Plan;
 use App\Models\PrintJob;
 use App\Models\PrintJobItem;
+use App\Models\PrintJobPayment;
 use App\Models\PrintPayment;
 use App\Models\PrintQuote;
 use App\Models\Product;
@@ -268,17 +269,22 @@ class PrintingBrandingDemoSeeder extends Seeder
         ];
 
         foreach ($jobs as $data) {
-            $job = PrintJob::query()->firstOrCreate(
+            $status = $data['status'] === 'quote' ? PrintJob::STATUS_QUOTED : $data['status'];
+            $job = PrintJob::query()->updateOrCreate(
                 ['tenant_id' => $tenant->id, 'title' => $data['title']],
                 [
                     'shop_id' => $shop->id,
                     'customer_name' => $data['customer_name'],
                     'customer_phone' => $data['customer_phone'],
-                    'status' => $data['status'],
+                    'status' => $status,
+                    'quoted_total' => $data['total'] * 100,
+                    'deposit_required' => $data['deposit'] * 100,
+                    'deposit_paid' => $data['deposit'] * 100,
+                    'final_paid' => 0,
+                    'balance_due' => ($data['total'] - $data['deposit']) * 100,
                     'deposit_amount' => $data['deposit'],
                     'deposit_paid_at' => $data['deposit'] > 0 ? now()->subDays(2) : null,
                     'total_amount' => $data['total'],
-                    'balance_due' => $data['total'] - $data['deposit'],
                     'notes' => $data['notes'],
                 ],
             );
@@ -296,30 +302,37 @@ class PrintingBrandingDemoSeeder extends Seeder
                 ],
             );
 
-            if (! $job->items()->where('description', $data['item'])->exists()) {
-                PrintJobItem::query()->create([
-                    'job_id' => $job->id,
+            PrintJobItem::query()->updateOrCreate(
+                ['job_id' => $job->id, 'description' => $data['item']],
+                [
+                    'print_job_id' => $job->id,
+                    'item_type' => 'printing',
                     'tenant_id' => $tenant->id,
                     'shop_id' => $shop->id,
-                    'description' => $data['item'],
                     'quantity' => 1,
-                    'unit_price' => $data['total'],
+                    'unit_price' => $data['total'] * 100,
+                    'line_total' => $data['total'] * 100,
                     'total' => $data['total'],
                     'is_labour' => true,
-                ]);
-            }
+                ],
+            );
 
             if ($data['deposit'] > 0) {
-                PrintPayment::query()->firstOrCreate(
-                    ['job_id' => $job->id, 'type' => 'deposit'],
+                PrintPayment::query()
+                    ->where('job_id', $job->id)
+                    ->get()
+                    ->filter(fn (PrintPayment $payment) => data_get($payment->payment_meta, 'source') === 'demo_seed')
+                    ->each->delete();
+
+                PrintJobPayment::query()->updateOrCreate(
+                    ['tenant_id' => $tenant->id, 'print_job_id' => $job->id, 'kind' => 'deposit'],
                     [
-                        'tenant_id' => $tenant->id,
-                        'shop_id' => $shop->id,
-                        'amount' => $data['deposit'],
+                        'amount' => $data['deposit'] * 100,
                         'method' => 'cash',
-                        'reference' => 'DEMO-'.strtoupper(Str::random(6)),
-                        'payment_meta' => ['source' => 'demo_seed'],
+                        'receipt_number' => 'DEMO-'.strtoupper(Str::random(6)),
+                        'status' => 'paid',
                         'paid_at' => now()->subDays(2),
+                        'recorded_by' => null,
                     ],
                 );
             }

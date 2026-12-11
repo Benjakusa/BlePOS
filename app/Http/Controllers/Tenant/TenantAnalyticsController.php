@@ -7,6 +7,7 @@ use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\ModuleService;
+use App\Services\ShopContext;
 use App\Services\TenantAnalyticsService;
 use App\Services\TenantContext;
 use Illuminate\Http\Request;
@@ -32,6 +33,7 @@ class TenantAnalyticsController extends Controller
         }
 
         $shopId = $this->resolveShopId($request, $tenant);
+        $this->applyAnalyticsShopContext($tenant, $shopId, $request->user());
 
         $metrics = $this->analyticsService->getBusinessMetrics($tenant, $period, $shopId, $request->user());
         $shops = $this->visibleShops($request, $tenant);
@@ -86,6 +88,7 @@ class TenantAnalyticsController extends Controller
 
         $shopId = $this->resolveShopId($request, $tenant, $validated['shop_id'] ?? null);
         $user = $request->user();
+        $this->applyAnalyticsShopContext($tenant, $shopId, $user);
         if ($validated['export_type'] === 'shifts') {
             abort_unless($user->hasPermission('shifts.view'), 403);
         } elseif ($validated['export_type'] === 'inventory') {
@@ -151,5 +154,18 @@ class TenantAnalyticsController extends Controller
         }
 
         return $user->shops()->where('shops.tenant_id', $tenant->id)->orderBy('name')->get();
+    }
+
+    private function applyAnalyticsShopContext(Tenant $tenant, ?int $shopId, User $user): void
+    {
+        if ($shopId !== null) {
+            $shop = Shop::query()->where('tenant_id', $tenant->id)->findOrFail($shopId);
+            ShopContext::setShop($shop);
+
+            return;
+        }
+
+        abort_unless($user->isTenantOwner() || $user->hasPermission('shops.all.manage'), 403);
+        ShopContext::allowAllShops();
     }
 }

@@ -13,6 +13,10 @@ use App\Models\GymMember;
 use App\Models\GymSubscription;
 use App\Models\InventoryStock;
 use App\Models\Parcel;
+use App\Models\PrintJob;
+use App\Models\PrintJobItem;
+use App\Models\PrintJobPayment;
+use App\Models\PrintPayment;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
@@ -63,6 +67,20 @@ class TenantAnalyticsService
         ];
         $totalPaid = array_sum($paymentMethods);
 
+        $printing = $this->canViewPrintingMetrics($tenant, $user)
+            ? $this->getPrintingAnalyticsData($tenant, $startDate, $shopId)
+            : $this->emptyPrintingAnalyticsData();
+
+        $totalSales += $printing['gross_sales'];
+        $netSales += $printing['net_sales'];
+        $totalTax += $printing['tax'];
+        $orderCount += $printing['order_count'];
+        $avgTicket = $orderCount > 0 ? round($totalSales / $orderCount, 2) : 0.0;
+        foreach ($printing['payments'] as $method => $amount) {
+            $paymentMethods[$method] = ($paymentMethods[$method] ?? 0.0) + $amount;
+        }
+        $totalPaid = array_sum($paymentMethods);
+
         // Daily trend
         $dailyTrends = (clone $salesQuery)
             ->selectRaw('date(created_at) as sale_date, count(*) as count, sum(grand_total) as total')
@@ -74,7 +92,15 @@ class TenantAnalyticsService
                 'count' => (int) $r->count,
                 'total' => (float) $r->total,
             ])
-            ->toArray();
+            ->keyBy('date');
+        foreach ($printing['daily_trends'] as $printDay) {
+            $dailyTrends[$printDay['date']] = [
+                'date' => $printDay['date'],
+                'count' => ($dailyTrends[$printDay['date']]['count'] ?? 0) + $printDay['count'],
+                'total' => ($dailyTrends[$printDay['date']]['total'] ?? 0.0) + $printDay['total'],
+            ];
+        }
+        $dailyTrends = $dailyTrends->sortKeys()->values()->all();
 
         // Top selling products
         $topProducts = SaleItem::query()
@@ -97,6 +123,10 @@ class TenantAnalyticsService
                     'gross_revenue' => (float) $item->gross_revenue,
                 ];
             });
+        $topProducts = $topProducts->concat($printing['top_products'])
+            ->sortByDesc('gross_revenue')
+            ->take(10)
+            ->values();
 
         // Cashier shift performance
         $cashierStats = CashierShift::query()
@@ -151,7 +181,7 @@ class TenantAnalyticsService
             });
 
         // Industry Highlights
-        $industryStats = $this->getIndustrySpecificMetrics($tenant, $user, $shopId);
+        $industryStats = $this->getIndustrySpecificMetrics($tenant, $user, $shopId, $printing['operations']);
 
         return [
             'period' => $period,
@@ -171,13 +201,198 @@ class TenantAnalyticsService
         ];
     }
 
+    private function canViewPrintingMetrics(Tenant $tenant, ?User $user): bool
+    {
+        return $this->getModuleService()->isModuleAccessible($tenant, 'printing')
+            && (! $user || $user->hasPermission('printing.view') || $user->hasPermission('print.view'));
+    }
+
+    /** @return array<string, mixed> */
+    private function emptyPrintingAnalyticsData(): array
+    {
+        return [
+            'gross_sales' => 0.0,
+            'net_sales' => 0.0,
+            'tax' => 0.0,
+            'order_count' => 0,
+            'payments' => [],
+            'daily_trends' => [],
+            'top_products' => [],
+            'operations' => null,
+        ];
+    }
+
+    /**
+     * Aggregate accepted print jobs and their receipts alongside normal POS analytics.
+     * New payments are stored in minor units; legacy payments store KES decimals.
+     * Matching legacy rows that were backfilled during migration are counted once.
+     *
+     * @return array<string, mixed>
+     */
+    private function getPrintingAnalyticsData(Tenant $tenant, ?Carbon $startDate, ?int $shopId): array
+    {
+        $modernPayments = PrintJobPayment::query()
+            ->where('tenant_id', $tenant->id)
+            ->whereIn('status', ['paid', 'refunded'])
+            ->whereIn('kind', ['deposit', 'final', 'balance', 'full', 'refund'])
+            ->whereNotNull('paid_at')
+            ->when($startDate, fn ($q) => $q->where('paid_at', '>=', $startDate))
+            ->when($shopId, fn ($q) => $q->whereHas('printJob', fn ($job) => $job->where('shop_id', $shopId)))
+            ->get()
+            ->map(fn (PrintJobPayment $payment) => [
+                'job_id' => (int) $payment->print_job_id,
+                'kind' => $payment->kind,
+                'method' => $payment->method,
+                'amount_minor' => (int) $payment->amount,
+                'date' => $payment->paid_at->toDateString(),
+                'signature' => implode('|', [
+                    $payment->print_job_id,
+                    $payment->kind,
+                    $payment->method,
+                    (int) $payment->amount,
+                    $payment->paid_at->format('Y-m-d H:i:s'),
+                ]),
+            ]);
+
+        $legacyPayments = PrintPayment::query()
+            ->where('tenant_id', $tenant->id)
+            ->whereNotNull('paid_at')
+            ->when($startDate, fn ($q) => $q->where('paid_at', '>=', $startDate))
+            ->when($shopId, fn ($q) => $q->where('shop_id', $shopId))
+            ->get()
+            ->map(fn (PrintPayment $payment) => [
+                'job_id' => (int) $payment->job_id,
+                'kind' => $payment->type === 'balance' ? 'final' : 'deposit',
+                'method' => $payment->method,
+                'amount_minor' => (int) round((float) $payment->amount * 100),
+                'date' => $payment->paid_at->toDateString(),
+                'signature' => implode('|', [
+                    $payment->job_id,
+                    $payment->type === 'balance' ? 'final' : 'deposit',
+                    $payment->method,
+                    (int) round((float) $payment->amount * 100),
+                    $payment->paid_at->format('Y-m-d H:i:s'),
+                ]),
+            ]);
+
+        $backfilledCounts = $modernPayments->countBy('signature');
+        $rows = $modernPayments->map(fn ($row) => [
+            'job_id' => $row['job_id'],
+            'kind' => $row['kind'],
+            'method' => $row['method'],
+            'amount_minor' => $row['amount_minor'],
+            'date' => $row['date'],
+        ])->all();
+        foreach ($legacyPayments as $payment) {
+            if (($backfilledCounts[$payment['signature']] ?? 0) > 0) {
+                $backfilledCounts[$payment['signature']]--;
+
+                continue;
+            }
+
+            $rows[] = $payment;
+        }
+
+        $positivePayments = collect($rows)->filter(fn ($payment) => $payment['kind'] !== 'refund');
+        $paymentTotals = [
+            'cash' => $positivePayments->where('method', 'cash')->sum('amount_minor') / 100,
+            'mpesa' => $positivePayments->where('method', 'mpesa')->sum('amount_minor') / 100,
+            'card' => $positivePayments->where('method', 'card')->sum('amount_minor') / 100,
+            'bank' => $positivePayments->where('method', 'bank')->sum('amount_minor') / 100,
+        ];
+        $salesJobs = PrintJob::query()
+            ->where('tenant_id', $tenant->id)
+            ->whereIn('status', [
+                PrintJob::STATUS_APPROVED,
+                PrintJob::STATUS_IN_PRODUCTION,
+                PrintJob::STATUS_FINISHING,
+                PrintJob::STATUS_READY_FOR_PICKUP,
+                PrintJob::STATUS_COLLECTED,
+                PrintJob::STATUS_COMPLETED,
+            ])
+            ->when($startDate, fn ($q) => $q->where('created_at', '>=', $startDate))
+            ->when($shopId, fn ($q) => $q->where('shop_id', $shopId))
+            ->get(['id', 'quoted_total', 'total_amount', 'created_at']);
+        $grossSalesMinor = (int) $salesJobs->sum(fn (PrintJob $job) => $this->printJobQuotedTotalMinor($job));
+        $taxMinor = (int) $salesJobs->sum(fn (PrintJob $job) => round($this->printJobQuotedTotalMinor($job) * 16 / 116));
+        $dailyTrends = $salesJobs
+            ->groupBy(fn (PrintJob $job) => $job->created_at->toDateString())
+            ->map(fn ($jobs, $date) => [
+                'date' => $date,
+                'count' => $jobs->count(),
+                'total' => $jobs->sum(fn (PrintJob $job) => $this->printJobQuotedTotalMinor($job)) / 100,
+            ])
+            ->values()
+            ->all();
+
+        $salesJobIds = $salesJobs->pluck('id')->values();
+        $topProducts = $salesJobIds->isEmpty()
+            ? collect()
+            : PrintJobItem::query()
+                ->where('tenant_id', $tenant->id)
+                ->whereIn('print_job_id', $salesJobIds)
+                ->when($shopId, fn ($q) => $q->where('shop_id', $shopId))
+                ->selectRaw('description as name, SUM(quantity) as units_sold, SUM(CASE WHEN line_total > 0 THEN line_total ELSE total * 100 END) / 100.0 as gross_revenue')
+                ->groupBy('description')
+                ->orderByDesc('gross_revenue')
+                ->limit(10)
+                ->get()
+                ->map(fn ($item) => [
+                    'product_id' => null,
+                    'name' => $item->name,
+                    'sku' => 'Print service',
+                    'units_sold' => (float) $item->units_sold,
+                    'gross_revenue' => (float) $item->gross_revenue,
+                ]);
+
+        $jobQuery = PrintJob::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('status', '!=', PrintJob::STATUS_CANCELLED)
+            ->when($startDate, fn ($q) => $q->where('created_at', '>=', $startDate))
+            ->when($shopId, fn ($q) => $q->where('shop_id', $shopId));
+        $operationJobs = (clone $jobQuery)->get(['status', 'quoted_total', 'total_amount', 'deposit_amount', 'balance_due', 'fiscal_status']);
+        $operations = [
+            'orders' => (clone $jobQuery)->count(),
+            'paid_collections' => $positivePayments->sum('amount_minor') / 100,
+            'in_production' => (clone $jobQuery)->whereIn('status', [PrintJob::STATUS_IN_PRODUCTION, PrintJob::STATUS_FINISHING])->count(),
+            'ready_for_pickup' => (clone $jobQuery)->where('status', PrintJob::STATUS_READY_FOR_PICKUP)->count(),
+            'completed' => (clone $jobQuery)->whereIn('status', [PrintJob::STATUS_COLLECTED, PrintJob::STATUS_COMPLETED])->count(),
+            'outstanding_balance' => (float) $operationJobs->sum(fn (PrintJob $job) => (int) $job->quoted_total > 0
+                ? (int) $job->balance_due / 100
+                : max(0, (float) $job->total_amount - (float) $job->deposit_amount)),
+            'awaiting_fiscalization' => (clone $jobQuery)->whereIn('fiscal_status', ['pending', 'submitted', 'failed'])->count(),
+        ];
+
+        return [
+            'gross_sales' => $grossSalesMinor / 100,
+            'net_sales' => ($grossSalesMinor - $taxMinor) / 100,
+            'tax' => $taxMinor / 100,
+            'order_count' => $salesJobs->count(),
+            'payments' => $paymentTotals,
+            'daily_trends' => $dailyTrends,
+            'top_products' => $topProducts,
+            'operations' => $operations,
+        ];
+    }
+
+    private function printJobQuotedTotalMinor(PrintJob $job): int
+    {
+        return (int) $job->quoted_total > 0
+            ? (int) $job->quoted_total
+            : (int) round((float) $job->total_amount * 100);
+    }
+
     /**
      * Compute operational metrics tailored to tenant's active industry vertical.
      */
-    public function getIndustrySpecificMetrics(Tenant $tenant, ?User $user = null, ?int $shopId = null): array
+    public function getIndustrySpecificMetrics(Tenant $tenant, ?User $user = null, ?int $shopId = null, ?array $printingMetrics = null): array
     {
         $metrics = [];
         $modules = $this->getModuleService();
+
+        if ($printingMetrics !== null && $this->canViewPrintingMetrics($tenant, $user)) {
+            $metrics['printing'] = $printingMetrics;
+        }
 
         // Parcels
         if ($modules->isModuleAccessible($tenant, 'parcel-delivery') && (! $user || $user->hasPermission('parcel.view'))) {

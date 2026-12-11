@@ -68,7 +68,7 @@
             KES {{ number_format($metrics['total_tax'], 2) }}
         </div>
         <div style="font-size: 0.825rem; color: var(--text-muted);">
-            KRA eTIMS Tax Compliant
+            POS tax plus print-job VAT
         </div>
     </div>
 
@@ -122,11 +122,11 @@
 
             <div>
                 <div style="display: flex; justify-content: space-between; font-size: 0.875rem; margin-bottom: 4px;">
-                    <span><i class="bi bi-credit-card" style="color: var(--industry-highlight); margin-right: 6px;"></i> Card / Bank POS</span>
-                    <strong>KES {{ number_format($metrics['payments']['card'], 2) }}</strong>
+                    <span><i class="bi bi-credit-card" style="color: var(--industry-highlight); margin-right: 6px;"></i> Card / Bank</span>
+                    <strong>KES {{ number_format($metrics['payments']['card'] + ($metrics['payments']['bank'] ?? 0), 2) }}</strong>
                 </div>
                 @php
-                    $cardPct = $metrics['total_paid'] > 0 ? round(($metrics['payments']['card'] / $metrics['total_paid']) * 100, 1) : 0;
+                    $cardPct = $metrics['total_paid'] > 0 ? round((($metrics['payments']['card'] + ($metrics['payments']['bank'] ?? 0)) / $metrics['total_paid']) * 100, 1) : 0;
                 @endphp
                 <div style="height: 8px; width: 100%; background: transparent; border-radius: 4px; overflow: hidden; box-shadow: var(--shadow-sm);">
                     <div style="height: 100%; width: {{ $cardPct }}%; background: var(--industry-highlight);"></div>
@@ -156,7 +156,7 @@
             <i class="bi bi-boxes"></i> Industry Operations Telemetry
         </h3>
         @if(empty($metrics['industry_stats']))
-            <p class="muted" style="font-size: 0.875rem;">Standard retail point-of-sale telemetry active. Enable specialized modules for sector insights.</p>
+            <p class="muted" style="font-size: 0.875rem;">No enabled industry telemetry sources are available for this tenant and branch.</p>
         @else
             <div style="display: flex; flex-direction: column; gap: 14px;">
                 @if(isset($metrics['industry_stats']['parcels']))
@@ -200,6 +200,21 @@
                             <div><div class="muted">Total Jobs</div><strong>{{ $metrics['industry_stats']['garage']['total_jobs'] }}</strong></div>
                             <div><div class="muted">In Progress</div><strong style="color: var(--industry-highlight);">{{ $metrics['industry_stats']['garage']['in_progress'] }}</strong></div>
                             <div><div class="muted">Completed</div><strong style="color: var(--industry-supporting);">{{ $metrics['industry_stats']['garage']['completed'] }}</strong></div>
+                        </div>
+                    </div>
+                @endif
+
+                @if(isset($metrics['industry_stats']['printing']))
+                    <div style="padding: 12px; background: transparent; border-radius: 6px; box-shadow: var(--shadow-sm);">
+                        <strong style="display: block; font-size: 0.875rem; margin-bottom: 8px;"><i class="bi bi-printer"></i> Printing &amp; Production</strong>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; font-size: 0.8rem; text-align: center;">
+                            <div><div class="muted">Jobs</div><strong>{{ $metrics['industry_stats']['printing']['orders'] }}</strong></div>
+                            <div><div class="muted">In Production</div><strong>{{ $metrics['industry_stats']['printing']['in_production'] }}</strong></div>
+                            <div><div class="muted">Ready for Pickup</div><strong>{{ $metrics['industry_stats']['printing']['ready_for_pickup'] }}</strong></div>
+                            <div><div class="muted">Completed</div><strong>{{ $metrics['industry_stats']['printing']['completed'] }}</strong></div>
+                            <div><div class="muted">Paid Collections</div><strong>KES {{ number_format($metrics['industry_stats']['printing']['paid_collections'], 2) }}</strong></div>
+                            <div><div class="muted">Outstanding</div><strong>KES {{ number_format($metrics['industry_stats']['printing']['outstanding_balance'], 2) }}</strong></div>
+                            <div><div class="muted">eTIMS Pending</div><strong>{{ $metrics['industry_stats']['printing']['awaiting_fiscalization'] }}</strong></div>
                         </div>
                     </div>
                 @endif

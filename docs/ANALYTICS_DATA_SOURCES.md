@@ -4,7 +4,9 @@ Analytics screens and exports are derived from persisted application records. Em
 
 ## Tenant analytics
 
-- Sales totals, tax, discounts, tenders, trends, and top products come from completed tenant sales, sale payments, and sale items.
+- POS sales totals, discounts, tenders, trends, and product rankings come from completed tenant sales, sale payments, and sale items.
+- Printing sales totals come from accepted print jobs, scoped by tenant, branch, and selected period. Legacy work orders fall back to their stored KES totals when the newer minor-unit total is unset. Split payment tender totals come from paid print-job payments and legacy print-payment rows; backfilled legacy payment rows are deduplicated.
+- Printing tax is derived from inclusive job totals using the same 16% VAT calculation as the print-job eTIMS payload because print jobs do not store a separate tax amount.
 - Branch comparisons are limited to the requested branch or the user's assigned branches. Tenant owners and users with `shops.all.manage` can compare all tenant branches.
 - Product labels are resolved only from products belonging to the same tenant as the sale.
 - The owner dashboard's seven-day chart uses completed sales grouped by sale date and approved expenses grouped by expense date. Both datasets are scoped to the tenant and active branch when one is selected.

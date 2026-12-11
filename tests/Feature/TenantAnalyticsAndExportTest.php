@@ -3,6 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\CashierShift;
+use App\Models\PrintJob;
+use App\Models\PrintJobItem;
+use App\Models\PrintJobPayment;
+use App\Models\PrintPayment;
 use App\Models\Register;
 use App\Models\Sale;
 use App\Models\Shop;
@@ -12,6 +16,7 @@ use App\Models\TenantRole;
 use App\Models\User;
 use App\Services\ShopContext;
 use App\Services\TenantContext;
+use App\Services\TenantAnalyticsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -136,6 +141,72 @@ class TenantAnalyticsAndExportTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Daily Sales Breakdown (7d)');
+    }
+
+    public function test_printing_jobs_and_split_payments_are_included_in_business_analytics(): void
+    {
+        [$tenant, $shop] = $this->createTenantAndUser('printing-branding');
+        $paidAt = now()->subDay()->setMicrosecond(0);
+        $job = PrintJob::query()->create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'job_number' => 'PJ-ANALYTICS-001',
+            'customer_name' => 'BrightMark Customer',
+            'customer_phone' => '+254700000001',
+            'title' => 'Pull-up banner',
+            'status' => PrintJob::STATUS_IN_PRODUCTION,
+            'quoted_total' => 11600,
+            'deposit_required' => 5800,
+            'deposit_paid' => 5800,
+            'final_paid' => 0,
+            'balance_due' => 5800,
+            'total_amount' => 116.00,
+        ]);
+        PrintJobItem::query()->create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'print_job_id' => $job->id,
+            'job_id' => $job->id,
+            'item_type' => 'banner',
+            'description' => 'Pull-up banner 850 x 2000 mm',
+            'quantity' => 1,
+            'unit_price' => 11600,
+            'line_total' => 11600,
+            'total' => 116.00,
+        ]);
+        PrintJobPayment::query()->create([
+            'tenant_id' => $tenant->id,
+            'print_job_id' => $job->id,
+            'kind' => 'deposit',
+            'method' => 'mpesa',
+            'amount' => 5800,
+            'status' => 'paid',
+            'paid_at' => $paidAt,
+        ]);
+        // Legacy rows can remain after an application upgrade; matching backfills count once.
+        PrintPayment::query()->create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $shop->id,
+            'job_id' => $job->id,
+            'type' => 'deposit',
+            'method' => 'mpesa',
+            'amount' => 58.00,
+            'paid_at' => $paidAt,
+        ]);
+
+        $metrics = app(TenantAnalyticsService::class)->getBusinessMetrics($tenant, '30d', $shop->id);
+
+        $this->assertSame(116.0, $metrics['total_sales']);
+        $this->assertSame(100.0, $metrics['net_sales']);
+        $this->assertSame(16.0, $metrics['total_tax']);
+        $this->assertSame(1, $metrics['order_count']);
+        $this->assertSame(58.0, $metrics['payments']['mpesa']);
+        $this->assertSame(58.0, $metrics['total_paid']);
+        $this->assertSame('Pull-up banner 850 x 2000 mm', $metrics['top_products']->first()['name']);
+        $this->assertSame(1, $metrics['industry_stats']['printing']['in_production']);
+        $this->assertSame(58.0, $metrics['industry_stats']['printing']['outstanding_balance']);
+        $this->assertCount(1, $metrics['daily_trends']);
+        $this->assertSame(116.0, $metrics['daily_trends'][0]['total']);
     }
 
     public function test_tenant_export_center_view_renders(): void
