@@ -268,7 +268,7 @@ class PrintingController extends Controller
         return view('tenant.printing.payment-receipt', compact('job', 'payment'));
     }
 
-    public function approveJob(Request $r, PrintJob $job): RedirectResponse
+    public function approveJob(Request $r, PrintJob $job): RedirectResponse|JsonResponse
     {
         $this->authorizeTenantJob($job);
         $data = $r->validate([
@@ -276,7 +276,7 @@ class PrintingController extends Controller
             'deposit_required_kes' => ['required_if:payment_plan,deposit', 'nullable', 'numeric', 'min:0.01'],
         ]);
 
-        return $this->runTransition(fn () => $this->jobs->approve(
+        return $this->runTransition($r, $job, fn () => $this->jobs->approve(
             $job,
             $data['payment_plan'],
             (int) round(((float) ($data['deposit_required_kes'] ?? 0)) * 100),
@@ -284,7 +284,7 @@ class PrintingController extends Controller
         ), '✓ Quote approved.');
     }
 
-    public function startJob(Request $r, PrintJob $job): RedirectResponse
+    public function startJob(Request $r, PrintJob $job): RedirectResponse|JsonResponse
     {
         $this->authorizeTenantJob($job);
         $data = $r->validate([
@@ -297,7 +297,7 @@ class PrintingController extends Controller
             'stages.*' => ['required', 'in:printing,folding,binding,assembly,completion', 'distinct'],
         ]);
 
-        return $this->runTransition(fn () => $this->jobs->startProduction(
+        return $this->runTransition($r, $job, fn () => $this->jobs->startProduction(
             $job,
             $data['materials'] ?? [],
             $r->user(),
@@ -305,21 +305,21 @@ class PrintingController extends Controller
         ), 'Production started.');
     }
 
-    public function advanceProductionStage(Request $r, PrintJob $job): RedirectResponse
+    public function advanceProductionStage(Request $r, PrintJob $job): RedirectResponse|JsonResponse
     {
         $this->authorizeTenantJob($job);
 
-        return $this->runTransition(fn () => $this->jobs->advanceProductionStage($job, $r->user()), 'Production stage completed successfully.');
+        return $this->runTransition($r, $job, fn () => $this->jobs->advanceProductionStage($job, $r->user()), 'Production stage completed successfully.');
     }
 
-    public function finishingJob(Request $r, PrintJob $job): RedirectResponse
+    public function finishingJob(Request $r, PrintJob $job): RedirectResponse|JsonResponse
     {
         $this->authorizeTenantJob($job);
 
-        return $this->runTransition(fn () => $this->jobs->moveToFinishing($job, $r->user()), 'Moved to finishing.');
+        return $this->runTransition($r, $job, fn () => $this->jobs->moveToFinishing($job, $r->user()), 'Moved to finishing.');
     }
 
-    public function readyJob(Request $r, PrintJob $job): RedirectResponse
+    public function readyJob(Request $r, PrintJob $job): RedirectResponse|JsonResponse
     {
         $this->authorizeTenantJob($job);
         $data = $r->validate([
@@ -327,7 +327,7 @@ class PrintingController extends Controller
             'qc_note' => ['nullable', 'string', 'max:500'],
         ]);
 
-        return $this->runTransition(fn () => $this->jobs->markReady(
+        return $this->runTransition($r, $job, fn () => $this->jobs->markReady(
             $job,
             (bool) $data['qc_passed'],
             (string) ($data['qc_note'] ?? ''),
@@ -335,7 +335,7 @@ class PrintingController extends Controller
         ), 'Marked ready for pickup.');
     }
 
-    public function collectJob(Request $r, PrintJob $job): RedirectResponse
+    public function collectJob(Request $r, PrintJob $job): RedirectResponse|JsonResponse
     {
         $this->authorizeTenantJob($job);
         $data = $r->validate([
@@ -352,17 +352,17 @@ class PrintingController extends Controller
             'receipt_number' => $data['receipt_number'] ?? null,
         ] : null;
 
-        return $this->runTransition(fn () => $this->jobs->markCollected($job, $paymentInput, $r->user()), 'Job marked collected.');
+        return $this->runTransition($r, $job, fn () => $this->jobs->markCollected($job, $paymentInput, $r->user()), 'Job marked collected.');
     }
 
-    public function completeJob(Request $r, PrintJob $job): RedirectResponse
+    public function completeJob(Request $r, PrintJob $job): RedirectResponse|JsonResponse
     {
         $this->authorizeTenantJob($job);
 
-        return $this->runTransition(fn () => $this->jobs->complete($job, $r->user()), 'Job completed.');
+        return $this->runTransition($r, $job, fn () => $this->jobs->complete($job, $r->user()), 'Job completed.');
     }
 
-    public function cancelJob(Request $r, PrintJob $job): RedirectResponse
+    public function cancelJob(Request $r, PrintJob $job): RedirectResponse|JsonResponse
     {
         $this->authorizeTenantJob($job);
         $data = $r->validate([
@@ -370,7 +370,7 @@ class PrintingController extends Controller
             'refund_kes' => ['nullable', 'numeric', 'min:0'],
         ]);
 
-        return $this->runTransition(fn () => $this->jobs->cancel(
+        return $this->runTransition($r, $job, fn () => $this->jobs->cancel(
             $job,
             $data['reason'],
             isset($data['refund_kes']) ? (int) round(((float) $data['refund_kes']) * 100) : 0,
@@ -378,30 +378,30 @@ class PrintingController extends Controller
         ), 'Job cancelled.');
     }
 
-    public function holdJob(Request $r, PrintJob $job): RedirectResponse
+    public function holdJob(Request $r, PrintJob $job): RedirectResponse|JsonResponse
     {
         $this->authorizeTenantJob($job);
         $data = $r->validate(['reason' => ['required', 'string', 'max:500']]);
 
-        return $this->runTransition(fn () => $this->jobs->hold($job, $data['reason'], $r->user()), 'Job put on hold.');
+        return $this->runTransition($r, $job, fn () => $this->jobs->hold($job, $data['reason'], $r->user()), 'Job put on hold.');
     }
 
-    public function resumeJob(Request $r, PrintJob $job): RedirectResponse
+    public function resumeJob(Request $r, PrintJob $job): RedirectResponse|JsonResponse
     {
         $this->authorizeTenantJob($job);
 
-        return $this->runTransition(fn () => $this->jobs->resume($job, $r->user()), 'Job resumed.');
+        return $this->runTransition($r, $job, fn () => $this->jobs->resume($job, $r->user()), 'Job resumed.');
     }
 
-    public function reworkJob(Request $r, PrintJob $job): RedirectResponse
+    public function reworkJob(Request $r, PrintJob $job): RedirectResponse|JsonResponse
     {
         $this->authorizeTenantJob($job);
         $data = $r->validate(['reason' => ['required', 'string', 'max:500']]);
 
-        return $this->runTransition(fn () => $this->jobs->rework($job, $data['reason'], [], $r->user()), 'Job sent to rework.');
+        return $this->runTransition($r, $job, fn () => $this->jobs->rework($job, $data['reason'], [], $r->user()), 'Job sent to rework.');
     }
 
-    public function recordJobPayment(Request $r, PrintJob $job): RedirectResponse
+    public function recordJobPayment(Request $r, PrintJob $job): RedirectResponse|JsonResponse
     {
         $this->authorizeTenantJob($job);
         $data = $r->validate([
@@ -424,17 +424,43 @@ class PrintingController extends Controller
                 $data['receipt_number'] ?? null
             );
 
-            if ($data['method'] === 'split' && (int) $job->fresh()->balance_due > 0) {
-                $remainingKes = number_format($job->fresh()->balance_due / 100, 2);
-
-                return redirect()->route('tenant.printing.jobs.payments.receipt', [$job, $payment])
-                    ->with('success', "Cash portion recorded. This receipt is for the amount received; KES {$remainingKes} remains on the job.");
+            $freshBalance = (int) $job->fresh()->balance_due;
+            if ($data['method'] === 'split' && $freshBalance > 0) {
+                $remainingKes = number_format($freshBalance / 100, 2);
+                $message = "Cash portion recorded. This receipt is for the amount received; KES {$remainingKes} remains on the job.";
+            } else {
+                $message = '✓ Payment recorded. Print or give this receipt to the customer.';
             }
 
-            return redirect()->route('tenant.printing.jobs.payments.receipt', [$job, $payment])->with('success', '✓ Payment recorded. Print or give this receipt to the customer.');
+            $receiptUrl = route('tenant.printing.jobs.payments.receipt', [$job, $payment]);
+            if ($r->expectsJson()) {
+                session()->flash('success', $message);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => $message,
+                    'redirect_url' => $receiptUrl,
+                ]);
+            }
+
+            return redirect()->to($receiptUrl)->with('success', $message);
         } catch (PrintJobTransitionException $e) {
+            if ($r->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                ], $e->statusCode >= 400 ? $e->statusCode : 422);
+            }
+
             return back()->withErrors(['payment' => $e->getMessage()]);
         } catch (\Throwable $e) {
+            if ($r->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Payment failed: '.$e->getMessage(),
+                ], 422);
+            }
+
             return back()->withErrors(['payment' => 'Payment failed: '.$e->getMessage()]);
         }
     }
@@ -538,7 +564,7 @@ class PrintingController extends Controller
         ]);
     }
 
-    public function overrideItemPrice(Request $r, PrintJob $job, PrintJobItem $item): RedirectResponse
+    public function overrideItemPrice(Request $r, PrintJob $job, PrintJobItem $item): RedirectResponse|JsonResponse
     {
         $this->authorizeTenantJob($job);
         abort_unless((int) $item->print_job_id === (int) $job->id, 404);
@@ -548,7 +574,7 @@ class PrintingController extends Controller
             'reason' => ['required', 'string', 'max:500'],
         ]);
 
-        return $this->runTransition(fn () => $this->jobs->overrideItemPrice(
+        return $this->runTransition($r, $job, fn () => $this->jobs->overrideItemPrice(
             $item,
             (int) round(((float) $data['new_total_kes']) * 100),
             $data['reason'],
@@ -743,13 +769,38 @@ class PrintingController extends Controller
         abort_unless($request->user()?->isTenantOwner(), 403, 'Only the tenant owner can change printing rates and material configurations.');
     }
 
-    private function runTransition(callable $fn, string $successMessage): RedirectResponse
+    private function runTransition(Request $request, PrintJob $job, callable $fn, string $successMessage): RedirectResponse|JsonResponse
     {
         try {
             $fn();
 
+            if ($request->expectsJson()) {
+                $freshJob = $job->fresh(['client', 'items', 'jobPayments', 'statusHistory.changer']) ?? $job;
+                $html = view('tenant.printing.partials.job-detail-body', [
+                    'job' => $freshJob,
+                    'inlineSuccess' => $successMessage,
+                ])->render();
+
+                return response()->json([
+                    'success' => true,
+                    'message' => $successMessage,
+                    'status' => $freshJob->status,
+                    'deposit_due_kes' => round(max(0, $freshJob->deposit_required - $freshJob->deposit_paid) / 100, 2),
+                    'balance_due_kes' => round(max(0, $freshJob->balance_due) / 100, 2),
+                    'html' => $html,
+                ]);
+            }
+
             return back()->with('success', $successMessage);
         } catch (PrintJobTransitionException $e) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                    'error_code' => $e->errorCode,
+                ], $e->statusCode >= 400 ? $e->statusCode : 422);
+            }
+
             return back()->withErrors(['transition' => $e->getMessage()]);
         }
     }

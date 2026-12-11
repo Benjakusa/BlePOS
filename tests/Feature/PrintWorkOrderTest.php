@@ -501,7 +501,40 @@ class PrintWorkOrderTest extends TestCase
             ->assertOk()
             ->assertSee('Pay Deposit / Balance')
             ->assertSee('Record Payment')
-            ->assertSee('M-Pesa (STK Push)');
+            ->assertSee('M-Pesa (STK Push)')
+            ->assertSee('data-pj-async-form');
+    }
+
+    public function test_print_job_action_buttons_return_json_partial_for_instant_updates(): void
+    {
+        [$tenant, $shop, $user] = $this->createPrintingTenantUser([
+            'print.view', 'print.create', 'print.approve', 'print.production', 'print.payment.record', 'print.complete',
+        ]);
+        $client = Client::create(['tenant_id' => $tenant->id, 'name' => 'Fast Action Client', 'phone' => '0712345678']);
+        $job = app(PrintJobService::class)->create($tenant->id, $shop->id, $client->id, 'Fast Action Banner', [[
+            'item_type' => 'banner',
+            'description' => 'Vinyl banner',
+            'quantity' => 1,
+            'specs' => ['width_cm' => 100, 'height_cm' => 100, 'material' => 'vinyl', 'sides' => 'single'],
+        ]], actor: $user);
+
+        $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->postJson(route('tenant.printing.jobs.approve', $job), [
+                'payment_plan' => 'deposit',
+                'deposit_required_kes' => 200,
+            ])
+            ->assertOk()
+            ->assertJson(['success' => true, 'status' => PrintJob::STATUS_APPROVED]);
+
+        $response = $this->actingAs($user)
+            ->withSession(['active_shop_id' => $shop->id])
+            ->postJson(route('tenant.printing.jobs.start', $job), [
+                'stages' => ['printing'],
+            ]);
+
+        $response->assertStatus(409)
+            ->assertJson(['success' => false, 'error_code' => 'deposit_not_met']);
     }
 
     public function test_print_job_unknown_stk_outcome_returns_202_and_keeps_payment_pending(): void
