@@ -50,18 +50,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(PrintJob::class, PrintJobPolicy::class);
         if (app()->isProduction() && ! app()->runningInConsole()) {
             $problems = app(ProductionConfiguration::class)->violations();
-            $viteManifestPath = public_path('build/manifest.json');
-            $viteManifest = is_file($viteManifestPath)
-                ? json_decode((string) file_get_contents($viteManifestPath), true)
-                : null;
-            foreach (['resources/css/app.css', 'resources/js/app.js'] as $entrypoint) {
-                $compiledFile = is_array($viteManifest) ? data_get($viteManifest, $entrypoint.'.file') : null;
-
-                if (! is_string($compiledFile) || ! is_file(public_path('build/'.$compiledFile))) {
-                    $problems[] = 'the Vite production build is missing or incomplete; run npm run build before deployment';
-                    break;
-                }
-            }
             if ($problems !== []) {
                 throw new \RuntimeException('Unsafe production configuration: '.implode('; ', $problems).'.');
             }
