@@ -154,6 +154,13 @@ class Product extends Model
 
     public function imageUrl(): ?string
     {
-        return $this->image_path ? Storage::url($this->image_path) : null;
+        if (! $this->image_path) {
+            return null;
+        }
+
+        $url = Storage::url($this->image_path);
+        
+        // Force HTTPS to prevent browser mixed-content blocking
+        return str_replace('http://', 'https://', $url);
     }
 }
