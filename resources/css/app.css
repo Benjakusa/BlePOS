@@ -3307,8 +3307,18 @@ body.motion-modal-open #app { filter: blur(4px); }
 .app-shell .stat-value { font-size: 18px; }
 .app-shell :is(button, .btn) {
   max-width: 100%;
-  overflow-x: auto;
+  overflow: visible;
   justify-content: center;
+}
+.app-shell :is(.top-bar-actions, .page-header-actions, .card-actions,
+  .form-actions, .table-actions, .button-group, .actions, .toolbar) {
+  flex-wrap: wrap !important;
+  max-width: 100%;
+  overflow: visible !important;
+}
+.app-shell :is(.top-bar-actions, .page-header-actions, .card-actions,
+  .form-actions, .table-actions, .button-group, .actions, .toolbar) > :is(button, .btn) {
+  flex: 0 0 auto;
 }
 
 @media (max-width: 767px) {
@@ -3327,6 +3337,11 @@ body.motion-modal-open #app { filter: blur(4px); }
     overflow-x: auto;
     overscroll-behavior-inline: contain;
     -webkit-overflow-scrolling: touch;
+  }
+  .app-shell .page-body [style*="display: flex"]:has(> button, > .btn),
+  .app-shell .page-body [style*="display:flex"]:has(> button, > .btn) {
+    flex-wrap: wrap !important;
+    overflow: visible !important;
   }
   .app-shell :is(button, .btn) { white-space: nowrap !important; }
 }
