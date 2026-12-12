@@ -17,6 +17,14 @@ class MigrateProductImagesToDefaultDisk extends Command
     {
         $source = Storage::disk('public');
         $targetDiskName = (string) config('filesystems.default');
+        $targetDriver = config("filesystems.disks.{$targetDiskName}.driver");
+
+        if ($targetDriver !== 's3') {
+            $this->components->error("Default disk '{$targetDiskName}' is not S3. Run this migration in the production environment where FILESYSTEM_DISK=s3.");
+
+            return self::FAILURE;
+        }
+
         $target = Storage::disk($targetDiskName);
         $dryRun = (bool) $this->option('dry-run');
         $copied = 0;
