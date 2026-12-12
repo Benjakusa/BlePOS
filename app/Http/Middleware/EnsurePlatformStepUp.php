@@ -39,7 +39,7 @@ class EnsurePlatformStepUp
                     'tenant_id' => is_object($tenantParameter) && method_exists($tenantParameter, 'getKey')
                         ? $tenantParameter->getKey()
                         : $tenantParameter,
-                    'input' => $request->except(['_token', '_method']),
+                    'input' => $request->except(['_token', '_method', 'api_key']),
                 ]);
                 $request->session()->put('url.intended', route('platform.step-up'));
 
@@ -48,7 +48,7 @@ class EnsurePlatformStepUp
 
             $request->session()->put(
                 'platform_step_up_old_input',
-                $request->except(['_token', '_method', 'password', 'code', 'consumer_secret', 'passkey', 'security_credential']),
+                $request->except(['_token', '_method', 'password', 'code', 'api_key', 'consumer_secret', 'passkey', 'security_credential']),
             );
 
             return redirect()->route('platform.step-up');

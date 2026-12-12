@@ -36,6 +36,6 @@ class TenantInvitationController extends Controller
             return back()->withErrors(['email' => 'This invitation is invalid, expired, or already used.']);
         }
 
-        return redirect()->route('tenant.login')->with('status', 'Password set. You can now sign in to SangoPOS.');
+        return redirect()->route('tenant.login')->with('status', 'Password set. You can now sign in to sangoPOS.');
     }
 }

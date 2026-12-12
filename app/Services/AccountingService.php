@@ -483,7 +483,7 @@ class AccountingService
                 'tax_amount' => '0.00',
                 'payment_method' => $paymentMethod,
                 'expense_date' => $payment->paid_at?->toDateString() ?? now()->toDateString(),
-                'description' => 'SangoPOS subscription invoice '.$invoice->invoice_number,
+                'description' => 'sangoPOS subscription invoice '.$invoice->invoice_number,
                 'receipt_reference' => $payment->gateway_reference ?: $payment->payment_reference,
             ]);
         } finally {

@@ -96,7 +96,7 @@ class WorkspaceNotificationService
     public function invoiceIssued(PlatformInvoice $invoice): void
     {
         $this->tenantUsers($invoice->tenant_id, [
-            'title' => 'New invoice from SangoPOS',
+            'title' => 'New invoice from sangoPOS',
             'message' => "{$invoice->invoice_number} is due {$invoice->due_date->format('d M Y')}.",
             'url' => route('tenant.subscription.index'),
             'kind' => 'invoice',

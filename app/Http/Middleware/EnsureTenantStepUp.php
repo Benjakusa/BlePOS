@@ -40,7 +40,7 @@ class EnsureTenantStepUp
             $request->session()->put('url.intended', $returnUrl);
             $request->session()->put(
                 'tenant_step_up_old_input',
-                $request->except(['_token', '_method', 'password', 'code', 'consumer_secret', 'passkey', 'security_credential']),
+                $request->except(['_token', '_method', 'password', 'code', 'api_key', 'consumer_secret', 'passkey', 'security_credential']),
             );
 
             return redirect()->route('tenant.step-up');

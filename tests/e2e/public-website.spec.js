@@ -7,11 +7,11 @@ test('public website navigation and layout work on desktop and mobile', async ({
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto('/');
 
-    await expect(page).toHaveTitle(/SangoPOS/);
-    await expect(page.locator('.banner-section h1').first()).toContainText(/SangoPOS for businesses|Keep daily service moving|Stay in control at every counter/);
+    await expect(page).toHaveTitle(/sangoPOS/);
+    await expect(page.locator('.banner-section h1').first()).toContainText(/sangoPOS for businesses|Keep daily service moving|Stay in control at every counter/);
     const desktopNavigation = page.locator('nav.main-menu.navbar-expand-md');
     await expect(desktopNavigation).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Sign in to SangoPOS' })).toHaveAttribute('href', /\/sign-in$/);
+    await expect(page.getByRole('link', { name: 'Sign in to sangoPOS' })).toHaveAttribute('href', /\/sign-in$/);
     await expect(desktopNavigation.getByRole('link', { name: 'Solutions' })).toHaveAttribute('href', /\/solutions$/);
     await expect(page.locator('.header-upper .outer-box').getByRole('link', { name: 'Get Started' })).toHaveAttribute('href', /\/contact$/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -36,7 +36,7 @@ test('public website navigation and layout work on desktop and mobile', async ({
 
 test('public sign in opens the existing tenant authentication page', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', { name: 'Sign in to SangoPOS' }).click();
+    await page.getByRole('link', { name: 'Sign in to sangoPOS' }).click();
 
     await expect(page).toHaveURL(/\/sign-in$/);
     await expect(page.getByRole('heading', { name: 'Choose your sign-in' })).toBeVisible();

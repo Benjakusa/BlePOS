@@ -201,7 +201,7 @@
             </p>
             <p><strong>Status:</strong> <span class="badge" style="background: transparent; color: var(--clr-muted); box-shadow: var(--shadow-sm);">BLOCKED-ON-CERTIFICATION</span></p>
             <p style="font-size: 12px; color: #78350f; margin-bottom: 0;">
-                Platform invoice fiscalisation under SangoPOS platform PIN is held until regulatory sandbox certification completes.
+                Platform invoice fiscalisation under sangoPOS platform PIN is held until regulatory sandbox certification completes.
             </p>
         </div>
 

@@ -26,7 +26,7 @@
         <x-input type="password" name="consumer_secret" label="Consumer Secret (Encrypted)" autocomplete="new-password" spellcheck="false" helper="Encrypted and never displayed. Leave blank to keep existing." />
         <x-input type="password" name="initiator_name" label="Initiator Name (optional — {{ $credential->initiator_name ? 'Encrypted' : 'Not set' }})" autocomplete="new-password" spellcheck="false" helper="Leave blank to keep existing encrypted value." />
         <x-input type="password" name="security_credential" label="Security Credential (optional — {{ $credential->security_credential ? 'Encrypted' : 'Not set' }})" autocomplete="new-password" spellcheck="false" helper="Leave blank to keep existing encrypted value." />
-        <p class="muted">SangoPOS generates a private callback endpoint for this credential.</p>
+        <p class="muted">sangoPOS generates a private callback endpoint for this credential.</p>
         <x-input type="toggle" name="is_active" label="Active" value="1" :checked="old('is_active', $credential->is_active)" />
         <x-input type="toggle" name="is_default" label="Default for Environment" value="1" :checked="old('is_default', $credential->is_default)" />
         <div style="display: flex; gap: 10px;">

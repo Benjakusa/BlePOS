@@ -27,7 +27,7 @@ class PublicContactMail extends Mailable
     {
         return new Envelope(
             replyTo: [new Address($this->email, $this->name)],
-            subject: 'New SangoPOS onboarding enquiry',
+            subject: 'New sangoPOS onboarding enquiry',
         );
     }
 

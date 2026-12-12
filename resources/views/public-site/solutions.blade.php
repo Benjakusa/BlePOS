@@ -1,9 +1,9 @@
 @extends('public-site.layout')
-@section('title', 'SangoPOS Solutions')
+@section('title', 'sangoPOS Solutions')
 @section('content')
 @include('public-site.partials.page-title', ['pageTitle' => 'Solutions'])
 <main>
-    <section class="experiance-section" style="background-image:url('{{ asset('sangopos-template/assets/images/background/pattern-6.png') }}')"><div class="auto-container"><div class="sec-title centered"><div class="title">EXPERIENCE. EXECUTION. EXCELLENCE.</div><h2>SangoPOS Business Solutions</h2></div>
+    <section class="experiance-section" style="background-image:url('{{ asset('sangopos-template/assets/images/background/pattern-6.png') }}')"><div class="auto-container"><div class="sec-title centered"><div class="title">EXPERIENCE. EXECUTION. EXCELLENCE.</div><h2>sangoPOS Business Solutions</h2></div>
         <div class="experiance-info-tabs"><div class="experiance-tabs tabs-box">
             <ul class="tab-btns tab-buttons clearfix">
                 <li data-tab="#sango-retail" class="tab-btn active-btn">RETAIL<br>MANAGEMENT</li>
@@ -29,11 +29,11 @@
             <div class="col-lg-4 col-md-6 col-sm-12"><div class="sango-hardware-card"><img src="{{ asset('Assets/'.$image) }}" alt="{{ $caption }} POS equipment example" loading="lazy"><h4>{{ $caption }}</h4></div></div>
         @endforeach
     </div></div></section>
-    <section class="faq-page-section"><div class="auto-container"><div class="sec-title centered"><div class="title">SANGOPOS SOLUTIONS</div><h2>SUITABLE FOR DIFFERENT BUSINESSES</h2></div><div class="row clearfix">
+    <section class="faq-page-section"><div class="auto-container"><div class="sec-title centered"><div class="title">sangoPOS SOLUTIONS</div><h2>SUITABLE FOR DIFFERENT BUSINESSES</h2></div><div class="row clearfix">
         @foreach([['SALES & PAYMENTS','Manage checkout, supported tenders, transactions and cashier shifts.'],['INVENTORY','Maintain product records, stock movements and available quantities.'],['CUSTOMERS & SUPPLIERS','Keep customer and supplier records close to business transactions.'],['REPORTS & TEAMS','Review business activity and give staff role-based access.']] as [$heading,$copy])
             <div class="column col-lg-6 col-md-12 col-sm-12"><ul class="accordion-box"><li class="accordion block"><div class="acc-btn active">{{ $heading }}<div class="icon fa fa-angle-right"></div></div><div class="acc-content current"><div class="content"><div class="text">{{ $copy }}</div></div></div></li></ul></div>
         @endforeach
     </div></div></section>
-    <section class="call-to-action-section" style="background-image:url('{{ asset('sangopos-template/assets/images/background/pattern-3.png') }}')"><div class="auto-container"><div class="row clearfix"><div class="heading-column col-lg-8 col-md-12 col-sm-12"><div class="inner-column"><h2>Find the right SangoPOS setup for your business.</h2></div></div><div class="button-column col-lg-4 col-md-12 col-sm-12"><div class="inner-column"><a href="{{ route('public.contact') }}" class="theme-btn btn-style-two"><span class="txt">Get Started</span></a></div></div></div></div></section>
+    <section class="call-to-action-section" style="background-image:url('{{ asset('sangopos-template/assets/images/background/pattern-3.png') }}')"><div class="auto-container"><div class="row clearfix"><div class="heading-column col-lg-8 col-md-12 col-sm-12"><div class="inner-column"><h2>Find the right sangoPOS setup for your business.</h2></div></div><div class="button-column col-lg-4 col-md-12 col-sm-12"><div class="inner-column"><a href="{{ route('public.contact') }}" class="theme-btn btn-style-two"><span class="txt">Get Started</span></a></div></div></div></div></section>
 </main>
 @endsection

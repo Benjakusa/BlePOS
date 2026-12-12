@@ -32,8 +32,8 @@
         </div>
         <div class="muted" style="font-size: 13px; margin-top: 6px;">
             {{ $metrics['etims_status'] === 'CERTIFIED'
-                ? 'All internal checks have passed and KRA approval evidence for this SangoPOS product/version has been recorded.'
-                : 'Regulatory placeholder active. This is an internal readiness tracker, not a KRA certification. SangoPOS submits through DigiTax; KRA sandbox vetting and approval evidence for the SangoPOS product/version are not recorded, so production certification remains blocked.' }}
+                ? 'All internal checks have passed and KRA approval evidence for this sangoPOS product/version has been recorded.'
+                : 'Regulatory placeholder active. This is an internal readiness tracker, not a KRA certification. sangoPOS submits through DigiTax; KRA sandbox vetting and approval evidence for the sangoPOS product/version are not recorded, so production certification remains blocked.' }}
         </div>
         <div class="muted" style="font-size:12px;margin-top:8px;">
             <a href="https://www.kra.go.ke/business/etims-electronic-tax-invoice-management-system/learn-about-etims/etims-system-to-system-integration" target="_blank" rel="noopener noreferrer">KRA system-to-system certification guidance</a>

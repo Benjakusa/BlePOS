@@ -1,11 +1,12 @@
 /* ============================================================
-   SangoPOS Unified Input Controller
+   sangoPOS Unified Input Controller
    Handles floating labels, autofill, validation, custom select,
    password toggle, search debounce, money/phone formatting,
    textarea auto-grow/counter, and file dropzones.
    ============================================================ */
 
 import './action-states.js';
+import './brand-format.js';
 
 (function () {
     'use strict';
@@ -814,7 +815,7 @@ import './action-states.js';
 })();
 
 /* ============================================================
-   SangoPOS Light / Dark Mode Theme Controller
+   sangoPOS Light / Dark Mode Theme Controller
    ============================================================ */
 (function () {
     'use strict';
@@ -874,7 +875,7 @@ import './action-states.js';
 })();
 
 /* ============================================================
-   SangoPOS Motion System
+   sangoPOS Motion System
    ============================================================ */
 (function () {
     'use strict';

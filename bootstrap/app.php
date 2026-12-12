@@ -40,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
             StartSession::class => StartBleposSession::class,
         ]);
         $middleware->web(append: [
+            EnforcePlatformHttps::class,
             WebSecurityHeaders::class,
         ]);
         $middleware->insertBeforeInGroup('web', SubstituteBindings::class, ResolveTenantForRouteBinding::class);
@@ -87,6 +88,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['api_key']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

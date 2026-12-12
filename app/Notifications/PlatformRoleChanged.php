@@ -33,7 +33,7 @@ class PlatformRoleChanged extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('SangoPOS platform access changed')
+            ->subject('sangoPOS platform access changed')
             ->greeting('Hello '.$notifiable->name.',')
             ->line('Your platform role “'.$this->roleName.'” was '.$this->change.'.')
             ->line('Changed by: '.$this->changedBy)

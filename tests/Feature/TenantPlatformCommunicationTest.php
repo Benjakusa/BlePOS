@@ -99,7 +99,7 @@ class TenantPlatformCommunicationTest extends TestCase
         $this->assertDatabaseHas('notifications', [
             'notifiable_type' => User::class,
             'notifiable_id' => $owner->id,
-            'data->title' => 'New invoice from SangoPOS',
+            'data->title' => 'New invoice from sangoPOS',
         ]);
         $this->actingAs($owner)->get(route('tenant.subscription.index'))
             ->assertOk()
@@ -107,7 +107,7 @@ class TenantPlatformCommunicationTest extends TestCase
             ->assertSee('Due in 3 days');
 
         $notification = $owner->fresh()->unreadNotifications()->firstOrFail();
-        $this->actingAs($owner)->get(route('tenant.notifications.index'))->assertOk()->assertSee('New invoice from SangoPOS');
+        $this->actingAs($owner)->get(route('tenant.notifications.index'))->assertOk()->assertSee('New invoice from sangoPOS');
         $this->actingAs($owner)->post(route('tenant.notifications.read', $notification->id))->assertRedirect(route('tenant.subscription.index'));
 
         $otherOwner = User::withoutGlobalScopes()->where('email', 'hotel.owner@blepos.co.ke')->firstOrFail();

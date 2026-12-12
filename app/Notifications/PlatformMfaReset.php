@@ -29,7 +29,7 @@ class PlatformMfaReset extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('SangoPOS platform MFA reset')
+            ->subject('sangoPOS platform MFA reset')
             ->greeting('Hello '.$notifiable->name.',')
             ->line('An approved administrator reset your platform multi-factor authentication.')
             ->line('Changed by: '.$this->changedBy)

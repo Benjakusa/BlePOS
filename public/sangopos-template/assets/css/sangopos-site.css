@@ -1,9 +1,10 @@
-/* SangoPOS public site refinements. */
+/* sangoPOS public site refinements. */
 .sangopos-brand-logo { width: 47px; height: 47px; object-fit: contain; }
 .sango-logo-lockup { display: inline-flex !important; align-items: center; gap: 9px; }
 .sango-logo-lockup img { flex: 0 0 auto; width: 47px !important; height: 47px !important; object-fit: contain; }
-.sango-logo-lockup > span { color: #0f2345; font: 800 20px/1.1 Montserrat, sans-serif; letter-spacing: -.45px; white-space: nowrap; }
-.sango-brand-pos { color: #ffeb00; font: inherit; }
+.sango-logo-lockup > span { color: #0f2345; font: 400 20px/1.1 Montserrat, sans-serif; letter-spacing: -.45px; white-space: nowrap; }
+.sango-brand-sango { color: inherit; font-weight: 400; text-transform: lowercase; }
+.sango-brand-pos { color: #ff0000; font: inherit; font-weight: 800; text-transform: uppercase; }
 .sango-logo-lockup > span > .sango-brand-pos { text-shadow: 0 1px 1px rgba(15, 35, 69, .65); }
 .main-header .btn-box .theme-btn, .sticky-header .theme-btn { white-space: nowrap; }
 .main-header .header-top .sango-signin-link { display: inline-flex; align-items: center; gap: 7px; color: #fff; font-size: 13px; font-weight: 700; }
@@ -11,9 +12,9 @@
 .main-header .header-top .sango-signin-link:hover { color: #7dd3fc; }
 .main-footer .logo-widget .logo img { width: 47px !important; height: 47px !important; object-fit: contain; }
 .main-footer .logo-widget .sango-logo-lockup > span,
-.sidebar-info-contents .content-inner .logo .sango-logo-lockup > span { color: #fff; }
+.sidebar-info-contents .content-inner .logo .sango-logo-lockup > span { color: #fff; font-weight: 400; }
 .main-footer .logo-widget .sango-logo-lockup > span > .sango-brand-pos,
-.sidebar-info-contents .content-inner .logo .sango-logo-lockup > span > .sango-brand-pos { color: #ffeb00; }
+.sidebar-info-contents .content-inner .logo .sango-brand-pos { color: #ff0000; }
 .main-footer .sango-explore-widget, .main-footer .sango-explore-widget h5 { text-align: center; }
 .main-footer .sango-explore-widget .footer-nav { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; text-align: center; }
 .main-footer .sango-explore-widget .footer-nav li { display: block; margin: 0; padding: 0; border: 0; line-height: 1.5; }
@@ -127,7 +128,12 @@
   .main-header .header-upper .auto-container { min-height: 72px; display: flex; align-items: center; }
   .main-header .header-top .info-list li { margin-right: 10px; font-size: 10px; }
   .main-header .header-top .auto-container > .clearfix { display: flex; align-items: center; justify-content: space-between; }
-  .main-header .header-top .top-left, .main-header .header-top .top-right { float: none; }
+  .main-header .header-top .top-left, .main-header .header-top .top-right { display: block; float: none; }
+  .main-header .header-top .top-left { min-width: 0; }
+  .main-header .header-top .info-list { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; }
+  .main-header .header-top .info-list li { margin: 0; white-space: nowrap; }
+  .main-header .header-top .info-list li a { padding-left: 17px; white-space: nowrap; }
+  .main-header .header-top .info-list li .icon { font-size: 12px; }
   .main-header .header-top .top-right { display: block; width: auto; text-align: right; }
   .main-header .header-top .top-right .social-box li { margin-left: 0; }
   .main-header .header-top .sango-signin-link { font-size: 12px; }
@@ -203,7 +209,7 @@
 }
 
 @media (max-width: 599px) {
-  .main-header .header-top .auto-container > .clearfix { justify-content: flex-end; }
+  .main-header .header-top .auto-container > .clearfix { justify-content: space-between; gap: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#ffffff">
-    <title>Sign in to SangoPOS</title>
+    <title>Sign in to sangoPOS</title>
     <style>
         * { box-sizing: border-box; }
         html, body { min-height: 100%; margin: 0; }
@@ -13,7 +13,8 @@
         .signin-card { width: min(100%, 620px); padding: 38px; border: 1px solid #e1e8f0; border-radius: 16px; background: #fff; box-shadow: 0 18px 54px rgba(16, 35, 69, .1); }
         .signin-brand { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 30px; color: #102345; font-size: 22px; font-weight: 800; text-decoration: none; }
         .signin-brand img { width: 48px; height: 48px; object-fit: contain; }
-        .signin-brand-pos { color: #ffeb00; text-shadow: 0 1px 1px rgba(16, 35, 69, .65); }
+        .signin-brand-sango { font-weight: 400; text-transform: lowercase; }
+        .signin-brand-pos { color: #ff0000; font-weight: 800; text-transform: uppercase; text-shadow: 0 1px 1px rgba(16, 35, 69, .65); }
         h1 { margin: 0 0 10px; color: #102345; font-size: clamp(25px, 6vw, 31px); line-height: 1.2; text-align: center; }
         .signin-intro { margin: 0 0 28px; color: #627086; line-height: 1.6; text-align: center; }
         .signin-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -35,9 +36,9 @@
 <body>
     <main class="signin-page">
         <section class="signin-card" aria-labelledby="signin-title">
-            <a class="signin-brand" href="{{ route('home') }}" aria-label="SangoPOS home">
+            <a class="signin-brand" href="{{ route('home') }}" aria-label="sangoPOS home">
                 <img src="{{ asset('Assets/Logo blue.png') }}" alt="">
-                <span>Sango<span class="signin-brand-pos">POS</span></span>
+                <span><span class="signin-brand-sango">sango</span><span class="signin-brand-pos">POS</span></span>
             </a>
             <h1 id="signin-title">Choose your sign-in</h1>
             <p class="signin-intro">Select the account type you use to continue.</p>
@@ -53,7 +54,7 @@
                     <span class="signin-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5m-2 4h4v4H6zm8 0h4m-4 4h4"/></svg>
                     </span>
-                    <span class="signin-option-copy"><strong>Admin</strong><small>Sign in to the SangoPOS platform console</small></span>
+                    <span class="signin-option-copy"><strong>Admin</strong><small>Sign in to the sangoPOS platform console</small></span>
                     <span class="signin-arrow" aria-hidden="true">&rsaquo;</span>
                 </a>
             </div>

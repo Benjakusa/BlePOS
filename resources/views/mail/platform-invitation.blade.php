@@ -11,8 +11,8 @@
 </head>
 <body>
     <div class="box">
-        <h2 style="margin-top: 0; font-size: 20px; color: #0F172A;">SangoPOS Platform Invitation</h2>
-        <p>You have been invited to join the SangoPOS platform administration team.</p>
+        <h2 style="margin-top: 0; font-size: 20px; color: #0F172A;"><span style="font-weight:400;">sango</span><strong style="color:#ff0000;font-weight:800;">POS</strong> Platform Invitation</h2>
+        <p>You have been invited to join the <span style="font-weight:400;">sango</span><strong style="color:#ff0000;font-weight:800;">POS</strong> platform administration team.</p>
         <p style="text-align: center;">
             <a href="{{ $inviteUrl }}" class="btn">Accept Invitation</a>
         </p>

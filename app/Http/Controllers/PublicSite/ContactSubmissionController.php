@@ -15,7 +15,7 @@ class ContactSubmissionController extends Controller
     public function store(Request $request): JsonResponse
     {
         if ($request->filled('website')) {
-            return response()->json(['message' => 'Thanks for contacting SangoPOS.']);
+            return response()->json(['message' => 'Thanks for contacting sangoPOS.']);
         }
 
         $submission = $request->validate([
@@ -30,7 +30,7 @@ class ContactSubmissionController extends Controller
 
         $recipient = config('public_site.email');
         if (! is_string($recipient) || $recipient === '') {
-            return response()->json(['message' => 'The contact form is temporarily unavailable. Please email info@lakenodetech.com.'], 503);
+            return response()->json(['message' => 'The contact form is temporarily unavailable. Please email sales@sangopos.co.ke.'], 503);
         }
 
         try {
@@ -46,9 +46,9 @@ class ContactSubmissionController extends Controller
         } catch (Throwable $exception) {
             report($exception);
 
-            return response()->json(['message' => 'We could not send your message right now. Please email info@lakenodetech.com or contact us on WhatsApp.'], 503);
+            return response()->json(['message' => 'We could not send your message right now. Please email sales@sangopos.co.ke or contact us on WhatsApp.'], 503);
         }
 
-        return response()->json(['message' => 'Thanks for contacting SangoPOS. We will get back to you soon.']);
+        return response()->json(['message' => 'Thanks for contacting sangoPOS. We will get back to you soon.']);
     }
 }

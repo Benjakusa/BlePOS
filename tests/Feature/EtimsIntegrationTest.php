@@ -91,6 +91,62 @@ class EtimsIntegrationTest extends TestCase
         $this->assertSame(64, strlen((string) $fresh->etims_callback_token_hash));
     }
 
+    public function test_tenant_etims_api_key_is_not_saved_as_step_up_old_input(): void
+    {
+        $response = $this->actingAs($this->owner, 'web')
+            ->withSession([
+                'active_shop_id' => $this->shop->id,
+                'tenant_id' => $this->tenant->id,
+                'tenant_step_up_at' => null,
+            ])
+            ->put(route('tenant.settings.etims.update'), [
+                'etims_enabled' => '1',
+                'kra_pin' => $this->tenant->kra_pin,
+                'branch_id' => '00',
+                'digitax_business_id' => 'digitax-business-a',
+                'api_key' => 'tenant-sensitive-api-key',
+                'mode' => 'sandbox',
+            ]);
+
+        $response->assertRedirect(route('tenant.step-up'));
+        $response->assertSessionMissing('tenant_step_up_old_input.api_key');
+    }
+
+    public function test_tenant_etims_api_key_is_not_flashed_after_validation_failure(): void
+    {
+        $this->actingAs($this->owner, 'web')
+            ->withSession([
+                'active_shop_id' => $this->shop->id,
+                'tenant_id' => $this->tenant->id,
+                'tenant_step_up_at' => now()->timestamp,
+            ])
+            ->from(route('tenant.settings.etims.edit'))
+            ->put(route('tenant.settings.etims.update'), [
+                'etims_enabled' => '1',
+                'kra_pin' => 'invalid',
+                'branch_id' => '00',
+                'digitax_business_id' => 'digitax-business-a',
+                'api_key' => 'tenant-sensitive-api-key',
+                'mode' => 'sandbox',
+            ])
+            ->assertRedirect(route('tenant.settings.etims.edit'))
+            ->assertSessionMissing('_old_input.api_key');
+    }
+
+    public function test_tenant_settings_redirect_http_requests_to_https_when_enforced(): void
+    {
+        config(['platform.security.force_https' => true]);
+
+        $this->actingAs($this->owner, 'web')
+            ->withSession([
+                'active_shop_id' => $this->shop->id,
+                'tenant_id' => $this->tenant->id,
+            ])
+            ->get('http://localhost'.route('tenant.settings.etims.edit', [], false))
+            ->assertStatus(308)
+            ->assertRedirect('https://localhost'.route('tenant.settings.etims.edit', [], false));
+    }
+
     public function test_digitax_credentials_are_resolved_per_tenant(): void
     {
         $otherTenant = Tenant::factory()->create();

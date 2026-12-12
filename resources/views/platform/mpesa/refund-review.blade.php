@@ -6,7 +6,7 @@
 <div class="page-header" style="margin-bottom: 20px;">
     <div>
         <h1 style="font-size:22px;font-weight:600;margin:0;">M-Pesa POS Refund Review</h1>
-        <p style="font-size:13px;color:#64748b;margin:4px 0 0;">Record evidence after the customer refund has been completed outside SangoPOS.</p>
+        <p style="font-size:13px;color:#64748b;margin:4px 0 0;">Record evidence after the customer refund has been completed outside sangoPOS.</p>
     </div>
 </div>
 

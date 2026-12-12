@@ -20,7 +20,7 @@
 
 <div class="notice" style="background: transparent; color: var(--clr-green); margin-bottom: 24px; box-shadow: var(--shadow-sm);">
     <strong>No-Impersonation Security Policy (Annex A 13.3):</strong>
-    SangoPOS strictly forbids "Login as Tenant" or administrative impersonation. All support assistance is performed through audited telemetry, metadata counters, and diagnostic health checks.
+    sangoPOS strictly forbids "Login as Tenant" or administrative impersonation. All support assistance is performed through audited telemetry, metadata counters, and diagnostic health checks.
 </div>
 
 <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px;">

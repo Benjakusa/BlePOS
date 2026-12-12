@@ -1,18 +1,19 @@
 @extends('public-site.layout')
-@section('title', 'Contact SangoPOS')
+@section('title', 'Contact sangoPOS')
 @section('content')
 @include('public-site.partials.page-title', ['pageTitle' => 'Contact us'])
 @php($whatsappNumber = preg_replace('/\D+/', '', (string) config('public_site.whatsapp')))
+@php($whatsappDisplayNumber = preg_replace('/^254/', '0', $whatsappNumber))
 <main>
-    <section class="contact-info-section"><div class="auto-container"><div class="title-box"><div class="title">GET IN TOUCH</div><h2>Get started with SangoPOS.</h2><div class="text">For onboarding, contact us by email or WhatsApp. Tell us about your business and we’ll help you find a setup that suits your operations.</div></div>
+    <section class="contact-info-section"><div class="auto-container"><div class="title-box"><div class="title">GET IN TOUCH</div><h2>Get started with sangoPOS.</h2><div class="text">For onboarding, contact us by email or WhatsApp. Tell us about your business and we’ll help you find a setup that suits your operations.</div></div>
         <div class="row clearfix">
             <div class="info-column col-lg-4 col-md-6 col-sm-12"><div class="inner-column text-center"><div class="content"><div class="icon-box"><span class="flaticon-email-1"></span></div><ul><li><strong>Email</strong></li><li><a href="mailto:{{ config('public_site.email') }}">{{ config('public_site.email') }}</a></li></ul></div></div></div>
-            <div class="info-column col-lg-4 col-md-6 col-sm-12"><div class="inner-column text-center"><div class="content"><div class="icon-box"><span class="flaticon-phone-call"></span></div><ul><li><strong>WhatsApp onboarding</strong></li><li><a href="https://wa.me/{{ $whatsappNumber }}?text={{ rawurlencode('Hello, I would like to learn about SangoPOS onboarding.') }}" target="_blank" rel="noopener noreferrer">{{ config('public_site.phone') }} · Message us</a></li></ul></div></div></div>
+            <div class="info-column col-lg-4 col-md-6 col-sm-12"><div class="inner-column text-center"><div class="content"><div class="icon-box"><span class="flaticon-phone-call"></span></div><ul><li><strong>WhatsApp onboarding</strong></li><li><a href="https://wa.me/{{ $whatsappNumber }}?text={{ rawurlencode('Hello, I would like to learn about sangoPOS onboarding.') }}" target="_blank" rel="noopener noreferrer">{{ $whatsappDisplayNumber }} · Message us</a></li></ul></div></div></div>
             <div class="info-column col-lg-4 col-md-6 col-sm-12"><div class="inner-column text-center"><div class="content"><div class="icon-box"><span class="flaticon-pin"></span></div><ul><li><strong>Address</strong></li><li>{{ config('public_site.location') }}</li></ul></div></div></div>
         </div>
     </div></section>
 
-    <section class="sango-contact-form-section"><div class="auto-container"><div class="sec-title centered"><div class="title">ONBOARDING</div><h2>Request onboarding</h2><div class="text">Tell us about your business and we’ll help you find the right SangoPOS setup.</div></div>
+    <section class="sango-contact-form-section"><div class="auto-container"><div class="sec-title centered"><div class="title">ONBOARDING</div><h2>Request onboarding</h2><div class="text">Tell us about your business and we’ll help you find the right sangoPOS setup.</div></div>
         <form id="sango-contact-form" class="sango-contact-form" action="{{ route('public.contact.submit') }}" method="post">
             <div class="sango-contact-honeypot" aria-hidden="true"><label for="contact-website">Leave this field empty</label><input id="contact-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
             <div class="row clearfix">
@@ -28,7 +29,7 @@
         </form>
     </div></section>
 
-    <section class="call-to-action-section" style="background-image:url('{{ asset('sangopos-template/assets/images/background/pattern-3.png') }}')"><div class="auto-container"><div class="row clearfix"><div class="heading-column col-lg-8 col-md-12 col-sm-12"><div class="inner-column"><h2>Already using SangoPOS?</h2></div></div><div class="button-column col-lg-4 col-md-12 col-sm-12"><div class="inner-column"><a href="{{ route('public.sign-in') }}" class="theme-btn btn-style-two"><span class="txt">Sign in</span></a></div></div></div></div></section>
+    <section class="call-to-action-section" style="background-image:url('{{ asset('sangopos-template/assets/images/background/pattern-3.png') }}')"><div class="auto-container"><div class="row clearfix"><div class="heading-column col-lg-8 col-md-12 col-sm-12"><div class="inner-column"><h2>Already using sangoPOS?</h2></div></div><div class="button-column col-lg-4 col-md-12 col-sm-12"><div class="inner-column"><a href="{{ route('public.sign-in') }}" class="theme-btn btn-style-two"><span class="txt">Sign in</span></a></div></div></div></div></section>
 </main>
 @push('scripts')
 <script>

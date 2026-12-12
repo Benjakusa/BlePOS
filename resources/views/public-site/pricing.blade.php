@@ -1,6 +1,6 @@
 @extends('public-site.layout')
 
-@section('title', 'Pricing | SangoPOS')
+@section('title', 'Pricing | sangoPOS')
 
 @push('head')
 <style nonce="{{ request()->attributes->get('csp_nonce') }}">
@@ -44,7 +44,7 @@
 @section('content')
 <section class="page-title pricing-hero" style="background-image:url('{{ asset('sangopos-template/assets/images/background/8.jpg') }}')">
     <div class="auto-container">
-        <h1><span>SangoPOS</span> Pricing</h1>
+        <h1><span>sangoPOS</span> Pricing</h1>
         <ul class="page-breadcrumb"><li><a href="{{ route('home') }}">Home</a></li><li>Pricing</li></ul>
     </div>
 </section>
@@ -62,7 +62,7 @@
                     <article class="pricing-card">
                         @php($packageTier = explode('-', $plan->code)[0])
                         <h3><span class="pricing-plan-icon {{ $packageTier === 'growth' ? 'growth' : ($packageTier === 'enterprise' ? 'enterprise' : '') }}" aria-hidden="true"><i class="fa {{ $packageTier === 'enterprise' ? 'fa-building' : ($packageTier === 'growth' ? 'fa-line-chart' : 'fa-bolt') }}"></i></span>{{ $plan->name }}</h3>
-                        <p class="pricing-card-description">{{ $plan->description ?: 'A SangoPOS package for your day-to-day business operations.' }}</p>
+                        <p class="pricing-card-description">{{ $plan->description ?: 'A sangoPOS package for your day-to-day business operations.' }}</p>
                         @if($plan->pricing_model === 'one_off')
                             <div class="pricing-price">{{ $plan->currency }} {{ number_format((float) $plan->one_time_package_price, 2) }}</div>
                             <p class="pricing-price-note">Perpetual software license, paid once</p>

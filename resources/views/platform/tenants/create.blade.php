@@ -83,7 +83,7 @@
             :value="old('domain')"
             :readonly="true"
         />
-        <p class="muted" style="margin-top:-8px;">The domain is generated from the legal business name using the SangoPOS tenant domain.</p>
+        <p class="muted" style="margin-top:-8px;">The domain is generated from the legal business name using the sangoPOS tenant domain.</p>
 
         <h3 style="margin: 18px 0 12px;">3. Branches &amp; owner access</h3>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">

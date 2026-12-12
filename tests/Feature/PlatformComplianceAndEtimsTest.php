@@ -77,6 +77,29 @@ class PlatformComplianceAndEtimsTest extends TestCase
         $response->assertSee('Virtual Sales Control Unit (VSCU) Connector');
     }
 
+    public function test_platform_etims_api_key_is_not_saved_as_step_up_old_input(): void
+    {
+        [$officer, $sessionId] = $this->createOfficer();
+
+        $response = $this->actingAs($officer, 'platform')
+            ->withSession([
+                'platform_mfa_verified_at' => now()->timestamp,
+                'platform_step_up_at' => null,
+            ])
+            ->withCookie(config('session.platform.cookie'), $sessionId)
+            ->put(route('platform.etims-settings.update'), [
+                'etims_enabled' => '1',
+                'kra_pin' => 'P123456789A',
+                'branch_id' => '00',
+                'digitax_business_id' => 'platform-business-a',
+                'api_key' => 'platform-sensitive-api-key',
+                'mode' => 'sandbox',
+            ]);
+
+        $response->assertRedirect(route('platform.step-up'));
+        $response->assertSessionMissing('platform_step_up_old_input.api_key');
+    }
+
     public function test_compliance_officer_can_update_etims_certification_component(): void
     {
         [$officer, $sessionId] = $this->createOfficer();
@@ -173,14 +196,14 @@ class PlatformComplianceAndEtimsTest extends TestCase
             ->get(route('platform.compliance.legal.index'));
 
         $indexResponse->assertOk();
-        $indexResponse->assertSee('SangoPOS Master SaaS Agreement');
+        $indexResponse->assertSee('sangoPOS Master SaaS Agreement');
         $indexResponse->assertSee('Kenya Data Protection Act 2019');
 
         // 2. Publish new version of privacy policy
         $publishResponse = $this->platformRequest($officer, $sessionId)
             ->post(route('platform.compliance.legal.store'), [
                 'slug' => 'privacy-policy',
-                'title' => 'SangoPOS Privacy Policy (Kenya DPA 2019 & GDPR Update)',
+                'title' => 'sangoPOS Privacy Policy (Kenya DPA 2019 & GDPR Update)',
                 'version' => '1.1',
                 'content' => 'Updated privacy policy content regarding automated data minimization and cross-border transfer protections.',
                 'changelog' => 'Added explicit cross-border transfer safeguards and 30-day response statutory notices.',
@@ -199,7 +222,7 @@ class PlatformComplianceAndEtimsTest extends TestCase
             ->get(route('platform.compliance.legal.show', $newDoc));
 
         $showResponse->assertOk();
-        $showResponse->assertSee('SangoPOS Privacy Policy (Kenya DPA 2019 & GDPR Update)');
+        $showResponse->assertSee('sangoPOS Privacy Policy (Kenya DPA 2019 & GDPR Update)');
         $showResponse->assertSee('v1.1');
         $showResponse->assertSee('Added explicit cross-border transfer safeguards');
 

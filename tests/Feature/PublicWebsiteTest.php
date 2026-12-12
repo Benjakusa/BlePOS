@@ -19,10 +19,10 @@ class PublicWebsiteTest extends TestCase
         $this->get(route('home'))
             ->assertOk()
             ->assertSee('businesses everywhere')
-            ->assertSee('SANGOPOS SOLUTIONS')
+            ->assertSee('sangoPOS SOLUTIONS')
             ->assertSee('TOOLS FOR YOUR DAILY OPERATIONS')
             ->assertSee('Agrovet: support purchase records, batch tracking and farmer or customer balances.', false)
-            ->assertSee('SangoPOS Business Systems')
+            ->assertSee('sangoPOS Business Systems')
             ->assertSee(route('public.sign-in'), false)
             ->assertSee('aria-controls="sango-mobile-menu"', false);
     }
@@ -35,6 +35,22 @@ class PublicWebsiteTest extends TestCase
             ->assertSee(route('platform.login', ['intro' => 1]), false);
         $this->get(route('tenant.login'))->assertOk()->assertSee('Sign In');
         $this->get(route('platform.login'))->assertOk();
+    }
+
+    public function test_get_started_page_shows_current_sales_contact_details(): void
+    {
+        config([
+            'public_site.email' => 'sales@sangopos.co.ke',
+            'public_site.whatsapp' => '254751346620',
+            'public_site.location' => 'PO BOX 111-40100 KISUMU',
+        ]);
+
+        $this->get(route('public.contact'))
+            ->assertOk()
+            ->assertSee('sales@sangopos.co.ke')
+            ->assertSee('0751346620')
+            ->assertSee('https://wa.me/254751346620', false)
+            ->assertSee('PO BOX 111-40100 KISUMU');
     }
 
     public function test_public_homepage_does_not_start_a_tenant_scoped_session(): void

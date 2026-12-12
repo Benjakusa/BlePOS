@@ -18,7 +18,7 @@ Route::post('/public/contact', [ContactSubmissionController::class, 'store'])
 
 Route::post('/digitax/callback/{token}', EtimsCallbackController::class)
     ->where('token', '[a-f0-9]{48}')
-    ->middleware('throttle:120,1')
+    ->middleware(['platform.https', 'throttle:120,1'])
     ->name('digitax.callback');
 
 Route::post('/sms/webhooks/status', [SmsWebhookController::class, 'status'])

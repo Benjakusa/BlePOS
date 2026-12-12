@@ -6,7 +6,7 @@
 <section class="panel" style="max-width: 100%;">
     <div style="margin-bottom: 20px;">
         <h2>Provisioning Engine Runs</h2>
-        <p class="muted">These runs are generated when a platform admin registers a tenant. Each run stores 30 setup and verification checkpoints; failures remain visible and can be retried from the failed step. SangoPOS currently uses the app's configured shared database, so database checkpoints verify that connection and tenant-scoped schema.</p>
+        <p class="muted">These runs are generated when a platform admin registers a tenant. Each run stores 30 setup and verification checkpoints; failures remain visible and can be retried from the failed step. sangoPOS currently uses the app's configured shared database, so database checkpoints verify that connection and tenant-scoped schema.</p>
     </div>
 
     <table style="width: 100%; border-collapse: collapse; text-align: left;">

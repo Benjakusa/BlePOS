@@ -36,7 +36,7 @@ class PlatformTotp
 
     public function provisioningUri(string $secret, string $email): string
     {
-        $issuer = rawurlencode((string) config('app.name', 'SangoPOS'));
+        $issuer = rawurlencode((string) config('app.name', 'sangoPOS'));
         $account = rawurlencode($email);
 
         return "otpauth://totp/{$issuer}:{$account}?secret={$secret}&issuer={$issuer}&algorithm=SHA1&digits=6&period=30";

@@ -44,7 +44,7 @@
         <div class="invoice-body">
             <div class="invoice-parties">
                 <div class="invoice-party"><div class="invoice-label">Billed to</div><strong>{{ $tenant->name }}</strong><p>{{ $tenant->owner_email }}@if($tenant->owner_phone)<br>{{ $tenant->owner_phone }}@endif</p></div>
-                <div class="invoice-party"><div class="invoice-label">From</div><strong>Lakenode Technologies</strong><p>SangoPOS<br>P.O Box 111-40100 Kisumu<br>0722839617</p></div>
+                <div class="invoice-party"><div class="invoice-label">From</div><strong>Lakenode Technologies</strong><p>sangoPOS<br>P.O Box 111-40100 Kisumu<br>0722839617</p></div>
             </div>
             <div class="invoice-facts">
                 <div class="invoice-fact"><span>Invoice date</span><strong>{{ $invoice->issued_at?->format('d M Y') ?? $invoice->created_at?->format('d M Y') }}</strong></div>
@@ -70,7 +70,7 @@
             </div>
             @if($invoice->notes)<div class="invoice-note"><strong>Note</strong><br>{{ $invoice->notes }}</div>@endif
         </div>
-        <footer class="invoice-bottom"><span>Thank you for choosing SangoPOS.</span><span>Lakenode Technologies · P.O Box 111-40100 Kisumu · 0722839617</span></footer>
+        <footer class="invoice-bottom"><span>Thank you for choosing sangoPOS.</span><span>Lakenode Technologies · P.O Box 111-40100 Kisumu · 0722839617</span></footer>
     </article>
 
     @if(! $invoice->isPaid() && ! in_array($invoice->status, ['voided', 'cancelled'], true))
