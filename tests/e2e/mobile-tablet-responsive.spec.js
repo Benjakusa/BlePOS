@@ -60,11 +60,23 @@ async function assertNoOverlap(locators, label) {
 }
 
 async function assertNoHorizontalOverflow(page, label) {
-    const overflow = await page.evaluate(() => ({
-        scrollWidth: document.documentElement.scrollWidth,
-        innerWidth: window.innerWidth,
-    }));
+    const overflow = await page.evaluate(() => {
+        const tableContainers = [...document.querySelectorAll('.table-scroll-slider')];
+        const tableCells = [...document.querySelectorAll('.table-scroll-slider th, .table-scroll-slider td')];
+
+        return {
+            scrollWidth: document.documentElement.scrollWidth,
+            innerWidth: window.innerWidth,
+            tableContainerOutsideViewport: tableContainers.some(container => {
+                const bounds = container.getBoundingClientRect();
+                return bounds.left < -1 || bounds.right > window.innerWidth + 1;
+            }),
+            wrappedTableCells: tableCells.some(cell => getComputedStyle(cell).whiteSpace !== 'nowrap'),
+        };
+    });
     expect(overflow.scrollWidth, `${label}: horizontal overflow detected`).toBeLessThanOrEqual(overflow.innerWidth + 1);
+    expect(overflow.tableContainerOutsideViewport, `${label}: a table scroll area escaped the page width`).toBe(false);
+    expect(overflow.wrappedTableCells, `${label}: table cell text must stay on one line`).toBe(false);
 }
 
 let hotelTotpSecret = null;
@@ -106,10 +118,67 @@ async function ensureOpenShiftForPos(page) {
 }
 
 const viewports = [
+    { name: 'mobile-320', width: 320, height: 700 },
     { name: 'mobile-360', width: 360, height: 740 },
+    { name: 'mobile-375', width: 375, height: 812 },
+    { name: 'mobile-390', width: 390, height: 844 },
+    { name: 'mobile-414', width: 414, height: 896 },
+    { name: 'mobile-430', width: 430, height: 932 },
     { name: 'tablet-portrait-768', width: 768, height: 1024 },
     { name: 'tablet-landscape-1024', width: 1024, height: 768 },
+    { name: 'desktop-1440', width: 1440, height: 900 },
 ];
+
+test('platform administrator dashboard modules remain usable across the viewport matrix', async ({ page }) => {
+    test.setTimeout(120_000);
+
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto('/platform-console/login');
+    await page.locator('#email').fill('platform.owner@blepos.test');
+    await page.locator('#password').fill('Platform@123456!');
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    await expect(page).toHaveURL(/\/platform-console\/mfa\/setup$/);
+
+    const secret = (await page.locator('code').innerText()).trim();
+    await page.locator('input[name="code"]').fill(totp(secret));
+    await page.getByRole('button', { name: 'Confirm & Finish Setup' }).click();
+    await expect(page).toHaveURL(/\/platform-console\/?$/);
+
+    const modules = [
+        '/platform-console',
+        '/platform-console/tenants',
+        '/platform-console/tenants/create',
+        '/platform-console/invoices',
+        '/platform-console/invoices/create',
+        '/platform-console/security',
+        '/platform-console/compliance',
+    ];
+
+    for (const viewport of viewports) {
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+
+        for (const path of modules) {
+            await page.goto(path);
+            await expect(page.locator('.top-bar')).toBeVisible();
+            await expect(page.locator('.page-body')).toBeVisible();
+            await assertNoHorizontalOverflow(page, `${viewport.name} ${path}`);
+
+            const overflowingActionGroup = await page.evaluate(() => {
+                const group = document.querySelector('.top-bar-actions');
+                return group ? group.scrollWidth > group.clientWidth + 1 : false;
+            });
+            expect(overflowingActionGroup, `${viewport.name} ${path}: top-bar actions must remain visible`).toBe(false);
+        }
+
+        if (viewport.width <= 1023) {
+            await page.locator('#sidebar-toggle').click();
+            await expect(page.locator('#sidebar')).toHaveClass(/mobile-open/);
+            await expect(page.locator('#sidebar .sidebar-nav a').first()).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(page.locator('#sidebar')).not.toHaveClass(/mobile-open/);
+        }
+    }
+});
 
 test.describe.serial('Mobile and tablet responsive layout', () => {
     for (const vp of viewports) {
@@ -140,8 +209,23 @@ test.describe.serial('Mobile and tablet responsive layout', () => {
             }
 
             // 2. App pages (Sales, Inventory, Subscription, Accounting)
-            for (const path of ['/tenant/pos/sales', '/tenant/inventory', '/tenant/subscription', '/tenant/accounting/accounts']) {
+            for (const path of [
+                '/tenant/pos/sales',
+                '/tenant/inventory',
+                '/tenant/inventory/products/create',
+                '/tenant/inventory/receive',
+                '/tenant/users/create',
+                '/tenant/subscription',
+                '/tenant/accounting/accounts',
+            ]) {
                 await page.goto(path);
+                if (/\/tenant\/security\/step-up$/.test(page.url())) {
+                    expect(hotelTotpSecret, 'Step-up validation requires the test account TOTP secret').toBeTruthy();
+                    await page.locator('#password').fill('Hotel@123456!');
+                    await page.locator('#code').fill(totp(hotelTotpSecret));
+                    await page.getByRole('button', { name: 'Confirm Identity' }).click();
+                    await expect(page).toHaveURL(new RegExp(`${path.replaceAll('/', '\\/')}$`));
+                }
                 await expect(page.locator('.page-body')).toBeVisible();
                 await assertNoHorizontalOverflow(page, `${vp.name} ${path}`);
                 await assertNoOverlap([page.locator('.top-bar'), page.locator('.page-body')], `${vp.name} ${path}`);

@@ -28,7 +28,7 @@ class ContactSubmissionController extends Controller
             'message' => ['required', 'string', 'max:4000'],
         ]);
 
-        $recipient = config('public_site.email');
+        $recipient = config('public_site.onboarding_recipient', 'sales@sangopos.co.ke');
         if (! is_string($recipient) || $recipient === '') {
             return response()->json(['message' => 'The contact form is temporarily unavailable. Please email sales@sangopos.co.ke.'], 503);
         }

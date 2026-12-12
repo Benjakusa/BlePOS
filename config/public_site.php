@@ -1,10 +1,11 @@
 <?php
 
 return [
-    'email' => env('PUBLIC_CONTACT_EMAIL'),
+    'email' => env('PUBLIC_CONTACT_EMAIL') ?: 'sales@sangopos.co.ke',
     'phone' => env('PUBLIC_CONTACT_PHONE'),
-    'whatsapp' => env('PUBLIC_CONTACT_WHATSAPP'),
-    'location' => env('PUBLIC_CONTACT_LOCATION'),
+    'whatsapp' => env('PUBLIC_CONTACT_WHATSAPP') ?: '254751346620',
+    'location' => env('PUBLIC_CONTACT_LOCATION') ?: 'PO BOX 111-40100 KISUMU',
+    'onboarding_recipient' => env('PUBLIC_ONBOARDING_RECIPIENT') ?: 'sales@sangopos.co.ke',
     'industries' => [
         'retail' => 'Retail, supermarket & general store',
         'pharmacy' => 'Pharmacy & healthcare',

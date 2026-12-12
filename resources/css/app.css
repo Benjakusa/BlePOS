@@ -2814,7 +2814,7 @@ html, body {
   .top-bar-btn,
   .btn,
   .nav-link {
-    min-height: 40px;
+    min-height: 44px;
   }
 
   .page-body {
@@ -3256,14 +3256,11 @@ body.motion-modal-open #app { filter: blur(4px); }
   scroll-behavior: smooth;
 }
 .app-shell table {
-  display: block;
+  display: table;
   width: max-content;
   min-width: 100%;
-  max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-inline: contain;
-  -webkit-overflow-scrolling: touch;
+  max-width: none;
+  overflow: visible;
 }
 .app-shell :is(thead th, tbody td) {
   width: auto;
@@ -3342,19 +3339,21 @@ body.motion-modal-open #app { filter: blur(4px); }
     word-break: normal;
   }
   .app-shell :is(.page-body [style*="display: flex"], .page-body [style*="display:flex"]) {
-    flex-wrap: nowrap !important;
+    flex-wrap: wrap !important;
     min-width: 0;
     max-width: 100%;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    -webkit-overflow-scrolling: touch;
+    overflow: visible;
   }
   .app-shell .page-body [style*="display: flex"]:has(> button, > .btn),
   .app-shell .page-body [style*="display:flex"]:has(> button, > .btn) {
     flex-wrap: wrap !important;
     overflow: visible !important;
   }
-  .app-shell :is(button, .btn) { white-space: nowrap !important; }
+  .app-shell :is(button, .btn) {
+    min-height: 44px;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
 }
 @media (max-width: 760px) {
   .subscription-plan-layout { grid-template-columns: minmax(0, 1fr); }
