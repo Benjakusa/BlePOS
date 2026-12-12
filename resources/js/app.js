@@ -210,7 +210,7 @@ import './action-states.js';
                         bubbles: true,
                         detail: { value: inputEl.value }
                     }));
-                }, 300);
+                }, 100);
             });
 
             function clearSearch() {
@@ -651,8 +651,15 @@ import './action-states.js';
         });
     }
 
-    function initForms() {
-        document.querySelectorAll('form').forEach(function (form) {
+    function elementsWithin(root, selector) {
+        const matches = [];
+        if (root instanceof Element && root.matches(selector)) matches.push(root);
+        if (root.querySelectorAll) matches.push(...root.querySelectorAll(selector));
+        return matches;
+    }
+
+    function initForms(root = document) {
+        elementsWithin(root, 'form').forEach(function (form) {
             if (form.hasAttribute('data-ui-form-init')) return;
             if (!form.querySelector('[data-ui-input]')) return;
 
@@ -691,8 +698,10 @@ import './action-states.js';
         });
     }
 
-    function initUniversalDropdowns() {
-        document.querySelectorAll('.dropdown-toggle, [data-bs-toggle="dropdown"], [data-dropdown-toggle]').forEach(function (btn) {
+    let dropdownEventsBound = false;
+
+    function initUniversalDropdowns(root = document) {
+        elementsWithin(root, '.dropdown-toggle, [data-bs-toggle="dropdown"], [data-dropdown-toggle]').forEach(function (btn) {
             if (btn.dataset.dropdownReady === '1') return;
             btn.dataset.dropdownReady = '1';
 
@@ -737,6 +746,9 @@ import './action-states.js';
             });
         });
 
+        if (dropdownEventsBound) return;
+        dropdownEventsBound = true;
+
         document.addEventListener('click', function (e) {
             if (!e.target.closest('.dropdown')) {
                 document.querySelectorAll('.dropdown.is-open, .dropdown.show').forEach(function (d) {
@@ -761,10 +773,10 @@ import './action-states.js';
         });
     }
 
-    function initAll() {
-        document.querySelectorAll('[data-ui-input]').forEach(initField);
-        initForms();
-        initUniversalDropdowns();
+    function initAll(root = document) {
+        elementsWithin(root, '[data-ui-input]').forEach(initField);
+        initForms(root);
+        initUniversalDropdowns(root);
     }
 
     window.BleInputInit = initAll;
@@ -785,14 +797,18 @@ import './action-states.js';
 
     // Observe dynamic DOM additions (e.g., journal lines, POS cart rows)
     const observer = new MutationObserver(function (mutations) {
-        let shouldInit = false;
+        const addedRoots = [];
         for (const m of mutations) {
-            if (m.addedNodes.length > 0) {
-                shouldInit = true;
-                break;
-            }
+            m.addedNodes.forEach(function (node) {
+                if (node instanceof Element) addedRoots.push(node);
+            });
         }
-        if (shouldInit) initAll();
+        const roots = addedRoots.filter(function (node) {
+            return !addedRoots.some(other => other !== node && other.contains(node));
+        });
+        roots.forEach(function (root) {
+            initAll(root);
+        });
     });
     observer.observe(document.documentElement, { childList: true, subtree: true });
 })();

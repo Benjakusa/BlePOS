@@ -73,36 +73,24 @@ class PlatformAnalyticsService
      */
     public function getRevenueAndBillingMetrics(): array
     {
-        // Monthly Recurring Revenue (MRR) from active subscriptions
-        $activeSubscriptions = Subscription::query()
-            ->with('plan')
-            ->whereIn('status', ['active', 'trial'])
-            ->get();
+        // Aggregate large financial tables in SQL instead of hydrating every row.
+        $subscriptionMetrics = Subscription::query()
+            ->leftJoin('plans', 'subscriptions.plan_id', '=', 'plans.id')
+            ->whereIn('subscriptions.status', ['active', 'trial'])
+            ->selectRaw('COALESCE(SUM(plans.monthly_price), 0) AS mrr, COUNT(*) AS active_subscriptions_count')
+            ->first();
+        $mrr = bcadd('0.00', (string) ($subscriptionMetrics->mrr ?? '0.00'), 2);
+        $activeSubscriptionsCount = (int) ($subscriptionMetrics->active_subscriptions_count ?? 0);
 
-        $mrr = '0.00';
-        foreach ($activeSubscriptions as $sub) {
-            if ($sub->plan) {
-                $mrr = bcadd($mrr, (string) $sub->plan->monthly_price, 2);
-            }
-        }
-
-        // Invoicing & Collections aggregates
-        $invoices = PlatformInvoice::all();
-        $totalInvoiced = '0.00';
-        $totalVat = '0.00';
-        $totalCollected = '0.00';
-        $totalDue = '0.00';
-
-        foreach ($invoices as $inv) {
-            $totalInvoiced = bcadd($totalInvoiced, (string) ($inv->total_amount ?? $inv->total ?? '0.00'), 2);
-            $totalVat = bcadd($totalVat, (string) ($inv->tax_amount ?? '0.00'), 2);
-            $totalDue = bcadd($totalDue, (string) ($inv->amount_due ?? $inv->balance_due ?? '0.00'), 2);
-        }
-
-        $payments = PlatformPayment::where('status', 'completed')->get();
-        foreach ($payments as $payment) {
-            $totalCollected = bcadd($totalCollected, (string) $payment->amount, 2);
-        }
+        $invoiceMetrics = PlatformInvoice::query()
+            ->selectRaw('COALESCE(SUM(total_amount), 0) AS total_invoiced, COALESCE(SUM(tax_amount), 0) AS total_vat, COALESCE(SUM(amount_due), 0) AS total_due')
+            ->first();
+        $totalInvoiced = bcadd('0.00', (string) ($invoiceMetrics->total_invoiced ?? '0.00'), 2);
+        $totalVat = bcadd('0.00', (string) ($invoiceMetrics->total_vat ?? '0.00'), 2);
+        $totalDue = bcadd('0.00', (string) ($invoiceMetrics->total_due ?? '0.00'), 2);
+        $totalCollected = bcadd('0.00', (string) PlatformPayment::query()
+            ->where('status', 'completed')
+            ->sum('amount'), 2);
 
         $collectionRate = bccomp($totalInvoiced, '0.00', 2) > 0
             ? round(((float) $totalCollected / (float) $totalInvoiced) * 100, 1)
@@ -116,7 +104,7 @@ class PlatformAnalyticsService
             'total_collected' => $totalCollected,
             'total_due' => $totalDue,
             'collection_rate' => $collectionRate,
-            'active_subscriptions_count' => $activeSubscriptions->count(),
+            'active_subscriptions_count' => $activeSubscriptionsCount,
         ];
     }
 

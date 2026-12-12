@@ -843,7 +843,15 @@
         }[s]));
     }
 
+    let catalogRequestController = null;
+    let catalogRequestId = 0;
+
     async function fetchCatalog() {
+        const requestId = ++catalogRequestId;
+        catalogRequestController?.abort();
+        const controller = new AbortController();
+        catalogRequestController = controller;
+        cardsContainer.setAttribute('aria-busy', 'true');
         try {
             const params = new URLSearchParams();
             params.append('shop_id', shopId);
@@ -853,8 +861,14 @@
             if (activeCategoryId) params.append('category_id', activeCategoryId);
             if (searchQuery) params.append('q', searchQuery);
 
-            const res = await fetch(`{{ route('tenant.products.lookup') }}?${params.toString()}`);
+            const res = await fetch(`{{ route('tenant.products.lookup') }}?${params.toString()}`, {
+                headers: { 'Accept': 'application/json' },
+                signal: controller.signal,
+            });
+            if (requestId !== catalogRequestId) return;
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
+            if (requestId !== catalogRequestId) return;
 
             if (data.found && data.products && data.products.length > 0) {
                 renderProductCards(data.products);
@@ -866,7 +880,13 @@
                 `;
             }
         } catch (e) {
+            if (e.name === 'AbortError' || requestId !== catalogRequestId) return;
             cardsContainer.innerHTML = '<div style="grid-column: 1 / -1; color: #dc2626; text-align: center;">Failed to load catalog.</div>';
+        } finally {
+            if (requestId === catalogRequestId) {
+                cardsContainer.removeAttribute('aria-busy');
+                catalogRequestController = null;
+            }
         }
     }
 

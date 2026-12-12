@@ -25,7 +25,7 @@ class PlatformInfrastructureController extends Controller
     {
         abort_unless($request->user('platform')?->hasPermission('platform.infrastructure.view'), 403);
 
-        $health = $this->infra->runAllProbes();
+        $health = $this->infra->latestProbeSummary();
         $migrationStatus = $this->infra->getMigrationStatus();
         $recentBackups = PlatformBackupRun::query()->latest()->take(5)->get();
 

@@ -34,7 +34,7 @@ class DashboardController extends Controller
         $modules = $analytics->getModuleAdoptionMetrics();
         $industries = $analytics->getIndustryDistribution();
         $operational = $analytics->getOperationalHealthMetrics();
-        $health = $infra->runAllProbes();
+        $health = $infra->latestProbeSummary();
         $migrationStatus = $infra->getMigrationStatus();
         $securityData = $security->getSecurityOverview();
         $complianceData = $compliance->getComplianceOverview();

@@ -445,6 +445,56 @@ class InfrastructureService
         ];
     }
 
+    /**
+     * Return the most recently recorded result for each subsystem without running
+     * storage, cache, queue, or network checks during a page request.
+     *
+     * @return array{overall: string, probes: array<string, array{subsystem: string, status: string, latency_ms: float, details: array<string, mixed>}>}
+     */
+    public function latestProbeSummary(): array
+    {
+        $latestIds = PlatformHealthProbe::query()
+            ->selectRaw('MAX(id)')
+            ->groupBy('subsystem');
+        $records = PlatformHealthProbe::query()
+            ->whereIn('id', $latestIds)
+            ->get()
+            ->keyBy('subsystem');
+
+        $subsystems = ['database', 'cache', 'storage', 'queues', 'scheduler', 'backup_recovery'];
+        $probes = [];
+        $overall = 'healthy';
+
+        foreach ($subsystems as $subsystem) {
+            $record = $records->get($subsystem);
+            $status = $record?->status ?? 'degraded';
+            $details = $record?->details ?? ['message' => 'No health probe has been recorded yet.'];
+            $staleAfterSeconds = max(60, (int) config('health.dashboard_probe_stale_after_seconds', 120));
+            if ($record && $record->probed_at?->lt(now()->subSeconds($staleAfterSeconds))) {
+                $status = 'degraded';
+                $details = [
+                    'last_recorded_status' => $record->status,
+                    'last_probed_at' => $record->probed_at?->toIso8601String(),
+                    'reason' => 'health_probe_result_is_stale',
+                ];
+            }
+            $probes[$subsystem] = [
+                'subsystem' => $subsystem,
+                'status' => $status,
+                'latency_ms' => (float) ($record?->latency_ms ?? 0),
+                'details' => $details,
+            ];
+
+            if ($status === 'unhealthy') {
+                $overall = 'unhealthy';
+            } elseif ($status === 'degraded' && $overall !== 'unhealthy') {
+                $overall = 'degraded';
+            }
+        }
+
+        return ['overall' => $overall, 'probes' => $probes];
+    }
+
     /** Check DigiTax endpoint reachability without credentials or a transaction. */
     public function probeDigitaxEndpoint(): array
     {

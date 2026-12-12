@@ -16,6 +16,7 @@ use App\Services\RecipeService;
 use App\Services\ShopContext;
 use App\Services\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -127,9 +128,37 @@ class InventoryPhase3RecipeEngineTest extends TestCase
 
         // Available servings: Fish = 10/0.25 = 40, Oil = 5/0.03 = 166, Tom = 5/0.1 = 50, Oni = 3/0.05 = 60...
         // Limiting ingredient is Fish (40 servings).
-        $availability = $recipes->calculateAvailableServings($fishStew, $shop);
+        $availabilityProduct = Product::query()
+            ->with([
+                'defaultRecipe.activeVersion.lines.componentProduct.baseUnit',
+                'defaultRecipe.activeVersion.lines.unit',
+            ])
+            ->findOrFail($fishStew->id);
+        $costStockQueries = [];
+        DB::listen(function ($query) use (&$costStockQueries): void {
+            if (str_contains(strtolower($query->sql), 'inventory_stocks')) {
+                $costStockQueries[] = $query->sql;
+            }
+        });
+        $recipes->calculateRequirements(
+            $availabilityProduct->defaultRecipe->activeVersion,
+            '1',
+            $shop,
+            includeOptional: false,
+            includeCosts: true,
+        );
+        $this->assertCount(6, $costStockQueries, 'The costed recipe path reads stock once per component.');
+
+        $stockQueries = [];
+        DB::listen(function ($query) use (&$stockQueries): void {
+            if (str_contains(strtolower($query->sql), 'inventory_stocks')) {
+                $stockQueries[] = $query->sql;
+            }
+        });
+        $availability = $recipes->calculateAvailableServings($availabilityProduct, $shop);
         $this->assertSame(40, $availability['available_servings']);
         $this->assertSame($fish->id, $availability['limiting_ingredient']['product_id']);
+        $this->assertCount(1, $stockQueries, 'Availability should read component stock in one query and skip per-component cost queries.');
     }
 
     public function test_recipe_wastage_yield_and_version_immutability(): void

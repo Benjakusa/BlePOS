@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\PlatformBackupRun;
+use App\Models\PlatformHealthProbe;
 use App\Models\PlatformRestoreRequest;
 use App\Models\PlatformRole;
 use App\Models\PlatformSession;
@@ -24,6 +25,35 @@ class PlatformInfrastructureAndBackupTest extends TestCase
     {
         parent::setUp();
         $this->seed(PlatformRoleSeeder::class);
+    }
+
+    public function test_latest_probe_summary_uses_one_query_and_marks_stale_results_degraded(): void
+    {
+        foreach (['database', 'cache', 'storage', 'queues', 'scheduler', 'backup_recovery'] as $subsystem) {
+            PlatformHealthProbe::query()->create([
+                'subsystem' => $subsystem,
+                'status' => 'healthy',
+                'latency_ms' => 3.5,
+                'details' => ['probe' => 'ok'],
+                'probed_at' => now(),
+            ]);
+        }
+
+        $probeQueries = [];
+        DB::listen(function ($query) use (&$probeQueries): void {
+            if (str_contains(strtolower($query->sql), 'platform_health_probes')) {
+                $probeQueries[] = $query->sql;
+            }
+        });
+
+        $inDateSummary = app(InfrastructureService::class)->latestProbeSummary();
+        $this->assertSame('healthy', $inDateSummary['overall']);
+        $this->assertCount(1, $probeQueries);
+
+        PlatformHealthProbe::query()->update(['probed_at' => now()->subMinutes(5)]);
+        $staleSummary = app(InfrastructureService::class)->latestProbeSummary();
+        $this->assertSame('degraded', $staleSummary['overall']);
+        $this->assertSame('degraded', $staleSummary['probes']['database']['status']);
     }
 
     /**
@@ -73,6 +103,7 @@ class PlatformInfrastructureAndBackupTest extends TestCase
         $response->assertSee('cache');
         $response->assertSee('storage');
         $response->assertSee('queues');
+        $this->assertDatabaseCount('platform_health_probes', 0);
     }
 
     public function test_operations_admin_can_refresh_probes_and_audit_is_recorded(): void

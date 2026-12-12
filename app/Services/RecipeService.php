@@ -294,6 +294,9 @@ class RecipeService
     public function resolveActiveVersion(Product $product, ?Recipe $recipe = null, ?CarbonInterface $at = null): ?RecipeVersion
     {
         $targetRecipe = $recipe;
+        if (! $targetRecipe && $product->default_recipe_id && $product->relationLoaded('defaultRecipe')) {
+            $targetRecipe = $product->getRelation('defaultRecipe');
+        }
         if (! $targetRecipe && $product->default_recipe_id) {
             $targetRecipe = Recipe::withoutGlobalScopes()
                 ->where('tenant_id', $product->tenant_id)
@@ -310,6 +313,13 @@ class RecipeService
         }
         if (! $targetRecipe) {
             return null;
+        }
+
+        if ($targetRecipe->relationLoaded('activeVersion')) {
+            $active = $targetRecipe->getRelation('activeVersion');
+            if ($active && $active->status === 'active') {
+                return $active;
+            }
         }
 
         $eagerLoads = [
@@ -370,17 +380,21 @@ class RecipeService
         float|int|string $requestedOutputQty = '1',
         ?Shop $shop = null,
         bool $includeOptional = true,
+        bool $includeCosts = true,
     ): array {
         $tenantId = (int) $version->tenant_id;
-        $version->loadMissing([
-            'recipe' => fn ($q) => $q->withoutGlobalScopes()->where('tenant_id', $tenantId),
-            'recipe.product' => fn ($q) => $q->withoutGlobalScopes()->where('tenant_id', $tenantId),
-            'recipe.product.catalogItem' => fn ($q) => $q->withoutGlobalScopes()->where('tenant_id', $tenantId),
+        $relations = [
             'lines' => fn ($q) => $q->withoutGlobalScopes()->where('tenant_id', $tenantId)->orderBy('sort_order')->orderBy('id'),
             'lines.componentProduct' => fn ($q) => $q->withoutGlobalScopes()->where('tenant_id', $tenantId),
             'lines.componentProduct.baseUnit',
             'lines.unit',
-        ]);
+        ];
+        if ($includeCosts) {
+            $relations['recipe'] = fn ($q) => $q->withoutGlobalScopes()->where('tenant_id', $tenantId);
+            $relations['recipe.product'] = fn ($q) => $q->withoutGlobalScopes()->where('tenant_id', $tenantId);
+            $relations['recipe.product.catalogItem'] = fn ($q) => $q->withoutGlobalScopes()->where('tenant_id', $tenantId);
+        }
+        $version->loadMissing($relations);
 
         $requestedQty = $this->inventory->normalizeDecimal($requestedOutputQty, 4);
         if (bccomp($requestedQty, '0.0000', 4) <= 0) {
@@ -429,9 +443,11 @@ class RecipeService
                 $baseQty = $effectiveInLineUnit;
             }
 
-            $unitCost = $shop !== null
+            $unitCost = ! $includeCosts
+                ? '0.0000'
+                : ($shop !== null
                 ? $this->inventory->getApplicableUnitCost($component, $shop)
-                : $this->inventory->normalizeDecimal((string) ($component->cost_price ?? '0.00'), 4);
+                : $this->inventory->normalizeDecimal((string) ($component->cost_price ?? '0.00'), 4));
 
             $lineCost = $this->inventory->roundDecimal(bcmul($baseQty, $unitCost, 8), 4);
             $totalCostPrecise = bcadd($totalCostPrecise, $lineCost, 4);
@@ -482,8 +498,11 @@ class RecipeService
 
         ksort($aggregated, SORT_NUMERIC);
 
-        $parentProduct = $version->recipe->product;
-        $singleUnitPrice = (string) ($parentProduct->catalogItem->selling_price ?? $parentProduct->selling_price ?? '0.00');
+        $singleUnitPrice = '0.00';
+        if ($includeCosts) {
+            $parentProduct = $version->recipe->product;
+            $singleUnitPrice = (string) ($parentProduct->catalogItem->selling_price ?? $parentProduct->selling_price ?? '0.00');
+        }
         $totalSellingPrice = $this->inventory->roundDecimal(bcmul($singleUnitPrice, $requestedQty, 8), 2);
         $totalCostRounded = $this->inventory->roundDecimal($totalCostPrecise, 2);
         $unitCostPerOutput = $this->inventory->roundDecimal(bcdiv($totalCostPrecise, $requestedQty, 8), 2);
@@ -549,7 +568,7 @@ class RecipeService
             ];
         }
 
-        $requirements = $this->calculateRequirements($activeVersion, '1', $shop, includeOptional: false);
+        $requirements = $this->calculateRequirements($activeVersion, '1', $shop, includeOptional: false, includeCosts: false);
         $componentIds = array_column($requirements['aggregated_components'], 'component_product_id');
         $stocks = InventoryStock::withoutGlobalScopes()
             ->where('tenant_id', $shop->tenant_id)

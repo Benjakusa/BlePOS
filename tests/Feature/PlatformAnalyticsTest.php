@@ -10,9 +10,11 @@ use App\Models\PlatformSession;
 use App\Models\PlatformUser;
 use App\Models\Subscription;
 use App\Models\Tenant;
+use App\Services\PlatformAnalyticsService;
 use Database\Seeders\ModuleCatalogueSeeder;
 use Database\Seeders\PlatformRoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -131,6 +133,64 @@ class PlatformAnalyticsTest extends TestCase
         $response->assertSee('NOT CONFIGURED');
         $response->assertDontSee('Retention Rate: 100%');
         $response->assertDontSee('Collection Efficiency: 100%');
+    }
+
+    public function test_revenue_metrics_aggregate_in_database_with_constant_query_count(): void
+    {
+        $plan = Plan::create([
+            'code' => 'PERF',
+            'name' => 'Performance Plan',
+            'monthly_price' => 4500.00,
+            'annual_price' => 45000.00,
+            'is_active' => true,
+        ]);
+        $tenant = Tenant::factory()->create();
+        Subscription::create([
+            'tenant_id' => $tenant->id,
+            'plan_id' => $plan->id,
+            'status' => 'active',
+            'starts_at' => now()->subMonth(),
+            'current_period_starts_at' => now()->subDays(5),
+            'current_period_ends_at' => now()->addDays(25),
+        ]);
+        $invoice = PlatformInvoice::create([
+            'tenant_id' => $tenant->id,
+            'invoice_number' => 'INV-PERF-001',
+            'status' => 'issued',
+            'subtotal' => 1000.00,
+            'tax_rate' => 16.00,
+            'tax_amount' => 160.00,
+            'total_amount' => 1160.00,
+            'amount_paid' => 500.00,
+            'amount_due' => 660.00,
+            'due_date' => now()->addDays(7),
+        ]);
+        PlatformPayment::create([
+            'platform_invoice_id' => $invoice->id,
+            'tenant_id' => $tenant->id,
+            'payment_reference' => 'PAY-PERF-001',
+            'payment_method' => 'bank_transfer',
+            'status' => 'completed',
+            'amount' => 500.00,
+            'paid_at' => now(),
+        ]);
+
+        $aggregateQueries = [];
+        DB::listen(function ($query) use (&$aggregateQueries): void {
+            $sql = strtolower($query->sql);
+            if (str_contains($sql, 'subscriptions') || str_contains($sql, 'platform_invoices') || str_contains($sql, 'platform_payments')) {
+                $aggregateQueries[] = $query->sql;
+            }
+        });
+
+        $metrics = app(PlatformAnalyticsService::class)->getRevenueAndBillingMetrics();
+
+        $this->assertSame('4500.00', $metrics['mrr']);
+        $this->assertSame('1160.00', $metrics['total_invoiced']);
+        $this->assertSame('160.00', $metrics['total_vat']);
+        $this->assertSame('500.00', $metrics['total_collected']);
+        $this->assertSame('660.00', $metrics['total_due']);
+        $this->assertCount(3, $aggregateQueries, 'Revenue and billing metrics should use one aggregate query per financial table.');
     }
 
     public function test_export_revenue_report_generates_formula_safe_csv_and_audits(): void

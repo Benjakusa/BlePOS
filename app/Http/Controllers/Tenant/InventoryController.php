@@ -76,7 +76,14 @@ class InventoryController extends Controller
 
         $stocks = $query->paginate(50, ['*'], 'stocks_page')->withQueryString();
 
-        $productQuery = Product::query()->with(['category', 'catalogItem', 'stocks', 'baseUnit', 'defaultRecipe.activeVersion']);
+        $productQuery = Product::query()->with([
+            'category',
+            'catalogItem',
+            'stocks',
+            'baseUnit',
+            'defaultRecipe.activeVersion.lines.componentProduct.baseUnit',
+            'defaultRecipe.activeVersion.lines.unit',
+        ]);
         if ($q !== null && $q !== '') {
             $productQuery->where(function ($p) use ($q): void {
                 $p->where('name', 'like', "%{$q}%")

@@ -14,7 +14,7 @@
                 <span>Super Admin</span>
             </span>
         </div>
-        <p class="muted" style="margin-top: 4px;">Executive oversight, real-time subsystem diagnostics, and multi-tenant operational status</p>
+        <p class="muted" style="margin-top: 4px;">Executive oversight, recent subsystem diagnostics, and multi-tenant operational status</p>
     </div>
 
     <div style="display: flex; gap: 10px; align-items: center;">
@@ -193,7 +193,7 @@
     <!-- Live Health Probes -->
     <div class="card">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-            <h3 class="section-title">Live Subsystem Probes</h3>
+            <h3 class="section-title">Recent Subsystem Probes</h3>
             <span class="caption">Updated: {{ now()->format('H:i:s') }}</span>
         </div>
         <div class="table-container">

@@ -149,7 +149,7 @@ class PlatformDashboardTest extends TestCase
         $response->assertSee('Tenants');
         $response->assertSee('Monthly Recurring Revenue');
         $response->assertSee('Subsystems Health');
-        $response->assertSee('Live Subsystem Probes');
+        $response->assertSee('Recent Subsystem Probes');
         $response->assertSee('Backups & Migrations');
         $response->assertSee('Security Centre & Key Governance');
         $response->assertSee('Compliance & eTIMS Console');
@@ -157,6 +157,7 @@ class PlatformDashboardTest extends TestCase
         $response->assertSee('Plan Distribution');
         $response->assertSee('Top Adopted Modules');
         $response->assertSee('Industry Blueprints');
+        $this->assertDatabaseCount('platform_health_probes', 0);
     }
 
     public function test_dashboard_displays_needs_attention_alerts(): void

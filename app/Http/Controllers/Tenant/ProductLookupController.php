@@ -51,7 +51,12 @@ class ProductLookupController extends Controller
         abort_if($salonServices && ! in_array($tenant->industry, ['salon', 'beauty-salon', 'spa'], true), 403, 'Salon service lookup is only available to salon businesses.');
 
         $baseCatalogQuery = fn () => Product::query()
-            ->with(['catalogItem.category', 'baseUnit'])
+            ->with([
+                'catalogItem.category',
+                'baseUnit',
+                'defaultRecipe.activeVersion.lines.componentProduct.baseUnit',
+                'defaultRecipe.activeVersion.lines.unit',
+            ])
             ->addSelect(['available_quantity' => $availableStock])
             ->where('is_active', true)
             ->when($salonServices, fn ($query) => $query->where(fn ($q) => $q->where('unit_of_measure', 'service')->orWhere('item_type', 'service'))->where('track_stock', false))
