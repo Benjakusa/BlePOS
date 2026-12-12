@@ -3188,6 +3188,148 @@ body.motion-modal-open #app { filter: blur(4px); }
 .subscription-payment-summary p { margin: 7px 0 0; color: #34465c; font-size: 12px; line-height: 1.5; }
 .subscription-choice-form > button { width: 100%; min-height: 46px; margin-top: 4px; }
 .subscription-pricing-note { margin: -4px 0 24px; font-size: 13px; }
+
+/* ─── Compact horizontal dashboard layout ──────────────────────
+   Shared by the tenant and platform shells. Keep text readable on
+   one line and make dense content scroll inside its own component.
+   ---------------------------------------------------------------- */
+.app-shell {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+.app-shell,
+.app-shell * {
+  writing-mode: horizontal-tb;
+  text-orientation: mixed;
+}
+
+.app-shell :is(.nav-link, .nav-section, .sidebar-brand-text strong,
+  .sidebar-brand-text > span, .user-name, .user-email,
+  li, td, th, label, button, .btn, .badge, .chip,
+  [role="menuitem"], option, .stat-label, .stat-value,
+  .stat-trend, .card-title, .section-title) {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+/* Sidebar items stay readable and can be swiped if a label exceeds the rail. */
+.app-shell .sidebar {
+  min-width: 0;
+  overflow-x: hidden;
+}
+.app-shell .sidebar-nav {
+  min-width: 0;
+  overflow-x: hidden;
+  overscroll-behavior-x: contain;
+}
+.app-shell .nav-link {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.app-shell .nav-link::-webkit-scrollbar { display: none; }
+.app-shell .nav-label { flex: 0 0 auto; }
+
+/* Tables retain their natural column widths and scroll within the table. */
+.app-shell :is(.table-container, .table-wrap, .table-scroll,
+  .table-scroll-slider, .overflow-x-auto) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto !important;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+  scroll-behavior: smooth;
+}
+.app-shell table {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.app-shell :is(thead th, tbody td) {
+  width: auto;
+  max-width: none !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  padding: 10px 12px;
+}
+.app-shell .table-actions { white-space: nowrap; }
+
+/* Horizontal menu, tab, and chip rails scroll instead of wrapping. */
+.app-shell :is(.pos-mode-tabs, .nav-tabs, .tabs, .tab-list,
+  .filter-tabs, .filter-pills, .category-pills, .chip-list) {
+  display: flex;
+  flex-wrap: nowrap !important;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+.app-shell :is(.pos-mode-tabs, .nav-tabs, .tabs, .tab-list,
+  .filter-tabs, .filter-pills, .category-pills, .chip-list) > * {
+  flex: 0 0 auto;
+}
+
+/* Keep list rows on one line while allowing long entries to be reached. */
+.app-shell li {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+.app-shell :is(.badge, .chip) { flex: 0 0 auto; }
+.app-shell :is(.dropdown-menu, [role="menu"]) {
+  max-width: min(92vw, 420px);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+.app-shell :is(.dropdown-item, [role="menuitem"]) {
+  width: max-content;
+  min-width: 100%;
+}
+
+/* Compact density without squeezing labels or values. */
+.app-shell .page-body { min-width: 0; }
+.app-shell :is(.card, .panel, .chart-card) { padding: clamp(12px, 1.5vw, 20px); }
+.app-shell .stat-card { min-width: 0; padding: 14px; gap: 10px; }
+.app-shell .stat-icon { width: 38px; height: 38px; font-size: 17px; }
+.app-shell .stat-value { font-size: 18px; }
+.app-shell :is(button, .btn) {
+  max-width: 100%;
+  overflow-x: auto;
+  justify-content: center;
+}
+
+@media (max-width: 767px) {
+  .app-shell .page-body { padding: 14px 12px; }
+  .app-shell :is(.page-body h1, .page-body h2, .page-body h3,
+    .page-body h4, .page-body p, .page-body a, .page-body dd,
+    .page-body dt, .page-body small, .page-body strong,
+    .card-title, .section-title, .stat-label, .stat-value) {
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .app-shell :is(.page-body [style*="display: flex"], .page-body [style*="display:flex"]) {
+    flex-wrap: nowrap !important;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .app-shell :is(button, .btn) { white-space: nowrap !important; }
+}
 @media (max-width: 760px) {
   .subscription-plan-layout { grid-template-columns: minmax(0, 1fr); }
   .subscription-card.panel { padding: 22px; }
