@@ -175,7 +175,19 @@
                 $avail = $recipeAvailability[$product->id] ?? null;
             @endphp
             <tr>
-                <td><strong>{{ $product->name }}</strong> <small class="muted">({{ $product->baseUnit?->code ?? $product->unit_of_measure }})</small></td>
+                <td>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        @if($product->image_path)
+                            <img src="{{ $product->imageUrl() }}" alt="{{ $product->name }}" style="width: 40px; height: 40px; object-fit: cover; border-radius: 4px; border: 1px solid #e2e8f0;">
+                        @else
+                            <div style="width: 40px; height: 40px; background: #f1f5f9; border-radius: 4px; display: flex; align-items: center; justify-content: center; color: #94a3b8; border: 1px solid #e2e8f0;"><i class="bi bi-image"></i></div>
+                        @endif
+                        <div>
+                            <strong>{{ $product->name }}</strong><br>
+                            <small class="muted">({{ $product->baseUnit?->code ?? $product->unit_of_measure }})</small>
+                        </div>
+                    </div>
+                </td>
                 <td>{{ $product->sku }}</td>
                 <td>
                     <span class="badge badge-secondary">{{ $product->itemTypeEnum()->label() }}</span>
