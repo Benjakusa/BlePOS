@@ -178,7 +178,7 @@
                 <td>
                     <div style="display: flex; align-items: center; gap: 10px;">
                         @if($product->image_path)
-                            <img src="{{ $product->imageUrl() }}" alt="{{ $product->name }}" style="width: 40px; height: 40px; object-fit: cover; border-radius: 4px; border: 1px solid #e2e8f0;">
+                            <img src="{{ $product->imageUrl() }}" alt="{{ $product->name }}" style="width: 40px; height: 40px; object-fit: cover; border-radius: 4px; border: 1px solid #e2e8f0;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"><div style="display: none; width: 40px; height: 40px; background: #f1f5f9; border-radius: 4px; align-items: center; justify-content: center; color: #94a3b8; border: 1px solid #e2e8f0;"><i class="bi bi-image"></i></div>
                         @else
                             <div style="width: 40px; height: 40px; background: #f1f5f9; border-radius: 4px; display: flex; align-items: center; justify-content: center; color: #94a3b8; border: 1px solid #e2e8f0;"><i class="bi bi-image"></i></div>
                         @endif

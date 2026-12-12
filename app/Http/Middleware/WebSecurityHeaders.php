@@ -29,6 +29,7 @@ class WebSecurityHeaders
             $scriptSrc = "'self' 'unsafe-inline'";
             $fontSrc = "'self' data:";
             $connectSrc = "'self'";
+            $imgSrc = $this->imgSrcDirective();
 
             if (app()->environment('local') && app(Vite::class)->isRunningHot()) {
                 $hotOrigin = rtrim(trim((string) @file_get_contents(app(Vite::class)->hotFile())), '/');
@@ -46,7 +47,7 @@ class WebSecurityHeaders
 
             $response->headers->set(
                 'Content-Security-Policy',
-                "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data:; font-src {$fontSrc}; connect-src {$connectSrc}; style-src {$styleSrc}; style-src-attr {$styleAttrSrc}; script-src {$scriptSrc}"
+                "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src {$imgSrc}; font-src {$fontSrc}; connect-src {$connectSrc}; style-src {$styleSrc}; style-src-attr {$styleAttrSrc}; script-src {$scriptSrc}"
             );
         }
 
@@ -78,5 +79,29 @@ class WebSecurityHeaders
             fn (array $match): string => '<style nonce="'.htmlspecialchars($nonce, ENT_QUOTES, 'UTF-8').'"'.$match[1].'>',
             $content,
         ) ?? $content);
+    }
+
+    private function imgSrcDirective(): string
+    {
+        $sources = ["'self'", 'data:', 'blob:'];
+
+        foreach ([config('filesystems.disks.s3.url'), config('app.asset_url')] as $url) {
+            if (! is_string($url) || trim($url) === '') {
+                continue;
+            }
+
+            $parts = parse_url(trim($url));
+            if (! is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+                continue;
+            }
+
+            $port = isset($parts['port']) ? ':'.$parts['port'] : '';
+            $sources[] = $parts['scheme'].'://'.$parts['host'].$port;
+            if ($parts['scheme'] === 'http') {
+                $sources[] = 'https://'.$parts['host'].$port;
+            }
+        }
+
+        return implode(' ', array_values(array_unique($sources)));
     }
 }

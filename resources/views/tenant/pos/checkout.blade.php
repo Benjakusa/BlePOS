@@ -1143,7 +1143,7 @@
         payBtn.disabled = false;
         cartRows.innerHTML = cart.map(item => `
             <div class="pos-order-item">
-                <div class="pos-order-thumb">${item.image_url ? `<img src="${escapeHtml(item.image_url)}" alt="" loading="lazy">` : '<i class="bi bi-basket2" aria-hidden="true"></i>'}</div>
+                <div class="pos-order-thumb">${item.image_url ? `<img src="${escapeHtml(item.image_url)}" alt="" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';"><i class="bi bi-basket2" aria-hidden="true" style="display:none;"></i>` : '<i class="bi bi-basket2" aria-hidden="true"></i>'}</div>
                 <div style="min-width:0;">
                     <div class="pos-order-name" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
                     <div class="pos-order-controls">

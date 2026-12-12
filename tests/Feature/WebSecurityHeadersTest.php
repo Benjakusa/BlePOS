@@ -58,6 +58,21 @@ class WebSecurityHeadersTest extends TestCase
         $this->assertStringNotContainsString("'unsafe-inline'", $this->directive($csp, 'style-src'));
     }
 
+    public function test_csp_img_src_includes_configured_s3_origin_and_blob(): void
+    {
+        config(['filesystems.disks.s3.url' => 'https://fls-test-bucket.laravel.cloud']);
+
+        $response = $this->get(route('tenant.login'));
+
+        $response->assertStatus(200);
+        $csp = (string) $response->headers->get('Content-Security-Policy');
+        $imgSrc = $this->directive($csp, 'img-src');
+        $this->assertStringContainsString("'self'", $imgSrc);
+        $this->assertStringContainsString('data:', $imgSrc);
+        $this->assertStringContainsString('blob:', $imgSrc);
+        $this->assertStringContainsString('https://fls-test-bucket.laravel.cloud', $imgSrc);
+    }
+
     private function directive(string $csp, string $name): string
     {
         foreach (explode(';', $csp) as $directive) {

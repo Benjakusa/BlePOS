@@ -23,6 +23,7 @@ use App\Services\TenantContext;
 use App\Services\UnitConverter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -216,7 +217,7 @@ class InventoryController extends Controller
         }
 
         $imagePath = $request->hasFile('image')
-            ? $request->file('image')->store("tenants/{$tenant->id}/products")
+            ? $this->storeCompressedProductImage($request->file('image'), $tenant->id)
             : null;
 
         $metadata = array_filter([
@@ -381,7 +382,7 @@ class InventoryController extends Controller
             if ($imagePath) {
                 Storage::delete($imagePath);
             }
-            $imagePath = $request->file('image')->store("tenants/{$tenant->id}/products");
+            $imagePath = $this->storeCompressedProductImage($request->file('image'), $tenant->id);
         }
 
         $metadata = $product->metadata ?? [];
@@ -669,4 +670,50 @@ class InventoryController extends Controller
     {
         return 'LOT-'.(string) Str::ulid();
     }
+
+    /**
+     * Compress and store a product image on the default disk (S3 in production).
+     */
+    private function storeCompressedProductImage(UploadedFile $file, int $tenantId): string
+    {
+        $maxDimension = 1200;
+        $quality = 80;
+
+        $image = @imagecreatefromstring((string) file_get_contents($file->getRealPath()));
+        if ($image === false) {
+            $storedPath = $file->store("tenants/{$tenantId}/products");
+            if (! is_string($storedPath) || $storedPath === '') {
+                throw new \RuntimeException('Failed to store product image.');
+            }
+
+            return $storedPath;
+        }
+
+        $width = imagesx($image);
+        $height = imagesy($image);
+        $scale = min($maxDimension / $width, $maxDimension / $height, 1);
+        $newWidth = (int) max(1, round($width * $scale));
+        $newHeight = (int) max(1, round($height * $scale));
+
+        $resized = imagecreatetruecolor($newWidth, $newHeight);
+        $white = imagecolorallocate($resized, 255, 255, 255);
+        imagefill($resized, 0, 0, $white);
+        imagealphablending($resized, true);
+        imagecopyresampled($resized, $image, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
+
+        $filename = 'tenants/'.$tenantId.'/products/'.Str::uuid().'.jpg';
+        $tmp = tempnam(sys_get_temp_dir(), 'product_img_');
+        imagejpeg($resized, $tmp, $quality);
+
+        $contents = file_get_contents($tmp);
+        unset($image, $resized);
+        @unlink($tmp);
+
+        if ($contents === false || ! Storage::put($filename, $contents)) {
+            throw new \RuntimeException('Failed to store product image.');
+        }
+
+        return $filename;
+    }
+
 }
