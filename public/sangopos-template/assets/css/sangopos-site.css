@@ -1,9 +1,9 @@
-/* sangoPOS public site refinements. */
+/* SangoPOS public site refinements. */
 .sangopos-brand-logo { width: 47px; height: 47px; object-fit: contain; }
 .sango-logo-lockup { display: inline-flex !important; align-items: center; gap: 9px; }
 .sango-logo-lockup img { flex: 0 0 auto; width: 47px !important; height: 47px !important; object-fit: contain; }
 .sango-logo-lockup > span { color: #0f2345; font: 400 20px/1.1 Montserrat, sans-serif; letter-spacing: -.45px; white-space: nowrap; }
-.sango-brand-sango { color: inherit; font-weight: 400; text-transform: lowercase; }
+.sango-brand-sango { color: inherit; font-weight: 400; }
 .sango-brand-pos { color: #ff0000; font: inherit; font-weight: 800; text-transform: uppercase; }
 .sango-logo-lockup > span > .sango-brand-pos { text-shadow: 0 1px 1px rgba(15, 35, 69, .65); }
 .main-header .btn-box .theme-btn, .sticky-header .theme-btn { white-space: nowrap; }

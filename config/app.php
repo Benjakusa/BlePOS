@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'sangoPOS'),
+    'name' => preg_replace('/\bSangoPOS\b/i', 'SangoPOS', (string) env('APP_NAME', 'SangoPOS')),
 
     /*
     |--------------------------------------------------------------------------

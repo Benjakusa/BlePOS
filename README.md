@@ -330,7 +330,7 @@ php artisan migrate --seed
 # 4. Create the Platform Super Administrator
 php artisan platform:create-superadmin \
   --name="Admin User" \
-  --email="admin@sangoPOS.co.ke"
+  --email="admin@SangoPOS.co.ke"
 
 # 5. Build frontend assets
 npm install && npm run build

@@ -1,7 +1,7 @@
-const brandPattern = /\b(?:SangoPOS|SANGOPOS|sangoPOS)\b/g;
+const brandPattern = /\bSangoPOS\b/gi;
 
 function canonicalBrandText(value) {
-    return value.replace(/\b(?:SangoPOS|SANGOPOS|sangoPOS)\b/g, 'SangoPOS');
+    return value.replace(/\bSangoPOS\b/gi, 'SangoPOS');
 }
 
 function formatBrandTextNode(node) {

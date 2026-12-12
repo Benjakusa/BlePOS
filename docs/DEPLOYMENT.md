@@ -18,7 +18,7 @@ Run `php artisan platform:production-check` against the deployment environment b
 Key production configuration flags:
 
 ```dotenv
-APP_NAME=sangoPOS
+APP_NAME=SangoPOS
 APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://blepos.co.ke

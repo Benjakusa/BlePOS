@@ -146,14 +146,14 @@
     const textNodes = [];
     while (walker.nextNode()) {
         const node = walker.currentNode;
-        if (/\b(?:SangoPOS|SANGOPOS|sangoPOS)\b/.test(node.nodeValue) && !node.parentElement.closest('.sango-brand-pos, .sango-brand-sango, script, style, noscript, textarea, code, pre')) {
+        if (/\bSangoPOS\b/i.test(node.nodeValue) && !node.parentElement.closest('.sango-brand-pos, .sango-brand-sango, script, style, noscript, textarea, code, pre')) {
             textNodes.push(node);
         }
     }
 
     textNodes.forEach((node) => {
         const text = node.nodeValue;
-        const pattern = /\b(?:SangoPOS|SANGOPOS|sangoPOS)\b/g;
+        const pattern = /\bSangoPOS\b/gi;
         const fragment = document.createDocumentFragment();
         let lastIndex = 0;
         let match;
@@ -175,7 +175,7 @@
         node.parentNode.replaceChild(fragment, node);
     });
 
-    const canonicalBrand = (value) => value.replace(/\b(?:SangoPOS|SANGOPOS|sangoPOS)\b/g, 'SangoPOS');
+    const canonicalBrand = (value) => value.replace(/\bSangoPOS\b/gi, 'SangoPOS');
     document.title = canonicalBrand(document.title);
     document.querySelectorAll('[aria-label], [alt], [title], [placeholder]').forEach((element) => {
         ['aria-label', 'alt', 'title', 'placeholder'].forEach((attribute) => {
