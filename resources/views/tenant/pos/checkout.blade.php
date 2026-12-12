@@ -895,7 +895,7 @@
         cardsContainer.innerHTML = products.map(p => {
             catalogProducts.set(String(p.id), p);
             const thumb = p.image_url
-                ? `<img src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.name)}" loading="lazy">`
+                ? `<img src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.name)}" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"> <div style="display:none; width:100%; height:100%; align-items:center; justify-content:center; background:#f1f5f9; color:#94a3b8; border-radius:4px;"><i class="bi bi-image"></i></div>`
                 : `<i class="bi bi-box-seam" style="font-size: 42px; color: #aeb6c3;"></i>`;
             const stockLabel = p.track_stock
                 ? `${Number(p.available_quantity || 0).toLocaleString(undefined, { maximumFractionDigits: 3 })} ${escapeHtml(p.unit_of_measure || 'units')} available`
