@@ -29,7 +29,8 @@ class PosProductImageAndStkPushTest extends TestCase
 
     public function test_product_image_can_be_uploaded_on_create_and_returned_in_pos_lookup(): void
     {
-        Storage::fake('public');
+        $imageDisk = config('filesystems.default');
+        Storage::fake($imageDisk);
 
         $owner = User::where('email', 'restaurant.owner@blepos.co.ke')->firstOrFail();
         $category = Category::withoutGlobalScopes()->where('tenant_id', $owner->tenant_id)->firstOrFail();
@@ -51,7 +52,7 @@ class PosProductImageAndStkPushTest extends TestCase
 
         $product = Product::withoutGlobalScopes()->where('sku', 'RES-BRG-001')->firstOrFail();
         $this->assertNotNull($product->image_path);
-        Storage::disk('public')->assertExists($product->image_path);
+        Storage::disk($imageDisk)->assertExists($product->image_path);
 
         $this->actingAs($owner, 'web')->getJson(route('tenant.products.lookup', ['q' => 'Smash']))
             ->assertOk()->assertJson(['found' => false]);
@@ -73,7 +74,7 @@ class PosProductImageAndStkPushTest extends TestCase
             ->assertJsonPath('found', true)
             ->assertJsonPath('products.0.sku', 'RES-BRG-001')
             ->assertJsonPath('products.0.selling_price', '875.00')
-            ->assertJsonPath('products.0.image_url', asset('storage/'.$product->image_path));
+            ->assertJsonPath('products.0.image_url', Storage::url($product->image_path));
     }
 
     public function test_pos_mpesa_stk_push_requires_a_server_priced_checkout_payload(): void

@@ -216,7 +216,7 @@ class InventoryController extends Controller
         }
 
         $imagePath = $request->hasFile('image')
-            ? $request->file('image')->store("tenants/{$tenant->id}/products", 'public')
+            ? $request->file('image')->store("tenants/{$tenant->id}/products")
             : null;
 
         $metadata = array_filter([
@@ -379,9 +379,9 @@ class InventoryController extends Controller
         $imagePath = $product->image_path;
         if ($request->hasFile('image')) {
             if ($imagePath) {
-                Storage::disk('public')->delete($imagePath);
+                Storage::delete($imagePath);
             }
-            $imagePath = $request->file('image')->store("tenants/{$tenant->id}/products", 'public');
+            $imagePath = $request->file('image')->store("tenants/{$tenant->id}/products");
         }
 
         $metadata = $product->metadata ?? [];
