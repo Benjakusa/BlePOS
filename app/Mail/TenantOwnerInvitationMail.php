@@ -18,7 +18,7 @@ class TenantOwnerInvitationMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Set up your sangoPOS business account');
+        return new Envelope(subject: 'Set up your SangoPOS business account');
     }
 
     public function content(): Content

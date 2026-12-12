@@ -30,7 +30,7 @@ class PlatformAccountLocked extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('sangoPOS platform account temporarily locked')
+            ->subject('SangoPOS platform account temporarily locked')
             ->greeting('Hello '.$notifiable->name.',')
             ->line('Your platform account was temporarily locked after repeated sign-in failures.')
             ->line('The lock expires at '.$this->lockedUntil->toDayDateTimeString().'. If you did not make these attempts, contact your platform security administrator.');

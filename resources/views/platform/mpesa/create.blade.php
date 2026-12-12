@@ -25,7 +25,7 @@
         <x-input type="password" name="consumer_secret" label="Consumer Secret" required autocomplete="new-password" spellcheck="false" helper="Write-only. Encrypted on save and never displayed on the front end." />
         <x-input type="password" name="initiator_name" label="Initiator Name (optional)" autocomplete="new-password" spellcheck="false" helper="Write-only. Encrypted on save and never displayed." />
         <x-input type="password" name="security_credential" label="Security Credential (optional)" autocomplete="new-password" spellcheck="false" helper="Write-only. Encrypted on save and never displayed." />
-        <p class="muted">sangoPOS generates a private callback endpoint for this credential.</p>
+        <p class="muted">SangoPOS generates a private callback endpoint for this credential.</p>
         <x-input type="toggle" name="is_active" label="Active" value="1" :checked="true" />
         <x-input type="toggle" name="is_default" label="Default for Environment" value="1" :checked="old('is_default', false)" />
         <div style="display: flex; gap: 10px;">

@@ -15,7 +15,7 @@
         </div>
         <h1 class="page-title">Master SaaS Agreement &amp; Terms of Service</h1>
         <p class="muted" style="margin-top: 4px; font-size: 14px;">
-            Governing the commercial use of the sangoPOS multi-tenant retail operating system in the <strong>Republic of Kenya</strong>.
+            Governing the commercial use of the SangoPOS multi-tenant retail operating system in the <strong>Republic of Kenya</strong>.
         </p>
     </div>
     <div style="display: flex; gap: 10px;">
@@ -83,10 +83,10 @@
                 1. Electronic Contract Formation &amp; Acceptance
             </h2>
             <p>
-                This Master Software-as-a-Service (SaaS) Agreement ("Agreement") constitutes a legally valid, binding, and enforceable contract entered into between <strong>sangoPOS Technologies Limited</strong> ("sangoPOS", "Provider", "we", "us") and the business entity or commercial enterprise identified during workspace registration ("Tenant", "Subscriber", "you").
+                This Master Software-as-a-Service (SaaS) Agreement ("Agreement") constitutes a legally valid, binding, and enforceable contract entered into between <strong>SangoPOS Technologies Limited</strong> ("SangoPOS", "Provider", "we", "us") and the business entity or commercial enterprise identified during workspace registration ("Tenant", "Subscriber", "you").
             </p>
             <p>
-                In accordance with <strong>Section 83B of the Kenya Information and Communications Act (KICA), 1998 (Cap 411A)</strong>, electronic execution, electronic click-through acceptance, or continuing use of the sangoPOS platform signifies your full, voluntary, and unreserved assent to these Terms. If you do not accept these Terms in their entirety, you must cease all access immediately.
+                In accordance with <strong>Section 83B of the Kenya Information and Communications Act (KICA), 1998 (Cap 411A)</strong>, electronic execution, electronic click-through acceptance, or continuing use of the SangoPOS platform signifies your full, voluntary, and unreserved assent to these Terms. If you do not accept these Terms in their entirety, you must cease all access immediately.
             </p>
         </section>
 
@@ -95,7 +95,7 @@
             <h2 style="font-size: 20px; font-weight: 700; color: var(--clr-text); border-bottom: 2px solid var(--clr-header-tint); padding-bottom: 8px; margin-bottom: 16px;">
                 2. Eligibility, Registration &amp; Business KYC
             </h2>
-            <p>To subscribe and operate an active sangoPOS workspace, you warrant and represent that:</p>
+            <p>To subscribe and operate an active SangoPOS workspace, you warrant and represent that:</p>
             <ul style="padding-left: 20px;">
                 <li>You are an entity duly incorporated, registered, or carrying on lawful business under the laws of the Republic of Kenya (e.g. <em>Companies Act 2015</em>, <em>Registration of Business Names Act Cap 499</em>).</li>
                 <li>You hold a valid <strong>Kenya Revenue Authority (KRA) Personal Identification Number (PIN)</strong> and where applicable, a Single Business Permit issued by the relevant County Government.</li>
@@ -110,7 +110,7 @@
                 3. Service Scope, Availability &amp; Multi-Branch Support
             </h2>
             <p>
-                sangoPOS provides cloud-hosted retail operating software featuring point-of-sale checkout, inventory tracking, cashier shift balancing, double-entry financial ledgers, and specialized industry vertical modules.
+                SangoPOS provides cloud-hosted retail operating software featuring point-of-sale checkout, inventory tracking, cashier shift balancing, double-entry financial ledgers, and specialized industry vertical modules.
             </p>
             <div style="background: var(--clr-bg); border-radius: 8px; padding: 16px; margin: 16px 0; box-shadow: var(--shadow-sm);">
                 <h4 style="margin: 0 0 8px; font-size: 15px; font-weight: 700;">Service Level Commitment</h4>
@@ -119,7 +119,7 @@
                 </p>
             </div>
             <p>
-                sangoPOS performs automated daily database backups with cryptographically verified SHA-256 integrity checksums to ensure operational disaster recovery readiness.
+                SangoPOS performs automated daily database backups with cryptographically verified SHA-256 integrity checksums to ensure operational disaster recovery readiness.
             </p>
         </section>
 
@@ -132,7 +132,7 @@
                 Subscription fees are denominated in <strong>Kenya Shillings (KES)</strong> and billed in advance on a recurring monthly or annual basis:
             </p>
             <ul style="padding-left: 20px;">
-                <li><strong>Tax Invoicing:</strong> All subscription charges are subject to statutory <strong>16% Value Added Tax (VAT)</strong> pursuant to the <em>Kenya Value Added Tax Act, 2013</em>. Official electronic tax invoices reflecting sangoPOS PIN and your company PIN are accessible directly from your tenant dashboard.</li>
+                <li><strong>Tax Invoicing:</strong> All subscription charges are subject to statutory <strong>16% Value Added Tax (VAT)</strong> pursuant to the <em>Kenya Value Added Tax Act, 2013</em>. Official electronic tax invoices reflecting SangoPOS PIN and your company PIN are accessible directly from your tenant dashboard.</li>
                 <li><strong>Payment Methods:</strong> Fees may be remitted via Safaricom M-Pesa Till / Paybill, direct bank clearing via Pesalink / RTGS, or approved enterprise payment mandates.</li>
                 <li><strong>Overdue Invoices:</strong> Accounts with undisputed balances overdue by more than seven (7) business days are subject to automated system notifications, followed by temporary POS feature suspension if unresolved after fourteen (14) days.</li>
             </ul>
@@ -148,8 +148,8 @@
             </p>
             <ul style="padding-left: 20px;">
                 <li>You warrant that you are the lawful owner or authorized representative of the Safaricom Daraja Shortcode (Paybill or Buy Goods Till Number) configured.</li>
-                <li>All customer transactions settled via M-Pesa flow directly from the customer's wallet into your designated Safaricom merchant settlement utility. <strong>sangoPOS is not a payment intermediary, depository, or money remitter under the Central Bank of Kenya (CBK) National Payment System Act (Cap 491B).</strong></li>
-                <li>Your API Consumer Secret, Passkey, and B2C credentials are encrypted at rest and decrypted solely in ephemeral memory during payment initiation. sangoPOS employees possess zero plaintext access to your credentials.</li>
+                <li>All customer transactions settled via M-Pesa flow directly from the customer's wallet into your designated Safaricom merchant settlement utility. <strong>SangoPOS is not a payment intermediary, depository, or money remitter under the Central Bank of Kenya (CBK) National Payment System Act (Cap 491B).</strong></li>
+                <li>Your API Consumer Secret, Passkey, and B2C credentials are encrypted at rest and decrypted solely in ephemeral memory during payment initiation. SangoPOS employees possess zero plaintext access to your credentials.</li>
             </ul>
         </section>
 
@@ -179,7 +179,7 @@
                 <li>Selling banned or restricted agricultural chemicals in violation of the <strong>Pest Control Products Act (Cap 346)</strong>.</li>
                 <li>Facilitating money laundering or terrorist financing in violation of the <strong>Proceeds of Crime and Anti-Money Laundering Act (POCAMLA), 2009</strong>.</li>
             </ul>
-            <p>sangoPOS reserves the statutory right to immediately suspend any workspace found to be participating in criminal or illicit commercial trade.</p>
+            <p>SangoPOS reserves the statutory right to immediately suspend any workspace found to be participating in criminal or illicit commercial trade.</p>
         </section>
 
         {{-- Section 8 --}}
@@ -189,10 +189,10 @@
             </h2>
             <div style="background: var(--clr-bg); border-radius: 8px; padding: 16px; margin: 16px 0; box-shadow: var(--shadow-sm);">
                 <p style="margin: 0 0 10px;">
-                    <strong>Your Data Remains Exclusively Yours:</strong> As between you and sangoPOS, you retain sole and exclusive title, copyright, and ownership over all catalogues, sales ledgers, inventory records, employee names, and customer lists created within your workspace.
+                    <strong>Your Data Remains Exclusively Yours:</strong> As between you and SangoPOS, you retain sole and exclusive title, copyright, and ownership over all catalogues, sales ledgers, inventory records, employee names, and customer lists created within your workspace.
                 </p>
                 <p style="margin: 0;">
-                    <strong>sangoPOS Proprietary Software:</strong> sangoPOS retains all rights, title, patent, trademark, and copyright in the application software, user interface design system, algorithms, APIs, and associated documentation.
+                    <strong>SangoPOS Proprietary Software:</strong> SangoPOS retains all rights, title, patent, trademark, and copyright in the application software, user interface design system, algorithms, APIs, and associated documentation.
                 </p>
             </div>
         </section>
@@ -206,9 +206,9 @@
                 To the fullest extent permissible under the <strong>Kenya Consumer Protection Act, 2012</strong> and common law principles:
             </p>
             <ul style="padding-left: 20px;">
-                <li>sangoPOS provides the software on an "as is" and "as available" basis. While we maintain 99.9% uptime, we do not warrant that operation will be entirely uninterrupted by third-party telecommunication failures (e.g. Safaricom nationwide fiber cuts or cellular gateway latency).</li>
-                <li>In no event shall sangoPOS be liable for indirect, incidental, consequential, special, or punitive damages, including loss of anticipated profits or business interruption.</li>
-                <li>sangoPOS's total aggregate liability arising out of or related to this Agreement shall be limited to the total subscription fees actually paid by the Tenant in the <strong>three (3) months preceding the incident</strong>.</li>
+                <li>SangoPOS provides the software on an "as is" and "as available" basis. While we maintain 99.9% uptime, we do not warrant that operation will be entirely uninterrupted by third-party telecommunication failures (e.g. Safaricom nationwide fiber cuts or cellular gateway latency).</li>
+                <li>In no event shall SangoPOS be liable for indirect, incidental, consequential, special, or punitive damages, including loss of anticipated profits or business interruption.</li>
+                <li>SangoPOS's total aggregate liability arising out of or related to this Agreement shall be limited to the total subscription fees actually paid by the Tenant in the <strong>three (3) months preceding the incident</strong>.</li>
             </ul>
         </section>
 
@@ -221,7 +221,7 @@
                 Either party may terminate this Agreement without cause by giving thirty (30) days written notice:
             </p>
             <ul style="padding-left: 20px;">
-                <li><strong>Statutory 90-Day Retrieval Window:</strong> Following subscription expiration or cancellation, sangoPOS guarantees that your business records and sales history shall be preserved in read-only / exportable format for a minimum of <strong>ninety (90) days</strong>.</li>
+                <li><strong>Statutory 90-Day Retrieval Window:</strong> Following subscription expiration or cancellation, SangoPOS guarantees that your business records and sales history shall be preserved in read-only / exportable format for a minimum of <strong>ninety (90) days</strong>.</li>
                 <li>Tenants may export complete transactional, product, customer, and journal ledgers in structured CSV/JSON format at any time prior to account decommissioning.</li>
             </ul>
         </section>
@@ -250,7 +250,7 @@
             </p>
             <div style="background: var(--clr-bg); border-radius: 8px; padding: 16px; margin: 16px 0; box-shadow: var(--shadow-sm);">
                 <strong>Official Legal Notice Delivery Address:</strong><br>
-                Legal Department, sangoPOS Technologies Limited<br>
+                Legal Department, SangoPOS Technologies Limited<br>
                 The Mirage, Tower 2, Chiromo Road, Westlands, Nairobi, Kenya<br>
                 Email: <a href="mailto:legal@sangopos.co.ke">legal@sangopos.co.ke</a>
             </div>

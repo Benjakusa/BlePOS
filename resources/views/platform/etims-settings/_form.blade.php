@@ -39,7 +39,7 @@
                 </label>
             </div>
 
-            <p class="muted" style="margin-top:14px;font-size:13px;">Platform invoice fiscalization remains subject to the KRA certification checklist below. Saving credentials does not mark sangoPOS as KRA-certified.</p>
+            <p class="muted" style="margin-top:14px;font-size:13px;">Platform invoice fiscalization remains subject to the KRA certification checklist below. Saving credentials does not mark SangoPOS as KRA-certified.</p>
             <div id="platform-etims-verify-result" role="status" style="margin-top:14px;font-size:13px;"></div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;">
                 <button type="button" id="platform-etims-verify" class="btn">Verify DigiTax connection</button>

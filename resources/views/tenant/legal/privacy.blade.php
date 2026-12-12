@@ -83,10 +83,10 @@
                 1. Statutory Preamble &amp; Scope
             </h2>
             <p>
-                This Privacy Policy is formulated and issued by <strong>sangoPOS Technologies Limited</strong> ("sangoPOS", "Platform Provider", "we", "us", or "our") in strict accordance with the provisions of the <strong>Data Protection Act, 2019 (Act No. 24 of 2019)</strong> of the Republic of Kenya, read together with the <em>Data Protection (General) Regulations, 2021</em> and the <em>Data Protection (Registration of Data Controllers and Data Processors) Regulations, 2021</em>.
+                This Privacy Policy is formulated and issued by <strong>SangoPOS Technologies Limited</strong> ("SangoPOS", "Platform Provider", "we", "us", or "our") in strict accordance with the provisions of the <strong>Data Protection Act, 2019 (Act No. 24 of 2019)</strong> of the Republic of Kenya, read together with the <em>Data Protection (General) Regulations, 2021</em> and the <em>Data Protection (Registration of Data Controllers and Data Processors) Regulations, 2021</em>.
             </p>
             <p>
-                This Policy governs the collection, processing, storage, transmission, and protection of personal data belonging to business subscribers ("Tenants"), their authorized branch personnel ("Staff"), and their retail or commercial end-customers ("Data Subjects") utilizing the sangoPOS software-as-a-service (SaaS) multi-tenant point-of-sale platform.
+                This Policy governs the collection, processing, storage, transmission, and protection of personal data belonging to business subscribers ("Tenants"), their authorized branch personnel ("Staff"), and their retail or commercial end-customers ("Data Subjects") utilizing the SangoPOS software-as-a-service (SaaS) multi-tenant point-of-sale platform.
             </p>
         </section>
 
@@ -103,11 +103,11 @@
                     <strong>The Tenant (Your Business):</strong> Operates as the <strong>Data Controller</strong>. You determine the lawful purpose and specific operational means of collecting, retaining, and managing personal data regarding your retail customers, patients, farmers, drivers, and employees.
                 </p>
                 <p style="margin: 0;">
-                    <strong>sangoPOS Technologies Limited:</strong> Operates strictly as the <strong>Data Processor</strong>. We store, transmit, index, encrypt, and execute automated transactional tasks strictly upon your documented instructions, within the limits of our Master SaaS Agreement.
+                    <strong>SangoPOS Technologies Limited:</strong> Operates strictly as the <strong>Data Processor</strong>. We store, transmit, index, encrypt, and execute automated transactional tasks strictly upon your documented instructions, within the limits of our Master SaaS Agreement.
                 </p>
             </div>
             <p>
-                sangoPOS maintains an independent designation as a Data Controller exclusively with respect to the direct administrative, billing, and credential information of Tenant account holders.
+                SangoPOS maintains an independent designation as a Data Controller exclusively with respect to the direct administrative, billing, and credential information of Tenant account holders.
             </p>
         </section>
 
@@ -117,7 +117,7 @@
                 3. Principles of Data Protection (Section 19)
             </h2>
             <p>
-                Every transaction and operational data flow across sangoPOS adheres to the core principles enshrined in Section 19 of the Kenya Data Protection Act, 2019:
+                Every transaction and operational data flow across SangoPOS adheres to the core principles enshrined in Section 19 of the Kenya Data Protection Act, 2019:
             </p>
             <ul style="padding-left: 20px;">
                 <li><strong>Lawfulness, Fairness &amp; Transparency:</strong> Personal data is processed without deception, with full statutory notices provided to the data subject.</li>
@@ -168,7 +168,7 @@
             <h2 style="font-size: 20px; font-weight: 700; color: var(--clr-text); border-bottom: 2px solid var(--clr-header-tint); padding-bottom: 8px; margin-bottom: 16px;">
                 5. Lawful Bases for Processing (Section 30 DPA 2019)
             </h2>
-            <p>Under Section 30 of the Kenya Data Protection Act, 2019, processing on sangoPOS occurs under the following recognized legal grounds:</p>
+            <p>Under Section 30 of the Kenya Data Protection Act, 2019, processing on SangoPOS occurs under the following recognized legal grounds:</p>
             <ol style="padding-left: 20px;">
                 <li><strong>Performance of a Contract (Sec. 30(1)(b)):</strong> Necessary to provide point-of-sale functionality, user logins, shift tracking, and generate receipts requested by purchasers.</li>
                 <li><strong>Compliance with Legal Obligations (Sec. 30(1)(c)):</strong> Fulfilling mandatory requirements under the <em>Kenya Tax Procedures Act, 2015</em>, the <em>Value Added Tax Act, 2013</em>, and KRA Electronic Tax Invoice Management System (eTIMS) mandates.</li>
@@ -183,7 +183,7 @@
                 6. Security Safeguards &amp; Technical Measures (Section 41)
             </h2>
             <p>
-                Pursuant to Section 41 of the Data Protection Act, 2019, sangoPOS employs state-of-the-art technical, physical, and organizational safeguards:
+                Pursuant to Section 41 of the Data Protection Act, 2019, SangoPOS employs state-of-the-art technical, physical, and organizational safeguards:
             </p>
             <ul style="padding-left: 20px;">
                 <li><strong>Cryptographic Isolation:</strong> All database queries enforce fail-closed <code>TenantScope</code> and <code>ShopScope</code> filters. Cross-tenant reads or updates are blocked at both application and ORM levels.</li>
@@ -202,8 +202,8 @@
                 In alignment with Central Bank of Kenya (CBK) National Payment System guidelines and Safaricom Daraja API standards:
             </p>
             <ul style="padding-left: 20px;">
-                <li>sangoPOS serves solely as an automated technical conduit for initiating STK Pushes and recording C2B/B2C transaction receipts.</li>
-                <li>Customer payment funds move directly between Safaricom M-Pesa and your designated Paybill or Till shortcode. <strong>sangoPOS never holds, deposits, or commingles your transactional sales revenue.</strong></li>
+                <li>SangoPOS serves solely as an automated technical conduit for initiating STK Pushes and recording C2B/B2C transaction receipts.</li>
+                <li>Customer payment funds move directly between Safaricom M-Pesa and your designated Paybill or Till shortcode. <strong>SangoPOS never holds, deposits, or commingles your transactional sales revenue.</strong></li>
                 <li>Callback payloads received from payment gateways are sanitized; sensitive customer phone numbers are redacted in operator logs.</li>
             </ul>
         </section>
@@ -235,7 +235,7 @@
             <h2 style="font-size: 20px; font-weight: 700; color: var(--clr-text); border-bottom: 2px solid var(--clr-header-tint); padding-bottom: 8px; margin-bottom: 16px;">
                 9. Statutory Rights of Data Subjects (Part IV DPA 2019)
             </h2>
-            <p>Every natural person whose data is recorded in sangoPOS enjoys the following enforceable statutory rights:</p>
+            <p>Every natural person whose data is recorded in SangoPOS enjoys the following enforceable statutory rights:</p>
             <div class="grid grid-2 gap-3" style="margin-top: 12px;">
                 <div style="padding: 10px; border-radius: 6px; font-size: 13px; box-shadow: var(--shadow-sm);">
                     <strong>Right to Be Informed (Sec. 26(a)):</strong> To know why their data is collected and how it will be processed.
@@ -282,8 +282,8 @@
                 In the unlikely event of an unauthorized security breach affecting the personal data of Tenant users or customers:
             </p>
             <ol style="padding-left: 20px;">
-                <li>sangoPOS shall notify the affected Tenant Data Controller without undue delay and in any case within <strong>twenty-four (24) hours</strong> of forensic confirmation.</li>
-                <li>sangoPOS and the Tenant shall collaborate to file the statutory incident notification with the <strong>Office of the Data Protection Commissioner (ODPC) within seventy-two (72) hours</strong> pursuant to Section 43 of the Act.</li>
+                <li>SangoPOS shall notify the affected Tenant Data Controller without undue delay and in any case within <strong>twenty-four (24) hours</strong> of forensic confirmation.</li>
+                <li>SangoPOS and the Tenant shall collaborate to file the statutory incident notification with the <strong>Office of the Data Protection Commissioner (ODPC) within seventy-two (72) hours</strong> pursuant to Section 43 of the Act.</li>
                 <li>High-risk breaches affecting data subject rights shall trigger immediate SMS or written disclosures instructing protective mitigation steps.</li>
             </ol>
         </section>
@@ -297,7 +297,7 @@
                 To exercise any statutory data protection rights, request a copy of your records, or report an incident, contact our designated Data Protection Officer:
             </p>
             <div style="background: var(--clr-bg); border-radius: 8px; padding: 16px; margin: 16px 0; box-shadow: var(--shadow-sm);">
-                <strong>sangoPOS Technologies Limited — Office of Data Protection</strong><br>
+                <strong>SangoPOS Technologies Limited — Office of Data Protection</strong><br>
                 The Mirage, Tower 2, 8th Floor, Chiromo Road, Westlands, Nairobi, Kenya<br>
                 Postal Address: P.O. Box 48291 - 00100, Nairobi, Kenya<br>
                 Direct DPO Email: <a href="mailto:dpo@sangopos.co.ke">dpo@sangopos.co.ke</a> &middot; Telephone: +254 700 000 000

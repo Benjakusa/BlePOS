@@ -15,7 +15,7 @@ class ContactSubmissionController extends Controller
     public function store(Request $request): JsonResponse
     {
         if ($request->filled('website')) {
-            return response()->json(['message' => 'Thanks for contacting sangoPOS.']);
+            return response()->json(['message' => 'Thanks for contacting SangoPOS.']);
         }
 
         $submission = $request->validate([
@@ -49,6 +49,6 @@ class ContactSubmissionController extends Controller
             return response()->json(['message' => 'We could not send your message right now. Please email sales@sangopos.co.ke or contact us on WhatsApp.'], 503);
         }
 
-        return response()->json(['message' => 'Thanks for contacting sangoPOS. We will get back to you soon.']);
+        return response()->json(['message' => 'Thanks for contacting SangoPOS. We will get back to you soon.']);
     }
 }

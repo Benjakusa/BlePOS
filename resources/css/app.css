@@ -1,5 +1,5 @@
 /* ============================================================
-   sangoPOS Design System — Single Source of Truth
+   SangoPOS Design System — Single Source of Truth
    All tokens, components, and utilities live here.
    Both platform and tenant layouts include this.
    No hard-coded colors or fonts anywhere else.
@@ -387,7 +387,6 @@ a:hover {
 .brand-wordmark-sango {
   font-size: 0.85em;
   font-weight: 400;
-  text-transform: lowercase;
   color: #000000;
 }
 
@@ -400,7 +399,6 @@ a:hover {
 
 .sango-brand-sango {
   font-weight: 400;
-  text-transform: lowercase;
 }
 
 .sango-brand-pos {

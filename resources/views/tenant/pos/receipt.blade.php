@@ -124,7 +124,7 @@
 
     <div class="center" style="font-size: 11px;">
         <div>Thank you for your business!</div>
-        <div>Powered by <span style="font-weight:400;">sango</span><strong style="color:#ff0000;font-weight:800;">POS</strong> Platform</div>
+        <div>Powered by <span style="font-weight:400;">Sango</span><strong style="color:#ff0000;font-weight:800;">POS</strong> Platform</div>
     </div>
 </div>
 </body>

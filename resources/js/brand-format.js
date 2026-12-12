@@ -1,7 +1,7 @@
 const brandPattern = /\b(?:SangoPOS|SANGOPOS|sangoPOS)\b/g;
 
 function canonicalBrandText(value) {
-    return value.replace(/\b(?:SangoPOS|SANGOPOS|sangoPOS)\b/g, 'sangoPOS');
+    return value.replace(/\b(?:SangoPOS|SANGOPOS|sangoPOS)\b/g, 'SangoPOS');
 }
 
 function formatBrandTextNode(node) {
@@ -27,7 +27,7 @@ function formatBrandTextNode(node) {
 
         const sango = document.createElement('span');
         sango.className = 'sango-brand-sango';
-        sango.textContent = 'sango';
+        sango.textContent = 'Sango';
         fragment.append(sango);
 
         const pos = document.createElement('span');

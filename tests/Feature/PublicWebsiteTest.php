@@ -19,10 +19,10 @@ class PublicWebsiteTest extends TestCase
         $this->get(route('home'))
             ->assertOk()
             ->assertSee('businesses everywhere')
-            ->assertSee('sangoPOS SOLUTIONS')
+            ->assertSee('SangoPOS SOLUTIONS')
             ->assertSee('TOOLS FOR YOUR DAILY OPERATIONS')
             ->assertSee('Agrovet: support purchase records, batch tracking and farmer or customer balances.', false)
-            ->assertSee('sangoPOS Business Systems')
+            ->assertSee('SangoPOS Business Systems')
             ->assertSee(route('public.sign-in'), false)
             ->assertSee('aria-controls="sango-mobile-menu"', false);
     }

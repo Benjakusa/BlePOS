@@ -61,7 +61,7 @@
                 Governs how personal data of your retail clients, patients, farmers, and store staff is processed under Section 30 and Part IV of the Kenya Data Protection Act, 2019. Details your statutory rights to access, rectification, erasure, and DPO redress.
             </p>
             <ul style="font-size: 12px; color: var(--clr-muted); padding-left: 18px; margin-bottom: 20px; line-height: 1.6;">
-                <li>Designation: Tenant as <strong>Data Controller</strong> &middot; sangoPOS as <strong>Data Processor</strong></li>
+                <li>Designation: Tenant as <strong>Data Controller</strong> &middot; SangoPOS as <strong>Data Processor</strong></li>
                 <li>Lawful bases for POS checkout and M-Pesa receipts</li>
                 <li>Encrypted tenant data isolation &amp; 72-hour breach notice to ODPC</li>
                 <li>DPO Contact: <code>dpo@sangopos.co.ke</code> &middot; Nairobi, Kenya</li>
@@ -114,7 +114,7 @@
             </div>
             <h3 style="font-size: 18px; margin: 0 0 8px; font-weight: 700;">Data Processing Agreement (DPA)</h3>
             <p class="muted" style="font-size: 13px; line-height: 1.5; margin-bottom: 16px;">
-                Defines technical obligations between sangoPOS as Data Processor and your business as Data Controller. Ensures zero cross-tenant leakage, encrypted storage, and audit logs.
+                Defines technical obligations between SangoPOS as Data Processor and your business as Data Controller. Ensures zero cross-tenant leakage, encrypted storage, and audit logs.
             </p>
         </div>
         <div>
@@ -154,7 +154,7 @@
     </p>
     <div class="grid grid-2 gap-4">
         <div style="padding: 12px; border-radius: 8px; background: var(--clr-bg); font-size: 13px; box-shadow: var(--shadow-sm);">
-            <strong>sangoPOS Technologies Limited — Data Protection Officer</strong><br>
+            <strong>SangoPOS Technologies Limited — Data Protection Officer</strong><br>
             <span class="muted">Office:</span> The Mirage, Tower 2, Chiromo Road, Westlands, Nairobi, Kenya<br>
             <span class="muted">Email:</span> <a href="mailto:dpo@sangopos.co.ke">dpo@sangopos.co.ke</a> &middot; <a href="mailto:privacy@sangopos.co.ke">privacy@sangopos.co.ke</a><br>
             <span class="muted">Response Time:</span> Within 48 business hours

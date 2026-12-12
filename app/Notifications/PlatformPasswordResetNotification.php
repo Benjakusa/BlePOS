@@ -33,7 +33,7 @@ class PlatformPasswordResetNotification extends Notification
         ]);
 
         return (new MailMessage)
-            ->subject('Reset your sangoPOS platform password')
+            ->subject('Reset your SangoPOS platform password')
             ->line('A password reset was requested for your platform staff account.')
             ->action('Reset password', $url)
             ->line('This link expires in 60 minutes. If you did not request it, ignore this message.');
